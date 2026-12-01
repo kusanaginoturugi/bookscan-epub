@@ -34,4 +34,4 @@
   1. `git pull` のあと、手元に `work/ocr-engine-check/` がなければ `rclone copy gdrive:bookscan-epub/work/ocr-engine-check work/ocr-engine-check` で Google Drive から戻す（141MB、Drive 上に保存済み）。
   2. `.venv-ndl2` に `ndlocr-lite==2.0.0` と `onnxruntime-gpu[cuda,cudnn]` を入れ、`tiger`・`infinity`・`summer` の `subset.pdf` を `lite2` として読む（既存の `.venv-ndl` と `vendor/ndlocr-lite` には触らない）。
   3. `bin/study/compare-ocr-runs.py` と `bin/study/score-ocr-engines.py` で、既定 ON になった縦中横の副作用（長音 `ー` や `！？` の数字・記号化）と正解行の CER を v1.3 と比べる。
-  4. 第1段階で明確な改善があり、余白つき再認識やパ／バ確率差・ルビ切り出しまで v2.0 の ONNX で通したくなった場合だけ、`git worktree add ../bookscan-epub-lite2 -b exp/ndlocr-lite2` で作業ツリーを分けて `bin/ocr-sensitivity.py` などを書き換える。
+  4. 第1段階で明確な改善があり、余白つき再認識やパ／バ確率差・ルビ切り出しまで v2.0 の ONNX で通したくなった場合だけ、`git worktree add ../bookscan-epub-lite2 -b exp/ndlocr-lite2` で作業ツリーを分けて `bin/ocr-sensitivity.py` などを書き換える（worktree 内の `.venv-ndl` を v2.0 用にし、本番成果物を上書きしないよう `DATA_ROOT` は本番に向けず `work/`・`output/` は独立させる）。

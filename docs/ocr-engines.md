@@ -17,7 +17,7 @@ NDLOCR（`ndlocr_cli`）はサーバー・Docker・GPU 前提の PyTorch フル�
 | 項目 | NDLOCR（`ndlocr_cli` v2.1 系） | NDLOCR-Lite 1.3（現行採用） | NDLOCR-Lite 2.0（2026-11-24） |
 |---|---|---|---|
 | **ランタイム・導入** | PyTorch + MMDetection + 複数サブモジュール（実質 Docker + GPU 必須） | `onnxruntime`（または `-gpu`）のみ。単一 `venv` で動作 | 同左。`pip install ndlocr-lite` 対応、モデル約 157MB を初回自動キャッシュ |
-| **速度目安** | 重い（大量バッチ向け） | CPU 約 1 秒/頁、CUDA 約 0.45 秒/頁（RTX 3060） | 同水準（ONNX ベース） |
+| **速度目安** | 重い（大量バッチ向け） | CPU 約 1.3〜1.4 秒/頁、CUDA 約 0.45 秒/頁（RTX 3060） | 同水準（ONNX ベース） |
 | **前処理の内蔵** | ノド元分割（`separate_pages_mmdet`）・傾き補正（`deskew_HT`）を内蔵 | **なし**（単ページ画像・PDF をそのまま読む） | **なし** |
 | **レイアウト検出** | MMDetection 系（大型モデル） | DINOv3 蒸留 ViT-Tiny ベース `deim-s-1024x1024.onnx` | DEIM 系 ONNX + 表構造認識（HTML 化） |
 | **文字認識モデル** | PyTorch Lightning ベース（1960年代以前の近代資料強化が主眼） | **PARSeq tiny 3 段カスケード**（30字 `24×256` / 50字 `24×384` / 100字 `24×768`） | PARSeq 系 ONNX（手書き・欧文を正式対応・強化） |
@@ -60,9 +60,9 @@ Lite v2.0 は欧文や 1 マスに詰まった 2 桁数字などの改善が期�
 
 `bookscan-epub` も `ndlocr-lite` もリポジトリのフォークは要らない。確認したい深さに合わせて 2 段階で進める。
 
-### 第1段階：素の OCR 精度と縦中横の副作用だけ比べる（コード変更なし）
+### 第1段階：素の OCR 精度と縦中横の副作用だけ比べる
 
-`.gitignore` で `/.venv-*/` と `/work/**` は除外されているため、現行の `.venv-ndl` と `vendor/ndlocr-lite` に一切触れず、隣の仮想環境だけで既存の比較基盤（`bin/study/score-ocr-engines.py`・`compare-ocr-runs.py`）に載せられる。
+`.gitignore` で `/.venv-*/` と `/work/**` は除外されているため、現行の `.venv-ndl` と `vendor/ndlocr-lite` に一切触れず、隣の仮想環境で試せる。v2.0 の CLI（`--sourcepdf`・`--output`）が v1.3 と同じページ別 JSON（`lite2/subset_00001.json`、`contents[0]` に `boundingBox` と `text`）を出すなら、コード変更なしで既存の比較基盤（`bin/study/score-ocr-engines.py`・`compare-ocr-runs.py`）にそのまま載る。
 
 ```sh
 # 0. 別マシンで work/ocr-engine-check が手元にない場合は Drive から戻す
@@ -73,6 +73,9 @@ python -m venv .venv-ndl2
 .venv-ndl2/bin/pip install 'ndlocr-lite==2.0.0' 'onnxruntime-gpu[cuda,cudnn]'
 
 # 2. 既存の比較標本（3冊141ページ、work/ocr-engine-check）に対して v2.0 を実行
+#    ※まず --help でオプション名を確認し、異体字包摂が既定 ON なら OFF にするフラグを付けて比べる
+#      （旧字体の丸め込みで CER が悪化するのを防ぐため）。あわせて 1冊目の出力で
+#      lite2/subset_00001.json のファイル名と JSON 構造が v1.3 と同じか確かめる
 for book in tiger infinity summer; do
   mkdir -p "work/ocr-engine-check/$book/lite2"
   XDG_CACHE_HOME="$PWD/.cache" .venv-ndl2/bin/ndlocr-lite \
@@ -81,6 +84,7 @@ for book in tiger infinity summer; do
 done
 
 # 3. 現行 v1.3・余白つき再認識・YomiToku と横並びで採点・差分確認
+#    （出力ファイル名や JSON 構造が v2.0 で変わっていた場合のみ、比較スクリプトに読み込み分岐を足す）
 .venv-ndl/bin/python bin/study/compare-ocr-runs.py work/ocr-engine-check cuda lite2
 .venv-ndl/bin/python bin/study/score-ocr-engines.py work/ocr-engine-check \
   ndl:cuda ndl:lite2 margin:ocrcuda-reccuda yomitoku:yomitoku \
@@ -98,5 +102,6 @@ git worktree add ../bookscan-epub-lite2 -b exp/ndlocr-lite2
 ```
 
 - 本番の `~/src/bookscan-epub` の作業状態や進行中の ePub 化を止めずに実験できる。
-- `input` や `vendor/.venv-yomitoku` などの大きい実体はシンボリックリンクで共有し、`NDLOCR_SRC` と `.venv-ndl2` だけ差し替えればよい。
+- `bin/build-searchable-book.sh` と `bin/build-epub.sh` は `PY=$DATA_ROOT/.venv-ndl/bin/python` を見るため、worktree 直下の `.venv-ndl` を v2.0 用の仮想環境（または `.venv-ndl2` へのシンボリックリンク）にし、v2.0 のソースに合わせて `NDLOCR_SRC`（または worktree 内の `vendor/ndlocr-lite`）を向ける。
+- **`DATA_ROOT` は本番チェックアウトに向けない**（向けると `work/` と `output/` まで本番側と共有され、完成品 PDF や作業データを上書きする）。worktree 内の `work/` と `output/` は独立させ、`input` や `vendor/.venv-yomitoku`・`vendor/AozoraEpub3` だけ個別にシンボリックリンクで共有する。
 - 結果が良ければそのままマージでき、見送るなら `git worktree remove ../bookscan-epub-lite2` とブランチ削除だけで跡形なく片付く。

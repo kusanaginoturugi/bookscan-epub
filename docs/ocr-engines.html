@@ -264,10 +264,9 @@ v2.0 に対する評価ポイント（要確認事項）</a></li>
 id="toc-ndlocr-lite-v2.0-を試す手順フォーク不要">NDLOCR-Lite v2.0
 を試す手順（フォーク不要）</a>
 <ul>
-<li><a
-href="#第1段階素の-ocr-精度と縦中横の副作用だけ比べるコード変更なし"
-id="toc-第1段階素の-ocr-精度と縦中横の副作用だけ比べるコード変更なし">第1段階：素の
-OCR 精度と縦中横の副作用だけ比べる（コード変更なし）</a></li>
+<li><a href="#第1段階素の-ocr-精度と縦中横の副作用だけ比べる"
+id="toc-第1段階素の-ocr-精度と縦中横の副作用だけ比べる">第1段階：素の
+OCR 精度と縦中横の副作用だけ比べる</a></li>
 <li><a
 href="#第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree"
 id="toc-第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree">第2段階：余白つき再認識・パ／バ切り出し・ルビ認識まで通す場合（<code>git worktree</code>）</a></li>
@@ -324,7 +323,7 @@ PyTorch フルパイプラインであり、NDLOCR-Lite はそれを ONNX Runtim
 <tr>
 <td><strong>速度目安</strong></td>
 <td>重い（大量バッチ向け）</td>
-<td>CPU 約 1 秒/頁、CUDA 約 0.45 秒/頁（RTX 3060）</td>
+<td>CPU 約 1.3〜1.4 秒/頁、CUDA 約 0.45 秒/頁（RTX 3060）</td>
 <td>同水準（ONNX ベース）</td>
 </tr>
 <tr>
@@ -441,13 +440,17 @@ OFF で使う必要がある。</li>
 <p><code>bookscan-epub</code> も <code>ndlocr-lite</code>
 もリポジトリのフォークは要らない。確認したい深さに合わせて 2
 段階で進める。</p>
-<h3
-id="第1段階素の-ocr-精度と縦中横の副作用だけ比べるコード変更なし">第1段階：素の
-OCR 精度と縦中横の副作用だけ比べる（コード変更なし）</h3>
+<h3 id="第1段階素の-ocr-精度と縦中横の副作用だけ比べる">第1段階：素の
+OCR 精度と縦中横の副作用だけ比べる</h3>
 <p><code>.gitignore</code> で <code>/.venv-*/</code> と
 <code>/work/**</code> は除外されているため、現行の
 <code>.venv-ndl</code> と <code>vendor/ndlocr-lite</code>
-に一切触れず、隣の仮想環境だけで既存の比較基盤（<code>bin/study/score-ocr-engines.py</code>・<code>compare-ocr-runs.py</code>）に載せられる。</p>
+に一切触れず、隣の仮想環境で試せる。v2.0 の
+CLI（<code>--sourcepdf</code>・<code>--output</code>）が v1.3
+と同じページ別
+JSON（<code>lite2/subset_00001.json</code>、<code>contents[0]</code> に
+<code>boundingBox</code> と
+<code>text</code>）を出すなら、コード変更なしで既存の比較基盤（<code>bin/study/score-ocr-engines.py</code>・<code>compare-ocr-runs.py</code>）にそのまま載る。</p>
 <div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 0. 別マシンで work/ocr-engine-check が手元にない場合は Drive から戻す</span></span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy gdrive:bookscan-epub/work/ocr-engine-check work/ocr-engine-check</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -456,18 +459,22 @@ OCR 精度と縦中横の副作用だけ比べる（コード変更なし）</h3
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl2/bin/pip</span> install <span class="st">&#39;ndlocr-lite==2.0.0&#39;</span> <span class="st">&#39;onnxruntime-gpu[cuda,cudnn]&#39;</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 既存の比較標本（3冊141ページ、work/ocr-engine-check）に対して v2.0 を実行</span></span>
-<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> book <span class="kw">in</span> tiger infinity summer<span class="kw">;</span> <span class="cf">do</span></span>
-<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mkdir</span> <span class="at">-p</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/lite2&quot;</span></span>
-<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="va">XDG_CACHE_HOME</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$PWD</span><span class="st">/.cache&quot;</span> <span class="ex">.venv-ndl2/bin/ndlocr-lite</span> <span class="dt">\</span></span>
-<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">--sourcepdf</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/subset.pdf&quot;</span> <span class="dt">\</span></span>
-<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">--output</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/lite2&quot;</span> <span class="at">--device</span> cuda</span>
-<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
-<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 現行 v1.3・余白つき再認識・YomiToku と横並びで採点・差分確認</span></span>
-<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/compare-ocr-runs.py work/ocr-engine-check cuda lite2</span>
-<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/score-ocr-engines.py work/ocr-engine-check <span class="dt">\</span></span>
-<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  ndl:cuda ndl:lite2 margin:ocrcuda-reccuda yomitoku:yomitoku <span class="dt">\</span></span>
-<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">--diff</span> margin:ocrcuda-reccuda ndl:lite2</span></code></pre></div>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="co">#    ※まず --help でオプション名を確認し、異体字包摂が既定 ON なら OFF にするフラグを付けて比べる</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co">#      （旧字体の丸め込みで CER が悪化するのを防ぐため）。あわせて 1冊目の出力で</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co">#      lite2/subset_00001.json のファイル名と JSON 構造が v1.3 と同じか確かめる</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> book <span class="kw">in</span> tiger infinity summer<span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mkdir</span> <span class="at">-p</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/lite2&quot;</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>  <span class="va">XDG_CACHE_HOME</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$PWD</span><span class="st">/.cache&quot;</span> <span class="ex">.venv-ndl2/bin/ndlocr-lite</span> <span class="dt">\</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>    <span class="at">--sourcepdf</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/subset.pdf&quot;</span> <span class="dt">\</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>    <span class="at">--output</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/lite2&quot;</span> <span class="at">--device</span> cuda</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 現行 v1.3・余白つき再認識・YomiToku と横並びで採点・差分確認</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a><span class="co">#    （出力ファイル名や JSON 構造が v2.0 で変わっていた場合のみ、比較スクリプトに読み込み分岐を足す）</span></span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/compare-ocr-runs.py work/ocr-engine-check cuda lite2</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/score-ocr-engines.py work/ocr-engine-check <span class="dt">\</span></span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a>  ndl:cuda ndl:lite2 margin:ocrcuda-reccuda yomitoku:yomitoku <span class="dt">\</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>  <span class="at">--diff</span> margin:ocrcuda-reccuda ndl:lite2</span></code></pre></div>
 <p>ここで見るのは「縦書きの長音・感嘆符が数字やドットに化けないか」「正解行の
 CER が v1.3 より下がるか」「XML の
 <code>&lt;BLOCK TYPE="ルビ"&gt;</code> が同様に取れるか」の 3
@@ -484,9 +491,20 @@ id="第2段階余白つき再認識パバ切り出しルビ認識まで通す場
 <ul>
 <li>本番の <code>~/src/bookscan-epub</code> の作業状態や進行中の ePub
 化を止めずに実験できる。</li>
-<li><code>input</code> や <code>vendor/.venv-yomitoku</code>
-などの大きい実体はシンボリックリンクで共有し、<code>NDLOCR_SRC</code> と
-<code>.venv-ndl2</code> だけ差し替えればよい。</li>
+<li><code>bin/build-searchable-book.sh</code> と
+<code>bin/build-epub.sh</code> は
+<code>PY=$DATA_ROOT/.venv-ndl/bin/python</code> を見るため、worktree
+直下の <code>.venv-ndl</code> を v2.0 用の仮想環境（または
+<code>.venv-ndl2</code> へのシンボリックリンク）にし、v2.0
+のソースに合わせて <code>NDLOCR_SRC</code>（または worktree 内の
+<code>vendor/ndlocr-lite</code>）を向ける。</li>
+<li><strong><code>DATA_ROOT</code>
+は本番チェックアウトに向けない</strong>（向けると <code>work/</code> と
+<code>output/</code> まで本番側と共有され、完成品 PDF
+や作業データを上書きする）。worktree 内の <code>work/</code> と
+<code>output/</code> は独立させ、<code>input</code> や
+<code>vendor/.venv-yomitoku</code>・<code>vendor/AozoraEpub3</code>
+だけ個別にシンボリックリンクで共有する。</li>
 <li>結果が良ければそのままマージでき、見送るなら
 <code>git worktree remove ../bookscan-epub-lite2</code>
 とブランチ削除だけで跡形なく片付く。</li>
