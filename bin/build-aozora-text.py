@@ -17,7 +17,7 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import catalog_pages, normalize_ruby, parse_pages  # noqa: E402
+from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets, normalize_ruby, parse_pages  # noqa: E402
 
 OPEN_BRACKETS = set('「『（〝〈《【〔')
 END_PUNCT = set('。！？?!」』）〟〉》】〕…―')
@@ -44,6 +44,7 @@ def escape_aozora(text):
 
 def _format_vertical_segment(text):
     """Adjust ASCII punctuation and Latin/digit runs for AozoraEpub3 vertical layout."""
+    text = fix_brackets(text)
     # Remove spaces between Japanese characters, keep spaces between Latin words.
     text = re.sub(r'(?<![A-Za-z0-9,.:;!?\'"\)])[ \u3000]+', '', text)
     text = re.sub(r'[ \u3000]+(?![A-Za-z0-9(\'"“])', '', text)
@@ -85,6 +86,13 @@ def _format_vertical_segment(text):
     # Full-width single-digit numbers when standalone in Japanese context.
     fw_digits = str.maketrans('0123456789', '０１２３４５６７８９')
     text = re.sub(r'(?<![0-9A-Za-z.\-])([0-9])(?![0-9A-Za-z.\-])', lambda m: m.group(1).translate(fw_digits), text)
+    # Standalone multi-letter Roman numerals -> Unicode Roman numeral glyphs (upright in vertical text).
+    roman = {'II': 'Ⅱ', 'III': 'Ⅲ', 'IV': 'Ⅳ', 'VI': 'Ⅵ', 'VII': 'Ⅶ', 'VIII': 'Ⅷ', 'IX': 'Ⅸ', 'XI': 'Ⅺ', 'XII': 'Ⅻ'}
+    text = re.sub(
+        r'(?<![A-Za-z0-9])(XII|XI|VIII|VII|VI|IX|IV|III|II)(?![A-Za-z0-9])',
+        lambda m: roman[m.group(1)],
+        text,
+    )
     # Full-width short all-caps acronyms (1-4 chars, e.g. SF, P, UNSA, IDCC) not touching lowercase.
     fw_upper = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZ', 'ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺ')
     text = re.sub(r'(?<![A-Za-z0-9])([A-Z]{1,4})(?![A-Za-z0-9])', lambda m: m.group(1).translate(fw_upper), text)
@@ -170,7 +178,8 @@ def repair_chapter_numbers(texts):
                 out[pos] = str(pos + 1)
         else:
             has_sub, sub_out = _has_chain(texts[:first])
-            if has_sub:
+            sub_last = int(sub_out[-1]) if (has_sub and sub_out[-1].isdigit()) else None
+            if has_sub and (sub_last is not None and (sub_last < parsed[first] or parsed[first] <= 3)):
                 out[:first] = sub_out
             else:
                 for pos in range(first):
@@ -367,33 +376,38 @@ def main():
     author_line = f'{author}　{translator}訳' if (author and translator) else (author or translator)
 
     # Load all lines from lines.tsv
+    raw_rows = []
+    with (args.work_dir / 'lines.tsv').open(newline='') as handle:
+        for r in csv.DictReader(handle, delimiter='\t'):
+            raw_rows.append((int(r['page']), int(r['line_id']), r['vertical'] == '1', r['box'], r['final'].strip()))
+
+    fixed_raws, quirk_counts = fix_bracket_ocr_quirks([(p, txt, vert) for p, _, vert, _, txt in raw_rows])
+    if quirk_counts['paren_gen'] or quirk_counts['angle_open']:
+        print(f'fixed bracket OCR quirks: paren_gen={quirk_counts["paren_gen"]}, angle_open={quirk_counts["angle_open"]}')
+
     by_page = {}
     ruby_applied = 0
     ruby_human_missed = []
-    with (args.work_dir / 'lines.tsv').open(newline='') as handle:
-        for r in csv.DictReader(handle, delimiter='\t'):
-            p = int(r['page'])
-            lid = int(r['line_id'])
-            x0, y0, x1, y1 = (float(v) for v in r['box'].split(','))
-            raw_text = r['final'].strip()
-            entries = ruby_by_line.get((p, lid))
-            if entries:
-                line_missed = []
-                text = apply_ruby(raw_text, entries, missed_human=line_missed)
-                ruby_applied += text.count('《')
-                for item in line_missed:
-                    ruby_human_missed.append((p, *item))
-            else:
-                text = escape_aozora(raw_text)
-            by_page.setdefault(p, []).append({
-                'page': p,
-                'line_id': lid,
-                'vertical': r['vertical'] == '1',
-                'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1,
-                'w': x1 - x0, 'h': y1 - y0,
-                'text': text,
-                'raw_text': raw_text,
-            })
+    for (p, lid, vertical, box_str, _), raw_text in zip(raw_rows, fixed_raws):
+        x0, y0, x1, y1 = (float(v) for v in box_str.split(','))
+        entries = ruby_by_line.get((p, lid))
+        if entries:
+            line_missed = []
+            text = apply_ruby(raw_text, entries, missed_human=line_missed)
+            ruby_applied += text.count('《')
+            for item in line_missed:
+                ruby_human_missed.append((p, *item))
+        else:
+            text = escape_aozora(raw_text)
+        by_page.setdefault(p, []).append({
+            'page': p,
+            'line_id': lid,
+            'vertical': vertical,
+            'x0': x0, 'y0': y0, 'x1': x1, 'y1': y1,
+            'w': x1 - x0, 'h': y1 - y0,
+            'text': text,
+            'raw_text': raw_text,
+        })
 
     all_pages = sorted(by_page)
     ocr_dir = args.work_dir / 'ocr'

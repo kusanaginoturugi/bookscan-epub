@@ -599,8 +599,16 @@
 1. **NDLOCR（本体）・NDLOCR-Lite 1.3・NDLOCR-Lite 2.0 の比較と方針決定：**
    - ePub 化で軽さが必須ではない前提で再検討した結果、本線のパイプラインは現行の **NDLOCR-Lite 1.3** を維持し、通常版の **NDLOCR（`ndlocr_cli` v2.1）** は採用しないことに決めた。比較表と選定理由、Lite 2.0 の検証手順を [docs/ocr-engines.md](ocr-engines.md) にまとめ、[README](../README.md) にも方針を明記した。
    - 見送りの主因は、①現行の合議パイプライン（余白つき再認識＋YomiToku＋パ／バ切り出し＋LLM）で本文がすでに 99.99〜100% に達していること、②通常版 `ndlocr_cli` は近代資料向けの旧世代構成で、`ruby_prediction` も印刷ルビの画像認識ではなく読み上げ用の読み推定であること、③余白つき再認識・パ／バ確率差・ルビ切り出しが Lite 1.3 の PARSeq ONNX モデルと直結していること。
-2. **NDLOCR-Lite v2.0（2026-11-24 公開）の検証手順の用意：**
-   - リポジトリのフォークは行わず、まず第1段階として別仮想環境 `.venv-ndl2` に `ndlocr-lite==2.0.0` を入れ、既存の比較標本 `work/ocr-engine-check`（3冊141ページ）で既定 ON になった縦中横の副作用と CER を現行 v1.3 と比べる手順を用意した。モデル指定の書き換えまで試す第2段階に進む場合のみ `git worktree` で切る。
+2. **NDLOCR-Lite v2.0（2026-11-24 公開）の標本評価とパ／バ誤認の Issue 起票：**
+   - 隔離環境 `.venv-ndl2`（`ndlocr-lite==2.0.0` + `onnxruntime-gpu`、モデル `261124` 版）を用い、『星を継ぐもの』（153 頁・200 行・7,545 字）と『プロテウス・オペレーション（上）』（158 頁・200 行・7,172 字）を `--pdf-render-dpi 300 --device cuda` で実測した（RTX 4070 で通常モード約 0.16 秒/頁）。
+   - 素の CER は v1.3 の 1.193% / 0.990% から v2.0 で **0.437% / 0.460%** へ大幅改善したが、`--enable-tcy`（CLI では既定 OFF）を付けると v1.3 と同じ壊滅的な副作用（CER 5.355% / 4.462%、処理時間 4〜5 倍）が再発し、パ／バ誤認率も 311 頁中の全パ行・バ行（2,291 字）で **0.96%（22 件）→ 1.44%（33 件）** へ微増した。以上より本線の v1.3 維持を確定し、結果を [docs/ocr-engines.md](ocr-engines.md) に記録した。
+   - 全 8 冊（3,331 頁・約 203 万字）と v2.0 のパ／バ誤認実測、および PARSeq の入力高さ 24px 縮小による濁点・半濁点潰れの比較画像を添えて [ndl-lab/ndlocr-lite#72](https://github.com/ndl-lab/ndlocr-lite/issues/72) を起票した。検証用一時物（`.venv-ndl2`・`work/ocr-lite2-check`・`.cache`）は削除済み。
+3. **issue #2（括弧の OCR 癖の規則修正）と 5 冊の ePub 3 再生成：**
+   - `bin/text_layer_utils.py` に `fix_bracket_ocr_quirks` を追加し、`rebuild-text-layer.py` と `build-aozora-text.py` の双方へ組み込んだ（未閉じ丸括弧ページでの `[（(]言` 除去、孤立 `〉` に対する直前の `ヘ` / 未閉じ `(` → `〈`）。あわせて `judge-ocr-disagreements.py` の `paired_bracket` を隣接ページ（±1 頁）またぎに対応させ、`〈`→`ヘ` への書き戻しを防いだ。
+   - 5 冊の ePub 3 を再生成し、対象 8 箇所が他行への副作用ゼロで修正されたことを確認（括弧不一致：『巨人たちの星』6→4、『内なる宇宙（上）』4→3、『プロテウス（上）』27→24、『内なる宇宙（下）』4→4）。
+4. **`.venv-ndl` の GPU 化と『造物主の掟』『造物主の選択』の ePub 3 化（全 8 冊揃い）：**
+   - `.venv-ndl` の `onnxruntime` を `onnxruntime-gpu[cuda,cudnn]` へ入れ替え、`CUDAExecutionProvider` 有効化を確認した。
+   - 『造物主の掟』（p.8〜558、685 ルビ、40 見出し、括弧不一致 11 件）と『造物主の選択』（p.15〜491、1,169 ルビ、45 見出し、括弧不一致 18 件）の `ocr/*.xml` 生成・ルビ抽出・ePub 3 生成を完了し、検索可能 PDF 済みの全 8 冊が `output/epub/` に揃った。あわせて `build-aozora-text.py` の `repair_chapter_numbers` で `11〜18 → 10` の偽 prefix 鎖を採用してしまうバグを修正した（ただし『造物主の選択』は 9 章見出し欠落のため 1〜8 章が 2〜9 章と 1 つずれている）。
 
 ## 次の作業
 

@@ -36,6 +36,97 @@ def fix_brackets(text):
     return text.translate(BRACKETS)
 
 
+_ANGLE_AFTER_HE = re.compile(r'[ァ-ヴー一-龥々ヶ]')
+_ANGLE_STOP = set('。！？?!「」『』〈〉<>＜＞')
+
+
+def fix_bracket_ocr_quirks(page_lines):
+    """Fix recurring vertical OCR bracket quirks across lines/pages.
+
+    page_lines: sequence of (page, text, vertical) in reading order.
+    Returns (fixed_texts, counts) where counts is {'paren_gen': int, 'angle_open': int}.
+    """
+    texts = [t for _, t, _ in page_lines]
+    counts = {'paren_gen': 0, 'angle_open': 0}
+
+    # Count open/close parentheses per page across vertical lines.
+    page_open = {}
+    page_close = {}
+    for page, text, vertical in page_lines:
+        if not vertical:
+            continue
+        page_open[page] = page_open.get(page, 0) + text.count('(') + text.count('（')
+        page_close[page] = page_close.get(page, 0) + text.count(')') + text.count('）')
+
+    # Rule 1: Drop spurious '(' / '（' directly before '言' on pages with unmatched open parens.
+    for idx, (page, _, vertical) in enumerate(page_lines):
+        if not vertical:
+            continue
+        excess = page_open.get(page, 0) - page_close.get(page, 0)
+        if excess <= 0:
+            continue
+        text = texts[idx]
+        if '(言' not in text and '（言' not in text:
+            continue
+        def _drop(m):
+            nonlocal excess
+            if excess > 0:
+                excess -= 1
+                page_open[page] -= 1
+                counts['paren_gen'] += 1
+                return ''
+            return m.group(0)
+        texts[idx] = re.sub(r'[（(](?=言)', _drop, text)
+
+    # Rule 2: Repair unmatched '〉' whose opening '〈' was misread as 'ヘ' or '(' / '（'.
+    stream_chars = []
+    stream_locs = []  # (line_idx, char_idx, page)
+    for idx, (page, _, vertical) in enumerate(page_lines):
+        if not vertical:
+            continue
+        for cidx, ch in enumerate(texts[idx]):
+            stream_chars.append(ch)
+            stream_locs.append((idx, cidx, page))
+
+    line_muts = {}  # line_idx -> list of chars
+    depth = 0
+    for pos, ch in enumerate(stream_chars):
+        if ch in '〈<＜':
+            depth += 1
+        elif ch in '〉>＞':
+            if depth > 0:
+                depth -= 1
+                continue
+            # Unmatched closing angle bracket: scan back up to 30 chars for 'ヘ' or unmatched '('.
+            he_pos = None
+            paren_pos = None
+            lo = max(0, pos - 30)
+            for k in range(pos - 1, lo - 1, -1):
+                c = stream_chars[k]
+                if c in _ANGLE_STOP:
+                    break
+                if c == 'ヘ' and he_pos is None and k + 1 < pos and _ANGLE_AFTER_HE.match(stream_chars[k + 1]):
+                    he_pos = k
+                elif c in '(（' and paren_pos is None:
+                    p_k = stream_locs[k][2]
+                    if page_open.get(p_k, 0) > page_close.get(p_k, 0):
+                        paren_pos = k
+            target = he_pos if he_pos is not None else paren_pos
+            if target is not None:
+                lidx, cidx, p_t = stream_locs[target]
+                if stream_chars[target] in '(（':
+                    page_open[p_t] -= 1
+                stream_chars[target] = '〈'
+                buf = line_muts.setdefault(lidx, list(texts[lidx]))
+                buf[cidx] = '〈'
+                counts['angle_open'] += 1
+
+    for lidx, buf in line_muts.items():
+        texts[lidx] = ''.join(buf)
+
+    return texts, counts
+
+
 def fix_quotes(texts):
     """Turn ASCII/curly double quotes in vertical lines into 〝〟.
 

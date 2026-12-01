@@ -222,17 +222,18 @@ PARTNERS = {'〈': '〉', '《': '》', '「': '」', '『': '』', '（': '）'
 
 def paired_bracket(lines, index, start, ndl):
     # NDL read a single bracket whose partner follows (or precedes) it on the
-    # same line or the next (previous) line of the page: 〈シャ|ピアロン〉号.
+    # same line or the next (previous) line, including across a page break:
+    # 〈シャ|ピアロン〉号, 〈ヴィ|シニュウ〉.
     if len(ndl) != 1:
         return False
     line = lines[index]
     text = line['text']
-    same_page = lambda k: 0 <= k < len(lines) and lines[k]['page'] == line['page']
+    adj_page = lambda k: 0 <= k < len(lines) and abs(lines[k]['page'] - line['page']) <= 1
     if ndl in PARTNERS:
-        after = text[start + 1:] + (lines[index + 1]['text'] if same_page(index + 1) else '')
+        after = text[start + 1:] + (lines[index + 1]['text'] if adj_page(index + 1) else '')
         return PARTNERS[ndl] in after
     opening = {v: k for k, v in PARTNERS.items()}.get(ndl)
-    before = (lines[index - 1]['text'] if same_page(index - 1) else '') + text[:start]
+    before = (lines[index - 1]['text'] if adj_page(index - 1) else '') + text[:start]
     return bool(opening) and opening in before
 
 

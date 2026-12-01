@@ -33,9 +33,10 @@
 - [x] 8. 『ガニメデの優しい巨人』のルビ検算（`ruby-human.tsv`）・本文補正（`overrides.tsv`）・ePub 3 再生成（453 ルビ、未適用 warning 0 件、括弧不一致 10→1 件。残る p.278 行12 の台詞は原本どおり段落をまたいで `」` で閉じない組み方）およびルビ並字統一・スパン計算＆プロンプト改善
 - [ ] 9. 『巨人たちの星』のルビ検算と括弧不一致の確認、およびレビュー済み残り 3 冊（『内なる宇宙（上・下）』『プロテウス・オペレーション（上）』）の ePub 化（2026-11-27：4 冊とも gallsk で ePub 3 とルビ検算レビューを作成済み。残りは人のルビ検算 15・19・14・14 件と括弧不一致 6・4・4・27 件の確認、『内なる宇宙（下）』の解説の見出し）
 - [ ] 10. NDLOCR-Lite の結果（`work/searchable/SLUG/ocr/`）の欠け（2026-11-26 確認）：『巨人たちの星』は 1〜34 ページ分しかなく、ルビ（`ruby.tsv` 63 行）もその範囲だけ。『星を継ぐもの』『ガニメデの優しい巨人』『内なる宇宙（上・下）』『プロテウス・オペレーション（上）』は `ocr/` 自体がない。ルビの抽出（`extract-ruby.py`）に全ページの XML が要るので、各冊で記録済みのデバイスのまま OCR だけやり直してから ePub を作り直す。（2026-11-27 追記：これは 2026-11-26 に作業したマシンの話で、gallsk の `work/searchable/` には 8 冊とも全ページの `ocr/*.xml` がある。『巨人たちの星』は gallsk で作り直せば全ページのルビが入る）
-- [ ] 11. 括弧の OCR の癖を規則で直す（[issue #2](https://github.com/kusanaginoturugi/bookscan-epub/issues/2)）：`言` の前の余計な `（`（5 件中 4 件は余白つき再認識で入る）と、`〈` を `ヘ` と読む誤り（余白つき再認識や判断モデルが `<`・`〈` を `ヘ` に変える）
+- [x] 11. 括弧の OCR の癖を規則で直す（[issue #2](https://github.com/kusanaginoturugi/bookscan-epub/issues/2)、2026-12-01 完了）：`bin/text_layer_utils.py` に `fix_bracket_ocr_quirks` を追加して `rebuild-text-layer.py`・`build-aozora-text.py` へ組み込み、`judge-ocr-disagreements.py` の `paired_bracket` を隣接ページまたぎに対応。5 冊を再生成し、対象 8 箇所を他行への副作用ゼロで修正（括弧不一致：巨人たちの星 6→4、内なる宇宙上 4→3、プロテウス上 27→24）
 - [x] 12. OCR エンジンの再検討と文書化（2026-12-01）：本線は現行の NDLOCR-Lite 1.3 を継続し、通常版 NDLOCR（`ndlocr_cli` v2.1）は見送る方針を `docs/ocr-engines.md` と `README.md` に明記
-- [ ] 13. NDLOCR-Lite v2.0（2026-11-24 公開）の標本テスト：別 `venv`（`.venv-ndl2`）で `work/ocr-engine-check` の 3 冊 141 ページに通し、既定 ON になった縦中横の副作用（長音・感嘆符の数字／記号化）の有無と CER・ルビ枠出力を v1.3 と比較する（手順は `docs/ocr-engines.md`）
+- [x] 13. NDLOCR-Lite v2.0（2026-11-24 公開）の標本テスト（2026-12-01 完了）：`.venv-ndl2` で 2 冊 311 頁・400 行を実測。素の CER は 1.0〜1.2%→0.44〜0.46% へ改善したが、`--enable-tcy` の誤爆副作用は未解消（CER 4.5〜5.4%）、パ／バ誤認も 0.96%→1.44% へ微増していたため本線採用は見送り（`docs/ocr-engines.md`）。パ／バ誤認の実測データを添えて [ndl-lab/ndlocr-lite#72](https://github.com/ndl-lab/ndlocr-lite/issues/72) を起票
+- [ ] 14. 『造物主の掟』『造物主の選択』の ePub 3 化とルビ検算（2026-12-01：2 冊とも ePub 3 生成済みで検索可能 PDF 済みの全 8 冊が `output/epub/` に揃った。残りはルビ検算レビューと『造物主の選択』の 9 章見出し欠落確認）
 
 ## 見送り
 

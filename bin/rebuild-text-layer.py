@@ -12,8 +12,9 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from text_layer_utils import (apply_corrections, clean_text, fix_brackets, fix_dashes, fix_quotes,
-                              fix_variants, line_joins, load_corrections, load_glossary)
+from text_layer_utils import (apply_corrections, clean_text, fix_bracket_ocr_quirks, fix_brackets,
+                              fix_dashes, fix_quotes, fix_variants, line_joins, load_corrections,
+                              load_glossary)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -153,6 +154,8 @@ def main():
                         raise ValueError(f'correction does not match line {key}: {row["id"]}')
                     text = text.replace(old, row['left'] + row['to'] + row['right'])
                     applied += 1
+                if args.fix_brackets and vertical:
+                    text = fix_brackets(text)
                 stages['judged'] = text
                 if char_map:
                     before = text
@@ -208,6 +211,13 @@ def main():
             still_unpaired.append(unpaired_pages[i])
             i += 1
         unpaired_pages = still_unpaired
+    if args.fix_brackets:
+        all_lines = [(page_entry, line) for page_entry in page_results for line in page_entry['text_layer_lines']]
+        fixed_texts, quirk_counts = fix_bracket_ocr_quirks(
+            [(line['dump']['page'], line['text'], line['is_vertical']) for _, line in all_lines]
+        )
+        for (_, line), new_text in zip(all_lines, fixed_texts):
+            line['text'] = new_text
     for page_entry in page_results:
         for line in page_entry['text_layer_lines']:
             changed_lines += line.pop('original') != line['text']
