@@ -26,3 +26,12 @@
 - 『ガニメデの優しい巨人』も ePub 3（`output/epub/ガニメデの優しい巨人 - ジェイムズ・P・ホーガン.epub`、454 ルビ、1〜23 章）とルビ検算レビュー（`review/ganymede-no-yasashii-kyojin-ruby/index.html`、87 件）を生成済み。
 - 2026-11-27：『ガニメデ』のルビ検算と本文補正を反映して ePub 3 を再生成した（453 ルビ、括弧不一致は原本どおりの1件のみ）。『巨人たちの星』は 2026-11-26 に別のマシンで ePub 化したが、そこでは NDLOCR-Lite の結果が 1〜34 ページ分しかなくルビが 54 か所だけ。gallsk には全ページの OCR 結果があるので作り直す。次は『巨人たちの星』の作り直しと、残り 3 冊（『内なる宇宙（上・下）』『プロテウス・オペレーション（上）』）の ePub 化（`docs/work-plan.md` の ePub化 9）。
 - 2026-11-27 夕方：上の 4 冊の ePub 3 とルビ検算レビュー（`review/kyojin-tachi-no-hoshi-ruby/`・`uchinaru-uchu-jo-ruby/`・`uchinaru-uchu-ge-ruby/`・`proteus-operation-jo-ruby/`）を作った。作り直すときの範囲は、巨人たちの星 `--end-page 471`、内なる宇宙（上）`--end-page 386`、内なる宇宙（下）`--start-page 13 --end-page 374`、プロテウス（上）`--end-page 338`。次は人のルビ検算と括弧不一致の確認（`docs/progress.md` の 2026-11-27 の 4）。括弧の OCR の癖（`言` の前の `（`、`〈`→`ヘ`）を規則で直す作業は [issue #2](https://github.com/kusanaginoturugi/bookscan-epub/issues/2) に、どの段で入るかの調べと規則の案をまとめた。次はここから始める。
+
+## OCR エンジンの選定方針と NDLOCR-Lite v2.0 の試行準備（2026-12-01）
+
+- 本線の OCR は現行の **NDLOCR-Lite 1.3** を維持し、通常版の **NDLOCR（`ndlocr_cli` v2.1）** は見送る方針に確定した。比較と根拠は `docs/ocr-engines.md` と `README.md`（「OCRエンジンの選定方針」）に記録済み。
+- 自宅マシンで **NDLOCR-Lite v2.0**（2026-11-24 公開）を試すときは、リポジトリのフォークはせず `docs/ocr-engines.md` の「第1段階」の手順をそのまま実行する。
+  1. `git pull` のあと、手元に `work/ocr-engine-check/` がなければ `rclone copy gdrive:bookscan-epub/work/ocr-engine-check work/ocr-engine-check` で Google Drive から戻す（141MB、Drive 上に保存済み）。
+  2. `.venv-ndl2` に `ndlocr-lite==2.0.0` と `onnxruntime-gpu[cuda,cudnn]` を入れ、`tiger`・`infinity`・`summer` の `subset.pdf` を `lite2` として読む（既存の `.venv-ndl` と `vendor/ndlocr-lite` には触らない）。
+  3. `bin/study/compare-ocr-runs.py` と `bin/study/score-ocr-engines.py` で、既定 ON になった縦中横の副作用（長音 `ー` や `！？` の数字・記号化）と正解行の CER を v1.3 と比べる。
+  4. 第1段階で明確な改善があり、余白つき再認識やパ／バ確率差・ルビ切り出しまで v2.0 の ONNX で通したくなった場合だけ、`git worktree add ../bookscan-epub-lite2 -b exp/ndlocr-lite2` で作業ツリーを分けて `bin/ocr-sensitivity.py` などを書き換える。

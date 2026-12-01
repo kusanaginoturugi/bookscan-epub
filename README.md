@@ -35,6 +35,14 @@
 
 NDLの生の読みの誤り83字のうち43字は、長い行の後半を丸ごと落とした2行で、余白つき再認識で直る。人の判定なしで作り直した版でも、規則の段までは同じ8字で、判断モデルの段で7字、完成で1字になる。
 
+### OCRエンジンの選定方針
+
+主軸のOCRは現行の **NDLOCR-Lite 1.3**（`vendor/ndlocr-lite`）をそのまま使い、通常版の **NDLOCR（`ndlocr_cli` v2.1）** へは切り替えない。
+
+- 本文はすでに「余白つき再認識 ＋ YomiToku ＋ パ／バ切り出し ＋ ローカルLLM」の合議で 99.99〜100% に達しており、一次OCRの入れ替えで伸びる余地が小さい。加えて、余白つき再認識・パ／バの確率差・ルビ切り出しが Lite 1.3 の PARSeq ONNX モデルと直結している。
+- 通常版 NDLOCR は近代資料向けの旧世代構成であり、`ruby_prediction` も印刷ルビの画像認識ではなく読み上げ用の読み推定のため、小説の当て字ルビ抽出には使えない。重くても高精度な別系統モデルの役割は、旧字体にも強い YomiToku がすでに担っている。
+- **NDLOCR-Lite v2.0**（2026-11-24公開）は、既定で有効化された縦中横の副作用（長音や感嘆符の数字・記号化）やモデル変更の影響を、別 `venv` と既存の比較標本で確かめてから判断する。比較の詳細と検証手順は [docs/ocr-engines.md](docs/ocr-engines.md)。
+
 ### スクリプトの置き場所
 
 - `bin/`：今の本作りで使うもの。検索可能PDFの入口は `build-searchable-book.sh` で、そこから `prepare-trial-pdf.py`、`margin-recognize.py`、`build-voicing-review.py`、`judge-ocr-disagreements.py`、`rebuild-text-layer.py`、`finalize-trial-pdf.py`、`build-proofread-sample.py` を呼ぶ。ePub化の入口は `build-epub.sh` で、`extract-ruby.py`、`build-aozora-text.py` を呼び、ルビの検算レビューには `audit-ruby.py` を使う。`text_layer_utils.py`、`ocr-sensitivity.py`、`deskew-study.py`、`auto-variant-glossary.py` は、これらが読み込む部品（`deskew-study.py` は試験用でもある）。ほかに、閲覧用コピーを作る `prepare-books.py` と、文書をHTMLにする `build-docs-html.sh`（`md-links-to-html.lua`、`mermaid-svg.lua`）。

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ja" xml:lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>OCRエンジンの比較と選定方針</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#ocrエンジンの比較と選定方針"
+id="toc-ocrエンジンの比較と選定方針">OCRエンジンの比較と選定方針</a>
+<ul>
+<li><a href="#結論" id="toc-結論">結論</a></li>
+<li><a href="#ndlocr本体と-ndlocr-lite-の違い"
+id="toc-ndlocr本体と-ndlocr-lite-の違い">NDLOCR（本体）と NDLOCR-Lite
+の違い</a></li>
+<li><a href="#選定理由" id="toc-選定理由">選定理由</a>
+<ul>
+<li><a href="#現行の-ndlocr-lite-1.3-を維持する理由"
+id="toc-現行の-ndlocr-lite-1.3-を維持する理由">1. 現行の NDLOCR-Lite 1.3
+を維持する理由</a></li>
+<li><a href="#通常版-ndlocrndlocr_cliを見送る理由"
+id="toc-通常版-ndlocrndlocr_cliを見送る理由">2. 通常版
+NDLOCR（<code>ndlocr_cli</code>）を見送る理由</a></li>
+<li><a href="#ndlocr-lite-v2.0-に対する評価ポイント要確認事項"
+id="toc-ndlocr-lite-v2.0-に対する評価ポイント要確認事項">3. NDLOCR-Lite
+v2.0 に対する評価ポイント（要確認事項）</a></li>
+</ul></li>
+<li><a href="#ndlocr-lite-v2.0-を試す手順フォーク不要"
+id="toc-ndlocr-lite-v2.0-を試す手順フォーク不要">NDLOCR-Lite v2.0
+を試す手順（フォーク不要）</a>
+<ul>
+<li><a
+href="#第1段階素の-ocr-精度と縦中横の副作用だけ比べるコード変更なし"
+id="toc-第1段階素の-ocr-精度と縦中横の副作用だけ比べるコード変更なし">第1段階：素の
+OCR 精度と縦中横の副作用だけ比べる（コード変更なし）</a></li>
+<li><a
+href="#第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree"
+id="toc-第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree">第2段階：余白つき再認識・パ／バ切り出し・ルビ認識まで通す場合（<code>git worktree</code>）</a></li>
+</ul></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="ocrエンジンの比較と選定方針">OCRエンジンの比較と選定方針</h1>
+<p>2026-12-01 時点の調査・判断の記録。検索可能PDFおよび ePub 3
+化において、主軸の OCR を現行の <strong>NDLOCR-Lite 1.3</strong>
+のまま維持するか、通常版の <strong>NDLOCR（<code>ndlocr_cli</code>
+v2.1）</strong> や <strong>NDLOCR-Lite v2.0</strong>
+へ切り替えるかを検討した結果をまとめる。</p>
+<h2 id="結論">結論</h2>
+<ul>
+<li><strong>本線のパイプラインは現行の NDLOCR-Lite
+1.3（<code>vendor/ndlocr-lite</code>）を継続する。</strong></li>
+<li><strong>通常版の NDLOCR（<code>ndlocr_cli</code>
+v2.1）は採用しない。</strong></li>
+<li><strong>NDLOCR-Lite v2.0（2026-11-24
+公開）は本番へ直投入せず、隔離環境で標本評価を行ってから判断する。</strong></li>
+</ul>
+<hr />
+<h2 id="ndlocr本体と-ndlocr-lite-の違い">NDLOCR（本体）と NDLOCR-Lite
+の違い</h2>
+<p>NDLOCR（<code>ndlocr_cli</code>）はサーバー・Docker・GPU 前提の
+PyTorch フルパイプラインであり、NDLOCR-Lite はそれを ONNX Runtime
+単体構成に置き換えて軽量・高速化した別実装である。</p>
+<table>
+<colgroup>
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+<col style="width: 25%" />
+</colgroup>
+<thead>
+<tr>
+<th>項目</th>
+<th>NDLOCR（<code>ndlocr_cli</code> v2.1 系）</th>
+<th>NDLOCR-Lite 1.3（現行採用）</th>
+<th>NDLOCR-Lite 2.0（2026-11-24）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>ランタイム・導入</strong></td>
+<td>PyTorch + MMDetection + 複数サブモジュール（実質 Docker + GPU
+必須）</td>
+<td><code>onnxruntime</code>（または <code>-gpu</code>）のみ。単一
+<code>venv</code> で動作</td>
+<td>同左。<code>pip install ndlocr-lite</code> 対応、モデル約 157MB
+を初回自動キャッシュ</td>
+</tr>
+<tr>
+<td><strong>速度目安</strong></td>
+<td>重い（大量バッチ向け）</td>
+<td>CPU 約 1 秒/頁、CUDA 約 0.45 秒/頁（RTX 3060）</td>
+<td>同水準（ONNX ベース）</td>
+</tr>
+<tr>
+<td><strong>前処理の内蔵</strong></td>
+<td>ノド元分割（<code>separate_pages_mmdet</code>）・傾き補正（<code>deskew_HT</code>）を内蔵</td>
+<td><strong>なし</strong>（単ページ画像・PDF をそのまま読む）</td>
+<td><strong>なし</strong></td>
+</tr>
+<tr>
+<td><strong>レイアウト検出</strong></td>
+<td>MMDetection 系（大型モデル）</td>
+<td>DINOv3 蒸留 ViT-Tiny ベース <code>deim-s-1024x1024.onnx</code></td>
+<td>DEIM 系 ONNX + 表構造認識（HTML 化）</td>
+</tr>
+<tr>
+<td><strong>文字認識モデル</strong></td>
+<td>PyTorch Lightning ベース（1960年代以前の近代資料強化が主眼）</td>
+<td><strong>PARSeq tiny 3 段カスケード</strong>（30字
+<code>24×256</code> / 50字 <code>24×384</code> / 100字
+<code>24×768</code>）</td>
+<td>PARSeq 系 ONNX（手書き・欧文を正式対応・強化）</td>
+</tr>
+<tr>
+<td><strong>縦中横（tcy）</strong></td>
+<td>なし</td>
+<td><code>--enable-tcy</code>（任意。副作用のため当環境では無効化）</td>
+<td><strong>既定で有効</strong></td>
+</tr>
+<tr>
+<td><strong>旧字体・異体字</strong></td>
+<td>資料寄り</td>
+<td>新字体に寄る（摑→掴など、一部旧字は文字一覧になし）</td>
+<td><strong>異体字包摂機能</strong>（旧字体→新字体へ変換する方向）を追加</td>
+</tr>
+<tr>
+<td><strong>ルビの扱い</strong></td>
+<td><code>ruby_prediction</code>（認識後の本文漢字に対する読み上げ用の読み推定）</td>
+<td>XML に <code>&lt;BLOCK TYPE="ルビ"&gt;</code>
+の座標のみ出力（文字認識はしない）</td>
+<td>要確認（テキストデイジー出力は追加）</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="選定理由">選定理由</h2>
+<h3 id="現行の-ndlocr-lite-1.3-を維持する理由">1. 現行の NDLOCR-Lite 1.3
+を維持する理由</h3>
+<ul>
+<li><strong>本文精度がすでに天井に近い</strong> このプロジェクトは Lite
+単体の生の読み（正解率約
+98.9%）をそのまま使わず、<strong>「余白つき再認識 ＋ YomiToku ＋
+パ／バ局所切り出し ＋ ローカル LLM
+判断」の合議制</strong>をとっている。抜き取り検査（<a
+href="../README.html">README</a>
+の「現時点の成果」）では、人の判定なしの機械処理のみでも『星を継ぐもの』で
+<strong>100.00%（7,501字中誤り0）</strong>、『プロテウス・オペレーション（上）』で
+<strong>99.99%（7,161字中誤り1＝ダッシュ長のみ）</strong>
+に達しており、一次 OCR
+の入れ替えによる本文の伸びしろがほとんどない。</li>
+<li><strong>内部モデルと既存資産への結合</strong>
+<code>bin/ocr-sensitivity.py</code>（<code>margin-recognize.py</code> や
+<code>build-voicing-review.py</code> が使用）および
+<code>bin/extract-ruby.py</code> は、<code>vendor/ndlocr-lite/src</code>
+の <code>ocr.get_recognizer</code> と 3 つの ONNX
+モデル（<code>parseq-ndl-24x*-202604.onnx</code>）が返す文字位置ごとの確率分布を直接利用している。また既に複数冊の
+<code>work/searchable/*/ocr/*.xml</code> が揃っており、進行中の ePub
+化（<a
+href="epub-plan.html">ePub化の方針</a>）ではこれをそのまま活かす方が速くて堅い。</li>
+<li><strong>ePub 化の残課題は OCR エンジンの外にある</strong>
+ルビの親文字対応・複数ルビ分割・傍点、縦書き中の英数字の組み方（縦中横・正立・横倒し）、柱・ノンブル除去、見出し構造はいずれも後段の組版処理の領域であり、OCR
+エンジンを替えても自動では解決しない。</li>
+</ul>
+<h3 id="通常版-ndlocrndlocr_cliを見送る理由">2. 通常版
+NDLOCR（<code>ndlocr_cli</code>）を見送る理由</h3>
+<p>ePub
+化では処理の軽さは必須ではないが、それでも通常版を選ぶ利点がない。</p>
+<ol type="1">
+<li><strong>モデル世代と守備範囲</strong>：<code>ndlocr_cli</code> v2.1
+は 2023〜2024 年頃の構成で 1960
+年代以前の近代資料が主眼。現代の文庫本活字に対しては 2026
+年学習モデルを積む Lite と既存の <strong>YomiToku</strong>
+の組み合わせの方が新しく、旧字体（摑・頰・鷗など）の補完もすでに
+YomiToku が担っている。</li>
+<li><strong>ルビ機能の性質が違う</strong>：通常版の
+<code>ruby_prediction</code>
+は視覚障害者向け読み上げのための「本文漢字の読み推定」であり、小説の当て字ルビ（<code>掩体指揮所《バンカー》</code>
+など）を印刷画像から読み取るものではない。</li>
+<li><strong>座標系と内部確率の扱いにくさ</strong>：パイプライン内で傾き補正やノド分割が走る前提のため、「補正前の原本座標で
+OCR し、自前の回転角で閲覧用 PDF に座標変換する」現行設計や、PARSeq
+の対数確率差によるパ／バ判定と噛み合わない。</li>
+</ol>
+<h3 id="ndlocr-lite-v2.0-に対する評価ポイント要確認事項">3. NDLOCR-Lite
+v2.0 に対する評価ポイント（要確認事項）</h3>
+<p>Lite v2.0 は欧文や 1 マスに詰まった 2
+桁数字などの改善が期待できる一方、本番ラインへ入れる前に以下の確認が要る。</p>
+<ol type="1">
+<li><strong>縦中横の既定 ON による副作用の有無</strong>：v1.3 で
+<code>--enable-tcy</code> を有効にした際は、縦書きの長音 <code>ー</code>
+が <code>11</code> / <code>1.</code>、<code>！？</code> が
+<code>1</code> / <code>2.</code>、<code>こ/込</code> が <code>0.0</code>
+に化ける誤爆が多発したため無効化した経緯がある。v2.0
+でこれが解消されているかの実測が必須。</li>
+<li><strong>異体字包摂の無効化</strong>：v2.0
+の異体字包摂は旧字体を新字体へ丸める機能であり、原本の旧字体を残す当プロジェクトの方針とは逆向きになるため
+OFF で使う必要がある。</li>
+<li><strong>モジュール・モデル配置の差分</strong>：PyPI
+パッケージ化とキャッシュ配置（<code>models/v2</code>）への変更に伴い、<code>ocr-sensitivity.py</code>
+などが参照する内部 API や ONNX
+ファイル名の追従が必要になる可能性が高い。</li>
+</ol>
+<hr />
+<h2 id="ndlocr-lite-v2.0-を試す手順フォーク不要">NDLOCR-Lite v2.0
+を試す手順（フォーク不要）</h2>
+<p><code>bookscan-epub</code> も <code>ndlocr-lite</code>
+もリポジトリのフォークは要らない。確認したい深さに合わせて 2
+段階で進める。</p>
+<h3
+id="第1段階素の-ocr-精度と縦中横の副作用だけ比べるコード変更なし">第1段階：素の
+OCR 精度と縦中横の副作用だけ比べる（コード変更なし）</h3>
+<p><code>.gitignore</code> で <code>/.venv-*/</code> と
+<code>/work/**</code> は除外されているため、現行の
+<code>.venv-ndl</code> と <code>vendor/ndlocr-lite</code>
+に一切触れず、隣の仮想環境だけで既存の比較基盤（<code>bin/study/score-ocr-engines.py</code>・<code>compare-ocr-runs.py</code>）に載せられる。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># 0. 別マシンで work/ocr-engine-check が手元にない場合は Drive から戻す</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy gdrive:bookscan-epub/work/ocr-engine-check work/ocr-engine-check</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="co"># 1. 検証用の別 venv に Lite v2.0 を入れる（モデルキャッシュも隔離）</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> <span class="at">-m</span> venv .venv-ndl2</span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl2/bin/pip</span> install <span class="st">&#39;ndlocr-lite==2.0.0&#39;</span> <span class="st">&#39;onnxruntime-gpu[cuda,cudnn]&#39;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># 2. 既存の比較標本（3冊141ページ、work/ocr-engine-check）に対して v2.0 を実行</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> book <span class="kw">in</span> tiger infinity summer<span class="kw">;</span> <span class="cf">do</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>  <span class="fu">mkdir</span> <span class="at">-p</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/lite2&quot;</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>  <span class="va">XDG_CACHE_HOME</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$PWD</span><span class="st">/.cache&quot;</span> <span class="ex">.venv-ndl2/bin/ndlocr-lite</span> <span class="dt">\</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>    <span class="at">--sourcepdf</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/subset.pdf&quot;</span> <span class="dt">\</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    <span class="at">--output</span> <span class="st">&quot;work/ocr-engine-check/</span><span class="va">$book</span><span class="st">/lite2&quot;</span> <span class="at">--device</span> cuda</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="cf">done</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a><span class="co"># 3. 現行 v1.3・余白つき再認識・YomiToku と横並びで採点・差分確認</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/compare-ocr-runs.py work/ocr-engine-check cuda lite2</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/score-ocr-engines.py work/ocr-engine-check <span class="dt">\</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a>  ndl:cuda ndl:lite2 margin:ocrcuda-reccuda yomitoku:yomitoku <span class="dt">\</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>  <span class="at">--diff</span> margin:ocrcuda-reccuda ndl:lite2</span></code></pre></div>
+<p>ここで見るのは「縦書きの長音・感嘆符が数字やドットに化けないか」「正解行の
+CER が v1.3 より下がるか」「XML の
+<code>&lt;BLOCK TYPE="ルビ"&gt;</code> が同様に取れるか」の 3
+点。ここで優位がなければその場で <code>.venv-ndl2</code>
+を消して終われる。</p>
+<h3
+id="第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree">第2段階：余白つき再認識・パ／バ切り出し・ルビ認識まで通す場合（<code>git worktree</code>）</h3>
+<p>第1段階で v2.0
+のモデル自体に明確な改善があり、<code>ocr-sensitivity.py</code> や
+<code>extract-ruby.py</code> の ONNX モデル指定を v2.0 向けに書き換えて
+1 冊通したくなった場合は、フォークではなく
+<strong><code>git worktree</code> ＋ 実験ブランチ</strong>で切る。</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="fu">git</span> worktree add ../bookscan-epub-lite2 <span class="at">-b</span> exp/ndlocr-lite2</span></code></pre></div>
+<ul>
+<li>本番の <code>~/src/bookscan-epub</code> の作業状態や進行中の ePub
+化を止めずに実験できる。</li>
+<li><code>input</code> や <code>vendor/.venv-yomitoku</code>
+などの大きい実体はシンボリックリンクで共有し、<code>NDLOCR_SRC</code> と
+<code>.venv-ndl2</code> だけ差し替えればよい。</li>
+<li>結果が良ければそのままマージでき、見送るなら
+<code>git worktree remove ../bookscan-epub-lite2</code>
+とブランチ削除だけで跡形なく片付く。</li>
+</ul>
+</body>
+</html>
