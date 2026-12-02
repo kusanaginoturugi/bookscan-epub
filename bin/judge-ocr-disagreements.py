@@ -33,6 +33,7 @@ import difflib
 import html
 import importlib.util
 import json
+import os
 import shlex
 import re
 import unicodedata
@@ -590,6 +591,7 @@ td.flow{{font-size:14px}} .dim{{color:#777}}
 .done h2{{color:#777}} #out{{position:sticky;bottom:0;background:#f4f4f4;padding:.6em;border-top:2px solid #999}}
 textarea{{width:100%;height:10em;font-family:monospace}}
 </style>
+<p><a href="{toc}">← 目次</a></p>
 <h1>{title}</h1>
 <p><b>使い方</b>: 画面下の「次の未確認」（キーは n、戻るは p）で、まだ選んでいない箇所へ移れる。原本と違う箇所だけ選び直し（「自分で書く」は、横の欄の前後を含む文字列を正しく書き直す）、見終えたところで「ここまで確認済み」を押す（それより前の未確認が「今の読みでよい」になる）。
 最後に「TSVをコピー」して保存する。確認済みの箇所は、作り直すと画面の最後に回る。</p>
@@ -598,7 +600,7 @@ textarea{{width:100%;height:10em;font-family:monospace}}
 <code>judge-ocr-disagreements.py --human</code> に渡して作り直す。人の判定は常にLLMより優先する。選択はこのブラウザにだけ一時保存される。</p>
 <p>{summary}</p>
 {sections}
-<div id="out"><button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span><textarea id="tsv" readonly></textarea></div>
+<div id="out"><a href="{toc}">目次</a> <button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span><textarea id="tsv" readonly></textarea></div>
 <script>
 const ITEMS = {items};
 const KEY = 'judge-review:' + document.title;
@@ -1334,8 +1336,9 @@ def main():
                f'割れた {sum(i["decision"] == "split" for i in items)}、NDLのまま {sum(i["decision"] == "ndl" for i in items)}。'
                f'人の判定 {sum(1 for i in items if i["id"] in human)}。規則で除外した差分: '
                + '、'.join(f'{k} {v}' for k, v in sorted(counts.items()) if k != 'judge'))
+    toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.review.resolve()), quote=True)
     (args.review / 'index.html').write_text(PAGE.format(
-        title=html.escape(args.title), model=html.escape(args.model),
+        title=html.escape(args.title), toc=toc, model=html.escape(args.model),
         human=html.escape(str(args.human.resolve() if args.human else 'work/eval/作業名-judge-human.tsv')),
         save_path=json.dumps(shlex.quote(str(args.human.resolve() if args.human else 'human.tsv'))), summary=summary,
         sections=page_sections, items=json.dumps(data, ensure_ascii=False), header='\\t'.join(HUMAN)),

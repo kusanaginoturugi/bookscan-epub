@@ -1,0 +1,13 @@
+a	b	choice
+ベイン	ペイン	ペイン
+セルビー	セルピー	セルビー
+バーミンガム	パーミンガム	バーミンガム
+ボンド	ポンド	both
+fix:バス→パス		keep
+fix:ピーケンプロッ→ピーケンブロッ		keep
+fix:タボ→タポ		keep
+fix:トルベ→トルペ		keep
+fix:ピーケンプ→ピーケンブ		keep
+fix:ブファンツ→プファンツ		keep
+fix:ポ→ボ		keep
+fix:ロポ→ロボ		keep

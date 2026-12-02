@@ -9,6 +9,7 @@ import csv
 import html
 import io
 import json
+import os
 import re
 import shlex
 import sys
@@ -104,11 +105,13 @@ section.done{{opacity:.55}} section.done h2{{color:#1a7f37}}
 #out{{position:fixed;left:0;right:0;bottom:0;background:#f4f4f4;padding:.6em 1.5em;border-top:2px solid #999;display:flex;flex-wrap:wrap;gap:.6em;align-items:center}}
 #tsv{{display:none}}
 </style>
+<p><a href="{toc}">← 目次</a></p>
 <h1>{title}（{count}件）</h1>
 <p>原本の2倍拡大画像を見て、ルビの正誤を選ぶ。同じ <code>(親文字, ルビ)</code> の別箇所にも自動で同じ選択が入る。ルビの小書き仮名は保存時に自動で大きい仮名に統一される。キー: <b>n</b> 次の未確認 / <b>p</b> 前。
 終わったら下の「保存コマンドをコピー」を押して端末に貼ると <code>{human}</code> に保存される。</p>
 {sections}
 <div id="out">
+  <a href="{toc}">目次</a>
   <button id="prev">↑ 前（p）</button>
   <button id="next">次の未確認 ↓（n）</button>
   <label><input type="checkbox" id="advance" checked>選んだら次へ</label>
@@ -413,8 +416,9 @@ def main():
         </section>""")
 
     args.review_html.parent.mkdir(parents=True, exist_ok=True)
+    toc = html.escape(os.path.relpath(ROOT / 'artifacts.html', args.review_html.parent.resolve()), quote=True)
     args.review_html.write_text(PAGE.format(
-        title=html.escape(args.title), count=len(flagged),
+        title=html.escape(args.title), toc=toc, count=len(flagged),
         human=html.escape(str(human_path.resolve())),
         save_path=json.dumps(shlex.quote(str(human_path.resolve()))),
         sections='\n'.join(sections),

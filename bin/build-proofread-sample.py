@@ -16,6 +16,7 @@ import difflib
 import html
 import importlib.util
 import json
+import os
 import random
 import re
 import shlex
@@ -262,7 +263,8 @@ def build(args):
             f'<input class="custom" id="c{n}" value="{html.escape(final)}" hidden>'
             f'<button class="skip" data-n="{n}">除外（行の切り出しが変・読めない）</button></div></section>')
     save_path = json.dumps(shlex.quote(str(args.human.resolve() if args.human else 'proofread-human.tsv')))
-    page = PAGE.format(title=html.escape(args.title), count=len(picked), eligible=eligible, seed=args.seed,
+    toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.output.resolve()), quote=True)
+    page = PAGE.format(title=html.escape(args.title), toc=toc, count=len(picked), eligible=eligible, seed=args.seed,
                        human=html.escape(str(args.human.resolve() if args.human else 'proofread-human.tsv')),
                        sections='\n'.join(sections), items=json.dumps(items, ensure_ascii=False),
                        save_path=save_path, font=FONT)
@@ -328,13 +330,14 @@ section.done .head{{color:#1a7f37}} section.skipped .head{{color:#999}}
 #out{{position:fixed;left:0;right:0;bottom:0;background:#f4f4f4;padding:.6em 1.5em;border-top:2px solid #999}}
 #tsv{{display:none}}
 </style>
+<p><a href="{toc}">← 目次</a></p>
 <h1>{title}</h1>
 <p>本文から無作為に選んだ{count}行（本文の行 {eligible} から、乱数の種 {seed}）。左が原本の行の画像で、右に読みの候補を縦書きで並べた（文字の大きさを画像にそろえてある）。
 <b>原本と1字残らず同じ候補をクリック</b>すると、次の行へ進む。<span class="chg">青</span>は完成版がNDLの生の読みから直した字、<span class="diff">赤</span>はほかの候補が完成版と違う字、<span class="low">橙の点線</span>は認識モデルが迷った字（見落とし注意。マウスを乗せると次候補が出る）。
 どれも違えば「どれも違う」で正しい行を書く（Enterで確定）。行の切り出しがおかしいときは「除外」。ルビ、空白、行をまたぐ語は気にしなくていい（空白は数えない）。</p>
 <p>終わったら下の「保存コマンドをコピー」を押して端末に貼る（{human} に保存される）。選択はこのブラウザにも一時保存される。キー: n で次の未確認、p で前。</p>
 {sections}
-<div id="out"><b id="progress"></b>　<button id="next">次の未確認へ ↓</button>
+<div id="out"><a href="{toc}">目次</a>　<b id="progress"></b>　<button id="next">次の未確認へ ↓</button>
 <button id="savecmd">保存コマンドをコピー</button> <button id="copy">TSVだけコピー</button> <span id="status"></span>
 <textarea id="tsv"></textarea></div>
 <script>

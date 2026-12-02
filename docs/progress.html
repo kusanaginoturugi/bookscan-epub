@@ -321,6 +321,9 @@ id="toc-ルビ並字統一スパン計算プロンプト改善ガニメデの優
 <li><a href="#ocr-エンジンの比較整理と-ndlocr-lite-1.3-継続方針"
 id="toc-ocr-エンジンの比較整理と-ndlocr-lite-1.3-継続方針">2026-12-01：OCR
 エンジンの比較整理と NDLOCR-Lite 1.3 継続方針</a></li>
+<li><a
+href="#プロテウスオペレーション下華氏451度の作成とレビュー目次リンク追加"
+id="toc-プロテウスオペレーション下華氏451度の作成とレビュー目次リンク追加">2026-12-02：『プロテウス・オペレーション（下）』『華氏451度』の作成とレビュー目次リンク追加</a></li>
 </ul></li>
 <li><a href="#次の作業" id="toc-次の作業">次の作業</a></li>
 </ul></li>
@@ -1846,16 +1849,101 @@ href="../README.html">README</a> にも方針を明記した。</li>
 も印刷ルビの画像認識ではなく読み上げ用の読み推定であること、③余白つき再認識・パ／バ確率差・ルビ切り出しが
 Lite 1.3 の PARSeq ONNX モデルと直結していること。</li>
 </ul></li>
-<li><strong>NDLOCR-Lite v2.0（2026-11-24
-公開）の検証手順の用意：</strong>
+<li><strong>NDLOCR-Lite v2.0（2026-11-24 公開）の標本評価とパ／バ誤認の
+Issue 起票：</strong>
 <ul>
-<li>リポジトリのフォークは行わず、まず第1段階として別仮想環境
-<code>.venv-ndl2</code> に <code>ndlocr-lite==2.0.0</code>
-を入れ、既存の比較標本
-<code>work/ocr-engine-check</code>（3冊141ページ）で既定 ON
-になった縦中横の副作用と CER を現行 v1.3
-と比べる手順を用意した。モデル指定の書き換えまで試す第2段階に進む場合のみ
-<code>git worktree</code> で切る。</li>
+<li>隔離環境 <code>.venv-ndl2</code>（<code>ndlocr-lite==2.0.0</code> +
+<code>onnxruntime-gpu</code>、モデル <code>261124</code>
+版）を用い、『星を継ぐもの』（153 頁・200 行・7,545
+字）と『プロテウス・オペレーション（上）』（158 頁・200 行・7,172 字）を
+<code>--pdf-render-dpi 300 --device cuda</code> で実測した（RTX 4070
+で通常モード約 0.16 秒/頁）。</li>
+<li>素の CER は v1.3 の 1.193% / 0.990% から v2.0 で <strong>0.437% /
+0.460%</strong> へ大幅改善したが、<code>--enable-tcy</code>（CLI
+では既定 OFF）を付けると v1.3 と同じ壊滅的な副作用（CER 5.355% /
+4.462%、処理時間 4〜5 倍）が再発し、パ／バ誤認率も 311
+頁中の全パ行・バ行（2,291 字）で <strong>0.96%（22 件）→ 1.44%（33
+件）</strong> へ微増した。以上より本線の v1.3 維持を確定し、結果を <a
+href="ocr-engines.html">docs/ocr-engines.md</a> に記録した。</li>
+<li>全 8 冊（3,331 頁・約 203 万字）と v2.0 のパ／バ誤認実測、および
+PARSeq の入力高さ 24px 縮小による濁点・半濁点潰れの比較画像を添えて <a
+href="https://github.com/ndl-lab/ndlocr-lite/issues/72">ndl-lab/ndlocr-lite#72</a>
+を起票した。検証用一時物（<code>.venv-ndl2</code>・<code>work/ocr-lite2-check</code>・<code>.cache</code>）は削除済み。</li>
+</ul></li>
+<li><strong>issue #2（括弧の OCR 癖の規則修正）と 5 冊の ePub 3
+再生成：</strong>
+<ul>
+<li><code>bin/text_layer_utils.py</code> に
+<code>fix_bracket_ocr_quirks</code>
+を追加し、<code>rebuild-text-layer.py</code> と
+<code>build-aozora-text.py</code>
+の双方へ組み込んだ（未閉じ丸括弧ページでの <code>[（(]言</code>
+除去、孤立 <code>〉</code> に対する直前の <code>ヘ</code> / 未閉じ
+<code>(</code> → <code>〈</code>）。あわせて
+<code>judge-ocr-disagreements.py</code> の <code>paired_bracket</code>
+を隣接ページ（±1 頁）またぎに対応させ、<code>〈</code>→<code>ヘ</code>
+への書き戻しを防いだ。</li>
+<li>5 冊の ePub 3 を再生成し、対象 8
+箇所が他行への副作用ゼロで修正されたことを確認（括弧不一致：『巨人たちの星』6→4、『内なる宇宙（上）』4→3、『プロテウス（上）』27→24、『内なる宇宙（下）』4→4）。</li>
+</ul></li>
+<li><strong><code>.venv-ndl</code> の GPU
+化と『造物主の掟』『造物主の選択』の ePub 3 化（全 8 冊揃い）：</strong>
+<ul>
+<li><code>.venv-ndl</code> の <code>onnxruntime</code> を
+<code>onnxruntime-gpu[cuda,cudnn]</code>
+へ入れ替え、<code>CUDAExecutionProvider</code> 有効化を確認した。</li>
+<li>『造物主の掟』（p.8〜558、685 ルビ、40 見出し、括弧不一致 11
+件）と『造物主の選択』（p.15〜491、1,169 ルビ、45 見出し、括弧不一致 18
+件）の <code>ocr/*.xml</code> 生成・ルビ抽出・ePub 3
+生成を完了し、検索可能 PDF 済みの全 8 冊が <code>output/epub/</code>
+に揃った。あわせて <code>build-aozora-text.py</code> の
+<code>repair_chapter_numbers</code> で <code>11〜18 → 10</code> の偽
+prefix 鎖を採用してしまうバグを修正した（ただし『造物主の選択』は 9
+章見出し欠落のため 1〜8 章が 2〜9 章と 1 つずれている）。</li>
+</ul></li>
+</ol>
+<h3
+id="プロテウスオペレーション下華氏451度の作成とレビュー目次リンク追加">2026-12-02：『プロテウス・オペレーション（下）』『華氏451度』の作成とレビュー目次リンク追加</h3>
+<ol type="1">
+<li><strong>レビュー画面 4 種への目次リンク追加：</strong>
+<ul>
+<li><code>bin/build-voicing-review.py</code>・<code>bin/judge-ocr-disagreements.py</code>・<code>bin/build-proofread-sample.py</code>・<code>bin/audit-ruby.py</code>
+のページ上部と下部固定バーに、リポジトリ直下の
+<code>artifacts.html</code> への相対リンクを追加した。</li>
+</ul></li>
+<li><strong>『プロテウス・オペレーション（下）』（<code>0101-20150604105508074_check.pdf</code>、356ページ）の検索可能
+PDF と ePub 3 作成：</strong>
+<ul>
+<li>上巻の語彙（<code>VOCAB_FROM=proteus-operation-jo</code>）と
+<code>voicing-human.tsv</code>
+を引き継ぎ、<code>NDLOCR_DEVICE=cuda</code>
+で通した。パ／バ（81組：自動判定79、人の選択4、自動修正10か所）・判断モデル（311か所：人の判定64、反映101）・抜き取り検査（200行・7,165字）までユーザーがすべてレビューした。</li>
+<li>ePub
+の括弧不一致チェッカーと抜き取り検査で見つかった本文誤り10行（p.11 行1
+<code>《プロテウス部隊》</code> の先頭 <code>《</code> 抜け、p.48
+行0・p.152 行9 の余計な <code>(</code>、p.83 行4 の余計な
+<code>「</code>、p.111 行10 <code>九―八</code>、p.144 行14・p.326 行8
+の行末 <code>一</code>→<code>」</code> 誤認、p.148 行2
+<code>体軀</code>、p.159 行15 の末尾 <code>……」</code> 抜け、p.161 行14
+の <code>国々は〈国際合同軍〉</code> 欠落）を原本画像で確認して
+<code>overrides.tsv</code> に記録し、検索可能 PDF と ePub
+3（<code>--start-page 11 --end-page 344</code>、第25〜54章・エピローグ〜読者あとがき、109ルビ）を再生成した。</li>
+<li>抜き取り検査の正解率は
+<strong>99.93%（197/200行、誤り5字＝1万字あたり7.0）</strong>。括弧不一致22件（11組）はすべて原本どおりの段落またぎ台詞。ルビ検算（<code>review/proteus-operation-ge-ruby/index.html</code>、12件）は未確認。</li>
+</ul></li>
+<li><strong>『華氏451度』（<code>0101-20150604112645980_check.pdf</code>、308ページ）の初回検索可能
+PDF 作成：</strong>
+<ul>
+<li>単発作のため引き継ぎなしで <code>NDLOCR_DEVICE=cuda</code>
+で通し、初回検索可能 PDF
+とレビュー画面を作成した。パ／バは51組すべて自動判定（うちLLM
+5組・両方正しい1組、自動修正3語3か所）、判断モデルは割れた34か所が人のレビュー待ち。</li>
+</ul></li>
+<li><strong>Google Drive 同期：</strong>
+<ul>
+<li><code>output/</code>・<code>work/searchable/*.tsv</code>・<code>work/epub/proteus-operation-ge/</code>・今回の
+<code>review/</code> 一式を <code>gdrive:bookscan-epub/</code> に
+<code>rclone copy</code> で保管した。</li>
 </ul></li>
 </ol>
 <h2 id="次の作業">次の作業</h2>
@@ -1867,10 +1955,9 @@ Lite 1.3 の PARSeq ONNX モデルと直結していること。</li>
 <li>利用するPDFビューアで検索・コピーを確認し、読み上げアプリでページ順・列順・二重読みを実聴する。popplerベースのビューアでは、句読点を含む語の検索が縦書き用互換文字のせいで失敗しないかも見る。</li>
 <li>通常本文の正解付き標本を増やし、傾き補正前後の精度差をより広いページで測る。傾き補正込みの4冊にも括弧の補正を反映する。余白つき再認識はOCR後の2段目として『夏への扉』で1冊通したので、他の出版社の本でも同じ規則で正解標本を取り、効き方を確かめる。6ページで試した座標変換を全冊処理へ組み込む前に、ページ画像の配置と回転中心が違うPDFでも位置を確認する。</li>
 <li>検証結果を踏まえ、83冊への一括処理と失敗ページのレビュー方法を決める。</li>
-<li><code>work/ocr-engine-check</code> の標本で、NDLOCR-Lite v2.0 を別
-<code>venv</code> で現行 v1.3 と比べる（通常版 NDLOCR 本体の比較は
-2026-12-01 に不要と判断して見送り。手順は <a
-href="ocr-engines.html">docs/ocr-engines.md</a>）。YomiTokuの比較は済み。濁点・半濁点は、切り出しの確率差とLLMで決め、決まらない組だけを人が見る形にした（2026-11-18）。そのあと、NDLとYomiTokuで割れた残り（漢字の取り違えなど）を判断モデルにかけ、人が確定するレビュー画面を作る。<code>tiger-gold.tsv</code>
+<li>OCRエンジンの比較（YomiToku、NDLOCR-Lite v2.0 は比較済み、通常版
+NDLOCR 本体は不要と判断して見送り。詳細は <a
+href="ocr-engines.html">docs/ocr-engines.md</a>）。濁点・半濁点は、切り出しの確率差とLLMで決め、決まらない組だけを人が見る形にした（2026-11-18）。そのあと、NDLとYomiTokuで割れた残り（漢字の取り違えなど）を判断モデルにかけ、人が確定するレビュー画面を作る。<code>tiger-gold.tsv</code>
 122ページの「ジスペラ」を画像で確かめる。</li>
 </ol>
 </body>

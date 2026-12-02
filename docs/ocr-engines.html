@@ -271,6 +271,13 @@ OCR 精度と縦中横の副作用だけ比べる</a></li>
 href="#第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree"
 id="toc-第2段階余白つき再認識パバ切り出しルビ認識まで通す場合git-worktree">第2段階：余白つき再認識・パ／バ切り出し・ルビ認識まで通す場合（<code>git worktree</code>）</a></li>
 </ul></li>
+<li><a href="#ndlocr-lite-v2.0-の標本評価結果2026-12-01-実測"
+id="toc-ndlocr-lite-v2.0-の標本評価結果2026-12-01-実測">NDLOCR-Lite v2.0
+の標本評価結果（2026-12-01 実測）</a>
+<ul>
+<li><a href="#所見と最終判断"
+id="toc-所見と最終判断">所見と最終判断</a></li>
+</ul></li>
 </ul></li>
 </ul>
 </nav>
@@ -286,8 +293,17 @@ v2.1）</strong> や <strong>NDLOCR-Lite v2.0</strong>
 1.3（<code>vendor/ndlocr-lite</code>）を継続する。</strong></li>
 <li><strong>通常版の NDLOCR（<code>ndlocr_cli</code>
 v2.1）は採用しない。</strong></li>
-<li><strong>NDLOCR-Lite v2.0（2026-11-24
-公開）は本番へ直投入せず、隔離環境で標本評価を行ってから判断する。</strong></li>
+<li><strong>NDLOCR-Lite v2.0（2026-11-24 公開）も 2026-12-01
+に隔離環境（<code>.venv-ndl2</code>）で 2 冊 311 ページ・400
+行の標本評価を行い、現時点での本線採用は見送りとした。</strong>
+<ul>
+<li>素の OCR 精度は v1.3 より大幅に改善（CER 1.0〜1.2% →
+0.44〜0.46%）したが、期待していた
+<code>--enable-tcy</code>（縦中横）の誤爆副作用は未解消（CER 4.5〜5.4%
+へ悪化）で、パ／バ誤認もむしろ微増（0.96% →
+1.44%）していた。現行の合議パイプライン（CER
+0.08〜0.14%）を置き換える決め手に欠ける。</li>
+</ul></li>
 </ul>
 <hr />
 <h2 id="ndlocr本体と-ndlocr-lite-の違い">NDLOCR（本体）と NDLOCR-Lite
@@ -350,20 +366,23 @@ PyTorch フルパイプラインであり、NDLOCR-Lite はそれを ONNX Runtim
 <td><strong>縦中横（tcy）</strong></td>
 <td>なし</td>
 <td><code>--enable-tcy</code>（任意。副作用のため当環境では無効化）</td>
-<td><strong>既定で有効</strong></td>
+<td>GUI 既定 ON、<strong>CLI（<code>ndlocr-lite</code>）は既定
+OFF</strong>。ON にすると v1.3 と同じ副作用が発生</td>
 </tr>
 <tr>
 <td><strong>旧字体・異体字</strong></td>
 <td>資料寄り</td>
 <td>新字体に寄る（摑→掴など、一部旧字は文字一覧になし）</td>
-<td><strong>異体字包摂機能</strong>（旧字体→新字体へ変換する方向）を追加</td>
+<td>異体字包摂機能を追加（CLI の <code>ocr.py</code> からは呼ばれず既定
+OFF）</td>
 </tr>
 <tr>
 <td><strong>ルビの扱い</strong></td>
 <td><code>ruby_prediction</code>（認識後の本文漢字に対する読み上げ用の読み推定）</td>
 <td>XML に <code>&lt;BLOCK TYPE="ルビ"&gt;</code>
 の座標のみ出力（文字認識はしない）</td>
-<td>要確認（テキストデイジー出力は追加）</td>
+<td><strong>v1.3 互換</strong>（XML に
+<code>&lt;BLOCK TYPE="ルビ"&gt;</code> の座標を出力）</td>
 </tr>
 </tbody>
 </table>
@@ -508,6 +527,99 @@ id="第2段階余白つき再認識パバ切り出しルビ認識まで通す場
 <li>結果が良ければそのままマージでき、見送るなら
 <code>git worktree remove ../bookscan-epub-lite2</code>
 とブランチ削除だけで跡形なく片付く。</li>
+</ul>
+<hr />
+<h2 id="ndlocr-lite-v2.0-の標本評価結果2026-12-01-実測">NDLOCR-Lite v2.0
+の標本評価結果（2026-12-01 実測）</h2>
+<p>隔離環境 <code>.venv-ndl2</code>（Python 3.11 +
+<code>ndlocr-lite==2.0.0</code> + <code>onnxruntime-gpu</code>、モデル
+<code>261124</code> 版）を用い、手元に元 PDF
+と人間確認済みの抜き取り正解データ（各 200
+行）が揃っている『星を継ぐもの』（153 頁・7,545
+字）と『プロテウス・オペレーション（上）』（158 頁・7,172 字）の計 311
+頁・400 行を <code>--pdf-render-dpi 300 --device cuda</code>
+で比較した（RTX 4070 で通常モード約 0.16 秒/頁）。</p>
+<table>
+<colgroup>
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+<col style="width: 20%" />
+</colgroup>
+<thead>
+<tr>
+<th>エンジン</th>
+<th>『星を継ぐもの』(7,545字)</th>
+<th>完全一致</th>
+<th>『プロテウス（上）』(7,172字)</th>
+<th>完全一致</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v1.3_raw</code>（現行生読み）</td>
+<td>90字誤り（CER 1.193%）</td>
+<td>183/200</td>
+<td>71字誤り（CER 0.990%）</td>
+<td>182/200</td>
+</tr>
+<tr>
+<td><code>v2.0_raw</code>（通常・tcy OFF）</td>
+<td><strong>33字誤り（CER 0.437%）</strong></td>
+<td>187/200</td>
+<td><strong>33字誤り（CER 0.460%）</strong></td>
+<td>186/200</td>
+</tr>
+<tr>
+<td><code>v1.3_margin</code>（余白再認識）</td>
+<td>17字誤り（CER 0.225%）</td>
+<td>190/200</td>
+<td>27字誤り（CER 0.376%）</td>
+<td>185/200</td>
+</tr>
+<tr>
+<td><code>v1.3_judged</code>（現行機械最終）</td>
+<td>6字誤り（CER 0.080%）</td>
+<td>197/200</td>
+<td>10字誤り（CER 0.139%）</td>
+<td>195/200</td>
+</tr>
+<tr>
+<td><code>v2.0_tcy</code>（<code>--enable-tcy</code>）</td>
+<td>404字誤り（CER 5.355%）</td>
+<td>75/200</td>
+<td>320字誤り（CER 4.462%）</td>
+<td>91/200</td>
+</tr>
+</tbody>
+</table>
+<p>※ <code>v2.0_raw</code> の誤り 33 字のうち、『星を継ぐもの』は 11
+字、『プロテウス（上）』は 17 字が
+<code>〈〉</code>↔︎<code>&lt;&gt;</code> や
+<code>〝〟</code>↔︎<code>""</code> などの記号差（現行の
+<code>fix_brackets</code> / <code>fix_quotes</code>
+で自動補正可能）。</p>
+<h3 id="所見と最終判断">所見と最終判断</h3>
+<ul>
+<li><strong>素の本文精度は大幅改善</strong>：v1.3 生読みで起きていた
+15〜28
+字のまとまった行中抜けや三点リーダ（<code>……</code>）欠落がほぼ解消した。</li>
+<li><strong>縦中横（<code>--enable-tcy</code>）の副作用は未解消</strong>：CLI
+では既定 OFF だったが、ON にすると
+<code>ビーム</code>→<code>ビ11ム</code>・<code>ふたたび</code>→<code>6.たたび</code>・<code>ふたり</code>→<code>31たり</code>・<code>充分に</code>→<code>充分10</code>
+などの誤爆が多発し CER が 5% 前後へ悪化、処理時間も 4〜5
+倍遅くなる。</li>
+<li><strong>パ／バ（半濁点・濁点）誤認は未解消（むしろ微増）</strong>：311
+頁中の全パ行・バ行文字（2,291 字）に対し、パ↔︎バの取り違えは v1.3 の 22
+件（0.96%）から v2.0 では <strong>33 件（1.44%）</strong> へ増加（改善
+8・残存 13・新規悪化 20）。全体 CER（約
+0.45%）に対して突出した弱点として残っている。</li>
+<li><strong>結論</strong>：縦中横の改善が見込めず、パ／バ誤認や行内重複読み対策として現行の合議パイプラインが引き続き必須であるため、<strong>本線は現行
+NDLOCR-Lite 1.3 を維持する</strong>。パ／バ誤認の傾向については、全 8
+冊（3,331 頁）と v2.0 の実測結果を添えて <a
+href="https://github.com/ndl-lab/ndlocr-lite/issues/72">ndl-lab/ndlocr-lite#72</a>
+を起票した。</li>
 </ul>
 </body>
 </html>

@@ -52,6 +52,7 @@ import difflib
 import html
 import importlib.util
 import json
+import os
 import shlex
 import re
 import unicodedata
@@ -605,6 +606,7 @@ figcaption{{font-size:13px;writing-mode:horizontal-tb;max-width:9em}}
 #out{{position:sticky;bottom:0;background:#f4f4f4;padding:.6em;border-top:2px solid #999}}
 .done h2{{color:#777}}
 </style>
+<p><a href="{toc}">← 目次</a></p>
 <h1>{title}</h1>
 <p>濁点・半濁点だけが違うカタカナ語の組。各組で原本画像と同じつづりを選ぶ。<b>赤枠</b>はYomiTokuが別のつづりで読んだ箇所。
 「両方正しい」は別の語として両方を残す。「どちらも違う」は横の欄に正しい綴りを書く（その組の全箇所を直す）。画面下の「次の未確認」（キーは n、戻るは p）で、自動判定のない組を順に回れる。<b>自動</b>と書いた組は、語を切り出して読み直した結果で決めてある（選ばなければそのまま使う）。
@@ -612,7 +614,7 @@ figcaption{{font-size:13px;writing-mode:horizontal-tb;max-width:9em}}
 人の選択は常に自動判定より優先する。選択はこのブラウザにも一時保存される。</p>
 <p>{summary}</p>
 {sections}
-<div id="out"><button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span>
+<div id="out"><a href="{toc}">目次</a> <button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span>
 <textarea id="tsv" readonly></textarea></div>
 <script>
 const PAIRS = {pairs};
@@ -972,8 +974,9 @@ def main():
     summary = (f'{len(order)}組。うちYomiTokuと割れた組 {sum(bool(pairs[k]["yomi"]) for k in order)}。'
                f'自動判定 {auto_count}組（うちLLM {llm_count}組、両方 {sum(1 for k in order if auto.get(k) == "both")}組）、人の選択 {len(human)}組、どちらもない {sum(1 for k in order if not auto.get(k) and k not in human)}組。'
                f'自動修正 {sum(len(p) for _, p in fix_items)}か所・{fix_count}語（最後に並ぶ）。本文の行 {len(lines)}、YomiTokuのページ {len(yomitoku)}。')
+    toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.output.resolve()), quote=True)
     (args.output / 'index.html').write_text(PAGE.format(
-        title=html.escape(args.title), summary=summary, sections='\n'.join(sections_pairs + sections),
+        title=html.escape(args.title), toc=toc, summary=summary, sections='\n'.join(sections_pairs + sections),
         human=html.escape(str(args.human.resolve() if args.human else '人の選択TSV')),
         save_path=json.dumps(shlex.quote(str(args.human.resolve() if args.human else 'human.tsv'))), pairs=json.dumps(data, ensure_ascii=False)), encoding='utf-8')
     print(summary)
