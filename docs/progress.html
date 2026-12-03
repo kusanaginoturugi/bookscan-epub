@@ -1980,6 +1980,18 @@ check 以上」と基準を締めてやり直した。Gemini（agy）は epub 55
 epub→挿絵ありで pdf など）、モデル同士で割れたのが5冊。</li>
 <li>割れた25冊を <code>bin/build-format-triage-review.py</code>
 でレビュー画面（<code>review/format-triage/index.html</code>）にした。ユーザーの確定（<code>work/format-triage/human.tsv</code>）を正解にして、各判定を採点する。</li>
+<li>ユーザーの確定：25冊のうち pdf
+は『困ります、ファインマンさん』『虎よ、虎よ！』の2冊だけで、残り23冊は挿絵入りの小説（E.G.コンバット、天使の悪戯、ロケットガールなど）も含めて
+epub。<strong>挿絵は EPUB に画像として入れればよく、PDF
+に残すのは図や紙面の配置そのものが内容の本だけ</strong>、というのがユーザーの基準。</li>
+<li>採点（25冊はユーザーの確定、残り58冊は3つ一致した判定を正解とみなす）：12ページ版
+Gemini 88%（25冊中18）、36ページ版 Gemini 82%（10）、36ページ版 Sonnet
+80%（8）、旧判定
+78%（7）。見本を増やして挿絵を見つけるほど点が下がったのは、プロンプトの基準（挿絵入りのライトノベルは
+pdf）がユーザーの基準と違っていたため。読み取りの失敗ではない。</li>
+<li>3つ一致で pdf
+とした『惑星スパルタの反乱』も挿絵入りの小説なので、ユーザーの基準では
+epub の可能性がある（未確認）。</li>
 </ul></li>
 <li><strong>判断モデルの画像ベンチマーク（<code>bin/judge-bench-dataset.py</code>・<code>bin/judge-bench-run.py</code>・<code>bin/judge-bench-score.py</code>）：</strong>
 <ul>
