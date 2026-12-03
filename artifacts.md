@@ -35,12 +35,12 @@
 
 ## 未来からのホットライン（2026-12-03）
 
-ジェイムズ・P・ホーガンの長編（山高昭訳）。`bin/build-searchable-book.sh` で検索可能PDFを作り、パ／バ（1組）・判断モデル（42件）・ルビ検算（36件）を Gemini Flash と目視で確定、章番号誤読14箇所ほかを `overrides.tsv` で補正して ePub 3 を生成した。
+ジェイムズ・P・ホーガンの長編（山高昭訳）。`bin/build-searchable-book.sh` で検索可能PDFを作り、パ／バ（1組）・判断モデル（41件）・ルビ検算（36件）を Gemini Flash と目視で確定、章番号誤読14箇所ほかを `overrides.tsv` で補正して ePub 3 を生成した。
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
 | 完成品 | [検索可能PDF](output/searchable/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.epub) | 452ページ。ePub 3 はプロローグ・第1〜38章・エピローグ（8〜441ページ、39見出し、337ルビ）を青空文庫形式経由で生成 |
-| レビュー | [パ／バ](review/mirai-kara-no-hotline-voicing/index.html)・[判断モデル](review/mirai-kara-no-hotline-judge/index.html)・[抜き取り検査](review/mirai-kara-no-hotline-proofread/index.html)・[ルビ検算](review/mirai-kara-no-hotline-ruby/index.html) | パ／バ未決定1組（ビッグ／ピッグ→ビッグ）、判断モデル42件、ルビ検算36件をすべて確定 |
+| レビュー | [パ／バ](review/mirai-kara-no-hotline-voicing/index.html)・[判断モデル](review/mirai-kara-no-hotline-judge/index.html)・[抜き取り検査](review/mirai-kara-no-hotline-proofread/index.html)・[ルビ検算](review/mirai-kara-no-hotline-ruby/index.html) | パ／バ未決定1組（ビッグ／ピッグ→ビッグ）、判断モデル41件、ルビ検算36件をすべて確定 |
 | 作業ファイル | [パ／バの辞書](work/searchable/mirai-kara-no-hotline/voicing-glossary.tsv)・[自動修正](work/searchable/mirai-kara-no-hotline/voicing-corrections.tsv)・[パ／バの選択](work/searchable/mirai-kara-no-hotline/voicing-human.tsv)・[判断モデルの反映](work/searchable/mirai-kara-no-hotline/judge/corrections.tsv)・[判定](work/searchable/mirai-kara-no-hotline/judge-human.tsv) | |
 
 ## 華氏451度（2026-12-02）
