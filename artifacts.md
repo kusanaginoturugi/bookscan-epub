@@ -213,3 +213,12 @@ OCRのページ別JSON・TXT・XMLは `work/trial/infinity-upper-ocr/` に保存
 - [書誌カタログ](data/bookscan-catalog.tsv)：元PDF名と書名の対応
 
 HTMLは `pandoc --standalone --toc -M lang=ja -M title=検索可能PDFとレビューの目次 -o artifacts.html artifacts.md` で再生成できる。
+
+## EPUB/PDF 振り分けの確認（2026-12-03）
+
+蔵書83冊を、EPUB にするか PDF のまま残すかに振り分ける試み。本文から等間隔に選んだ36ページの見本画像（`bin/format-triage-sheets.py`）を Gemini（agy）と Claude Sonnet に互いの答えを見せずに判定させ、旧判定（`data/epub-candidates.tsv`、画像処理による図版検出）と比べた。3つとも一致した58冊を除く25冊を人が確定する。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| レビュー | [振り分けの確認](review/format-triage/index.html) | 旧判定とモデルの判定が揃わなかった25冊（モデル2つは一致・旧判定とだけ違う20冊、モデル同士で割れた5冊）。確定した結果は `work/format-triage/human.tsv` に保存する |
+| 作業ファイル | [Gemini の判定](work/format-triage/gemini-36.tsv)・[Claude Sonnet の判定](work/format-triage/claude-sonnet-36.tsv) | 書名・判定・理由（挿絵の見えたページ番号つき）。本文は含まない |

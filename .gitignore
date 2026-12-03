@@ -23,6 +23,7 @@
 !/work/ocr-sensitivity/pad-sweep.tsv
 !/work/ocr-sensitivity/summary.json
 !/work/margin/summer-door.log
+!/work/format-triage/*.tsv
 /review/
 /vendor/
 /.venv-*/

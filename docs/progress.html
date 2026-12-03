@@ -1971,9 +1971,15 @@ epub 65・check 10・pdf
 <li>旧
 <code>data/epub-candidates.tsv</code>（画像処理による図版検出。人の判定ではない）とは65冊で一致、18冊で割れた。割れたのは主に挿絵入りの本（E.G.コンバット
 3rd、ロケットガール、前世再生機など）で、12ページの見本が挿絵のページに当たらず
-epub
-寄りになった。見本の選び方（図版候補ページを含める）を直してから、ローカル
-gemma でも回し、割れた本をユーザーが確定して正解にする。</li>
+epub 寄りになった。 -
+見本を36ページ（30dpi、9列）に増やし（<code>work/format-triage/sheets36/</code>）、「本文の途中に挿絵が1枚でも見えたら
+check 以上」と基準を締めてやり直した。Gemini（agy）は epub 55・pdf
+19・check 9、Claude Sonnet（<code>claude -p</code>）は epub 53・pdf
+18・check 12。旧判定を含む3つが一致したのは58冊（epub 46・pdf 10・check
+2）。モデル2つは一致して旧判定とだけ違うのが20冊（天使の悪戯・宇宙カジノ略奪作戦は旧
+epub→挿絵ありで pdf など）、モデル同士で割れたのが5冊。</li>
+<li>割れた25冊を <code>bin/build-format-triage-review.py</code>
+でレビュー画面（<code>review/format-triage/index.html</code>）にした。ユーザーの確定（<code>work/format-triage/human.tsv</code>）を正解にして、各判定を採点する。</li>
 </ul></li>
 <li><strong>判断モデルの画像ベンチマーク（<code>bin/judge-bench-dataset.py</code>・<code>bin/judge-bench-run.py</code>・<code>bin/judge-bench-score.py</code>）：</strong>
 <ul>

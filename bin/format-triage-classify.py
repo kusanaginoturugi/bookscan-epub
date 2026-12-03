@@ -20,16 +20,18 @@ import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SHEETS = ROOT / "work/format-triage/sheets"
+SHEETS = ROOT / "work/format-triage/sheets"  # default; --sheets overrides
 
-PROMPT = """これは日本の本（スキャンしたもの）の本文から等間隔に選んだ12ページを並べた見本画像です。
+PROMPT = """これは日本の本（スキャンしたもの）の本文から等間隔に選んだページを並べた見本画像です。
 各ページの左上の pN はPDFのページ番号です。文字は小さくて読めなくてかまいません。版面の作りを見てください。
 
 この本を、リフロー型の電子書籍（EPUB）にするのが向いているか、紙面のまま（PDF）残すべきかを判定してください。
 
-- epub: 本文がほぼ文字だけの小説や読み物。挿絵や図がないか、あっても巻頭・巻末や章扉くらい。文字を流し直しても失うものがない。
-- pdf: 図・表・写真・挿絵・コード例が多くのページにあり、紙面の配置そのものが内容の一部。技術書、リファレンス、事典、取扱説明書、挿絵の多いライトノベルや絵本など。
-- check: 本文中に挿絵や図が数枚あり、どちらとも言い切れない。
+見本は全ページの一部なので、本文の途中に挿絵や図が1枚でも見えたら、見えていないページにもっとあると考えてください。
+
+- epub: 見本の本文ページがすべて文字だけの小説や読み物。図版は表紙・扉・章扉・巻末の広告くらい。文字を流し直しても失うものがない。
+- pdf: 図・表・写真・挿絵・コード例が見本の複数ページにあり、紙面の配置そのものが内容の一部。技術書、リファレンス、事典、取扱説明書、挿絵入りのライトノベルなど。
+- check: 本文の途中に挿絵や図が1枚だけ見える、または文字の配置そのものに工夫がある（大きさや向きを変えた文字、枠囲みなど）。
 
 答えは次の形式のJSONだけを返してください。
 {"verdict": "epub" | "pdf" | "check", "reason": "日本語で1文"}"""
@@ -66,9 +68,11 @@ def main() -> int:
     ap.add_argument("--url", default="http://127.0.0.1:8080/v1/chat/completions")
     ap.add_argument("--model", default="dahara1/gemma-4-12B-it-qat-UD-japanese-imatrix:Q4_K_XL")
     ap.add_argument("--timeout", type=int, default=600)
+    ap.add_argument("--sheets", type=Path, default=SHEETS)
     args = ap.parse_args()
+    sheets = args.sheets
 
-    with (SHEETS / "index.tsv").open() as f:
+    with (sheets / "index.tsv").open() as f:
         books = list(csv.DictReader(f, delimiter="\t"))
     done = set()
     if args.out.exists():
@@ -82,7 +86,7 @@ def main() -> int:
             if b["source"] in done:
                 continue
             t0 = time.perf_counter()
-            r = ask(args.url, args.model, SHEETS / b["sheet"], args.timeout)
+            r = ask(args.url, args.model, sheets / b["sheet"], args.timeout)
             dt = time.perf_counter() - t0
             reason = str(r.get("reason", "")).replace("\t", " ").replace("\n", " ")
             out.write(f"{b['source']}\t{b['title']}\t{r['verdict']}\t{reason}\t{dt:.1f}\n")

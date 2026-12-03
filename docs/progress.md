@@ -630,7 +630,8 @@
    - 方針：SRは閲覧用の画像だけに使い、OCRと文字層は元の300dpi画像から作る。SRは1ページ約40秒（文庫判、×2）。『虎よ、虎よ！』『E.G.コンバット 2nd』『3rd』を順に処理中。
 2. **EPUB/PDF振り分けの試行（`bin/format-triage-sheets.py`・`bin/format-triage-classify.py`）：**
    - 83冊それぞれ本文の5〜95%から等間隔に12ページを選び、1枚の見本画像にした（`work/format-triage/sheets/`）。agy（Gemini）が既存の判定を見ずに判定した結果は epub 65・check 10・pdf 8（`work/format-triage/gemini.tsv`）。
-   - 旧 `data/epub-candidates.tsv`（画像処理による図版検出。人の判定ではない）とは65冊で一致、18冊で割れた。割れたのは主に挿絵入りの本（E.G.コンバット 3rd、ロケットガール、前世再生機など）で、12ページの見本が挿絵のページに当たらず epub 寄りになった。見本の選び方（図版候補ページを含める）を直してから、ローカル gemma でも回し、割れた本をユーザーが確定して正解にする。
+   - 旧 `data/epub-candidates.tsv`（画像処理による図版検出。人の判定ではない）とは65冊で一致、18冊で割れた。割れたのは主に挿絵入りの本（E.G.コンバット 3rd、ロケットガール、前世再生機など）で、12ページの見本が挿絵のページに当たらず epub 寄りになった。   - 見本を36ページ（30dpi、9列）に増やし（`work/format-triage/sheets36/`）、「本文の途中に挿絵が1枚でも見えたら check 以上」と基準を締めてやり直した。Gemini（agy）は epub 55・pdf 19・check 9、Claude Sonnet（`claude -p`）は epub 53・pdf 18・check 12。旧判定を含む3つが一致したのは58冊（epub 46・pdf 10・check 2）。モデル2つは一致して旧判定とだけ違うのが20冊（天使の悪戯・宇宙カジノ略奪作戦は旧 epub→挿絵ありで pdf など）、モデル同士で割れたのが5冊。
+   - 割れた25冊を `bin/build-format-triage-review.py` でレビュー画面（`review/format-triage/index.html`）にした。ユーザーの確定（`work/format-triage/human.tsv`）を正解にして、各判定を採点する。
 3. **判断モデルの画像ベンチマーク（`bin/judge-bench-dataset.py`・`bin/judge-bench-run.py`・`bin/judge-bench-score.py`）：**
    - 人が確定した判断モデルの差分（`judge-human.tsv` の `ndl`／`yomitoku`）から、行の切り抜きと拡大画像がそろう『プロテウス・オペレーション（下）』の60問を作った。2つの読みはエンジン名を伏せて A/B を無作為に並べ、過去のLLMの答えも見せない。答えは `work/judge-bench/key.tsv`。
    - 正解率：Claude Sonnet 98.3%（59/60）、Gemini（agy）96.7%、Claude Opus 95.0%、Claude Haiku 95.0%。常にNDLを選ぶ基準は86.7%。YomiToku が正しかった8問は Sonnet と Gemini が全問正解。

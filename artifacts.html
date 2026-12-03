@@ -224,6 +224,9 @@ id="toc-傾き補正の比較">傾き補正の比較</a></li>
 <li><a href="#虎よ虎よ" id="toc-虎よ虎よ">虎よ、虎よ！</a></li>
 <li><a href="#プロジェクト資料"
 id="toc-プロジェクト資料">プロジェクト資料</a></li>
+<li><a href="#epubpdf-振り分けの確認2026-12-03"
+id="toc-epubpdf-振り分けの確認2026-12-03">EPUB/PDF
+振り分けの確認（2026-12-03）</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -1212,5 +1215,40 @@ href="data/bookscan-catalog.tsv">書誌カタログ</a>：元PDF名と書名の�
 <p>HTMLは
 <code>pandoc --standalone --toc -M lang=ja -M title=検索可能PDFとレビューの目次 -o artifacts.html artifacts.md</code>
 で再生成できる。</p>
+<h2 id="epubpdf-振り分けの確認2026-12-03">EPUB/PDF
+振り分けの確認（2026-12-03）</h2>
+<p>蔵書83冊を、EPUB にするか PDF
+のまま残すかに振り分ける試み。本文から等間隔に選んだ36ページの見本画像（<code>bin/format-triage-sheets.py</code>）を
+Gemini（agy）と Claude Sonnet
+に互いの答えを見せずに判定させ、旧判定（<code>data/epub-candidates.tsv</code>、画像処理による図版検出）と比べた。3つとも一致した58冊を除く25冊を人が確定する。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>レビュー</td>
+<td><a href="review/format-triage/index.html">振り分けの確認</a></td>
+<td>旧判定とモデルの判定が揃わなかった25冊（モデル2つは一致・旧判定とだけ違う20冊、モデル同士で割れた5冊）。確定した結果は
+<code>work/format-triage/human.tsv</code> に保存する</td>
+</tr>
+<tr>
+<td>作業ファイル</td>
+<td><a href="work/format-triage/gemini-36.tsv">Gemini の判定</a>・<a
+href="work/format-triage/claude-sonnet-36.tsv">Claude Sonnet
+の判定</a></td>
+<td>書名・判定・理由（挿絵の見えたページ番号つき）。本文は含まない</td>
+</tr>
+</tbody>
+</table>
 </body>
 </html>
