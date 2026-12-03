@@ -43,3 +43,11 @@
 - **『華氏451度』**（`kashi-451-do`、`0101-20150604112645980_check.pdf`）：
   - 初回検索可能PDFとレビュー画面を作成済み。次はパ／バ（`review/kashi-451-do-voicing/index.html`、未確定0組・自動修正3語）と判断モデル（`review/kashi-451-do-judge/index.html`、割れた**34か所**）をレビューして保存し、再ビルド後に ePub 化（p.9〜290 付近。巻末目録は p.292〜306、p.307〜308 は白紙・裏表紙）へ進む。
 - **Google Drive への保管**：`output/`・`work/searchable/*.tsv`・`work/epub/proteus-operation-ge/`・今回の `review/`（`proteus-operation-ge-*` と `kashi-451-do-*`）を `gdrive:bookscan-epub/` に `rclone copy` 済み。別マシンでレビュー画面だけ先に開いて判定 TSV を作る場合は `rclone copy gdrive:bookscan-epub/review review` で画面一式を戻せる（OCR 生データ `ocr/` と `yomitoku/` は gallsk にあるので、再ビルドとルビ抽出は gallsk で行うか必要に応じて `ocr/` を同期する）。
+
+## 超解像・振り分け・判断モデルのベンチマーク（2026-12-03）
+
+- 詳細は [docs/progress.md](progress.md) の 2026-12-03。超解像（SR）は閲覧用の画像だけに使い、OCR は元の 300dpi から作る。agy が `~/.gemini/antigravity-cli/brain/dbeab958-…/scratch/process_book_600dpi.sh` で『虎よ』『チャンピオンたちの朝食』『E.G.コンバット 2nd』の 600dpi 版 PDF を作成済み。『3rd』は SR の途中。
+- **EPUB/PDF の振り分け**：ユーザーの基準は「挿絵や写真は EPUB に画像で入れる。文字が踊る・変わったレイアウト・図表が説明の中心なら PDF」。この基準のプロンプト（`bin/format-triage-classify.py`）で Gemini 94%・Sonnet 93%。残りは、『困ります、ファインマンさん』を PDF にした決め手の確認と、旧基準のまま正解にしている4冊（『西遊記（一）』『パズルレディの名推理』『小飼弾のアルファギークに逢ってきた』『チャンピオンたちの朝食』）の確定（`work/format-triage/human.tsv` に追記）。
+- **挿絵入り EPUB**：今の `build-epub.sh` は表紙しか入れない。挿絵のページは SR 済みの画像（`work/600dpi/SLUG/sr_x2_c0/`）を使い、`build-aozora-text.py` でそのページの OCR の文字を捨てて `［＃挿絵（…）入る］` を差し込む。『E.G.コンバット 2nd』で試す。その前に 2nd のパ／バと判断モデルのレビューが残っている（Sonnet か Gemini に任せられる見込み）。
+- **判断モデルの画像ベンチマーク**：『プロテウス（下）』60問で Sonnet 98.3%・Gemini 96.7%（常に NDL で 86.7%）。問題を増やすには、古い6冊のレビュー画面（`review/SLUG-judge/`）を gallsk で作り直して Google Drive 経由で持ってくる。GPU が空いたら `bin/judge-bench-run.py` でローカル gemma（画像つき）も測る。
+- このマシン（13400F）の Claude CLI のログインが 2026-12-05〜08 に切れる。`claude auth login` をやり直す。
