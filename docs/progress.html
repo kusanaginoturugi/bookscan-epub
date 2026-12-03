@@ -324,6 +324,8 @@ id="toc-ocr-エンジンの比較整理と-ndlocr-lite-1.3-継続方針">2026-12
 <li><a
 href="#プロテウスオペレーション下華氏451度の作成とレビュー目次リンク追加"
 id="toc-プロテウスオペレーション下華氏451度の作成とレビュー目次リンク追加">2026-12-02：『プロテウス・オペレーション（下）』『華氏451度』の作成とレビュー目次リンク追加</a></li>
+<li><a href="#超解像とocrepubpdf振り分け判断モデルの画像ベンチマーク"
+id="toc-超解像とocrepubpdf振り分け判断モデルの画像ベンチマーク">2026-12-03：超解像とOCR、EPUB/PDF振り分け、判断モデルの画像ベンチマーク</a></li>
 </ul></li>
 <li><a href="#次の作業" id="toc-次の作業">次の作業</a></li>
 </ul></li>
@@ -1944,6 +1946,54 @@ PDF 作成：</strong>
 <li><code>output/</code>・<code>work/searchable/*.tsv</code>・<code>work/epub/proteus-operation-ge/</code>・今回の
 <code>review/</code> 一式を <code>gdrive:bookscan-epub/</code> に
 <code>rclone copy</code> で保管した。</li>
+</ul></li>
+</ol>
+<h3
+id="超解像とocrepubpdf振り分け判断モデルの画像ベンチマーク">2026-12-03：超解像とOCR、EPUB/PDF振り分け、判断モデルの画像ベンチマーク</h3>
+<ol type="1">
+<li><strong>超解像（Kandinsky-ImageSR
+2.0、<code>~/src/kandinsky-imagesr</code>）はOCRの前には使わない：</strong>
+<ul>
+<li>agy
+が『虎よ、虎よ！』3ページと『夏への扉』2ページを、元の300dpi・Lanczos
+2倍・SR 2倍（creativity 0/2/4/6/8）で NDLOCR-Lite
+にかけて比べた（<code>work/sr-ocr-test/</code>）。元画像との差は Lanczos
+1.5%、SR 1.6〜3.3%で、SRで読みが良くなった箇所はなかった。creativity 0
+でも「きみから馘首にされ」が「来てからに」になるなど、字の形を作り変える誤りが出た。</li>
+<li>方針：SRは閲覧用の画像だけに使い、OCRと文字層は元の300dpi画像から作る。SRは1ページ約40秒（文庫判、×2）。『虎よ、虎よ！』『E.G.コンバット
+2nd』『3rd』を順に処理中。</li>
+</ul></li>
+<li><strong>EPUB/PDF振り分けの試行（<code>bin/format-triage-sheets.py</code>・<code>bin/format-triage-classify.py</code>）：</strong>
+<ul>
+<li>83冊それぞれ本文の5〜95%から等間隔に12ページを選び、1枚の見本画像にした（<code>work/format-triage/sheets/</code>）。agy（Gemini）が既存の判定を見ずに判定した結果は
+epub 65・check 10・pdf
+8（<code>work/format-triage/gemini.tsv</code>）。</li>
+<li>旧
+<code>data/epub-candidates.tsv</code>（画像処理による図版検出。人の判定ではない）とは65冊で一致、18冊で割れた。割れたのは主に挿絵入りの本（E.G.コンバット
+3rd、ロケットガール、前世再生機など）で、12ページの見本が挿絵のページに当たらず
+epub
+寄りになった。見本の選び方（図版候補ページを含める）を直してから、ローカル
+gemma でも回し、割れた本をユーザーが確定して正解にする。</li>
+</ul></li>
+<li><strong>判断モデルの画像ベンチマーク（<code>bin/judge-bench-dataset.py</code>・<code>bin/judge-bench-run.py</code>・<code>bin/judge-bench-score.py</code>）：</strong>
+<ul>
+<li>人が確定した判断モデルの差分（<code>judge-human.tsv</code> の
+<code>ndl</code>／<code>yomitoku</code>）から、行の切り抜きと拡大画像がそろう『プロテウス・オペレーション（下）』の60問を作った。2つの読みはエンジン名を伏せて
+A/B を無作為に並べ、過去のLLMの答えも見せない。答えは
+<code>work/judge-bench/key.tsv</code>。</li>
+<li>正解率：Claude Sonnet 98.3%（59/60）、Gemini（agy）96.7%、Claude
+Opus 95.0%、Claude Haiku 95.0%。常にNDLを選ぶ基準は86.7%。YomiToku
+が正しかった8問は Sonnet と Gemini が全問正解。</li>
+<li>外したのはほぼ q009（印刷は長いダッシュで、候補の
+<code>-</code>・<code>II</code> はどちらも違う。人は近い <code>-</code>
+を選んだ）と
+q016（印刷は『に近いが、閉じが」なので人は「を選んだ）の2問で、どちらも「印刷どおりか、意図した字か」の方針で答えが変わる問題。モデルは「印刷どおり」と指示したとおりに答えている。</li>
+<li>比較：同じ人の判定に対し、過去の
+gemma-4-12B（文字だけ、順序を入れ替えて2回）は320件中154件で答えが割れ、答えた135件の正解率は約67%。画像を見せる方式なら、判断モデルの最後に人が見ていた箇所をほぼ任せられる。</li>
+<li>問題数を増やすには、古い6冊（<code>judge-human.tsv</code>
+計約390件）のレビュー画面を、OCRの生データがある gallsk
+で作り直す必要がある。GPUが空いたら <code>bin/judge-bench-run.py</code>
+でローカル gemma（画像つき）も測る。</li>
 </ul></li>
 </ol>
 <h2 id="次の作業">次の作業</h2>

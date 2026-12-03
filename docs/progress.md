@@ -623,6 +623,21 @@
 4. **Google Drive 同期：**
    - `output/`・`work/searchable/*.tsv`・`work/epub/proteus-operation-ge/`・今回の `review/` 一式を `gdrive:bookscan-epub/` に `rclone copy` で保管した。
 
+### 2026-12-03：超解像とOCR、EPUB/PDF振り分け、判断モデルの画像ベンチマーク
+
+1. **超解像（Kandinsky-ImageSR 2.0、`~/src/kandinsky-imagesr`）はOCRの前には使わない：**
+   - agy が『虎よ、虎よ！』3ページと『夏への扉』2ページを、元の300dpi・Lanczos 2倍・SR 2倍（creativity 0/2/4/6/8）で NDLOCR-Lite にかけて比べた（`work/sr-ocr-test/`）。元画像との差は Lanczos 1.5%、SR 1.6〜3.3%で、SRで読みが良くなった箇所はなかった。creativity 0 でも「きみから馘首にされ」が「来てからに」になるなど、字の形を作り変える誤りが出た。
+   - 方針：SRは閲覧用の画像だけに使い、OCRと文字層は元の300dpi画像から作る。SRは1ページ約40秒（文庫判、×2）。『虎よ、虎よ！』『E.G.コンバット 2nd』『3rd』を順に処理中。
+2. **EPUB/PDF振り分けの試行（`bin/format-triage-sheets.py`・`bin/format-triage-classify.py`）：**
+   - 83冊それぞれ本文の5〜95%から等間隔に12ページを選び、1枚の見本画像にした（`work/format-triage/sheets/`）。agy（Gemini）が既存の判定を見ずに判定した結果は epub 65・check 10・pdf 8（`work/format-triage/gemini.tsv`）。
+   - 旧 `data/epub-candidates.tsv`（画像処理による図版検出。人の判定ではない）とは65冊で一致、18冊で割れた。割れたのは主に挿絵入りの本（E.G.コンバット 3rd、ロケットガール、前世再生機など）で、12ページの見本が挿絵のページに当たらず epub 寄りになった。見本の選び方（図版候補ページを含める）を直してから、ローカル gemma でも回し、割れた本をユーザーが確定して正解にする。
+3. **判断モデルの画像ベンチマーク（`bin/judge-bench-dataset.py`・`bin/judge-bench-run.py`・`bin/judge-bench-score.py`）：**
+   - 人が確定した判断モデルの差分（`judge-human.tsv` の `ndl`／`yomitoku`）から、行の切り抜きと拡大画像がそろう『プロテウス・オペレーション（下）』の60問を作った。2つの読みはエンジン名を伏せて A/B を無作為に並べ、過去のLLMの答えも見せない。答えは `work/judge-bench/key.tsv`。
+   - 正解率：Claude Sonnet 98.3%（59/60）、Gemini（agy）96.7%、Claude Opus 95.0%、Claude Haiku 95.0%。常にNDLを選ぶ基準は86.7%。YomiToku が正しかった8問は Sonnet と Gemini が全問正解。
+   - 外したのはほぼ q009（印刷は長いダッシュで、候補の `-`・`II` はどちらも違う。人は近い `-` を選んだ）と q016（印刷は『に近いが、閉じが」なので人は「を選んだ）の2問で、どちらも「印刷どおりか、意図した字か」の方針で答えが変わる問題。モデルは「印刷どおり」と指示したとおりに答えている。
+   - 比較：同じ人の判定に対し、過去の gemma-4-12B（文字だけ、順序を入れ替えて2回）は320件中154件で答えが割れ、答えた135件の正解率は約67%。画像を見せる方式なら、判断モデルの最後に人が見ていた箇所をほぼ任せられる。
+   - 問題数を増やすには、古い6冊（`judge-human.tsv` 計約390件）のレビュー画面を、OCRの生データがある gallsk で作り直す必要がある。GPUが空いたら `bin/judge-bench-run.py` でローカル gemma（画像つき）も測る。
+
 ## 次の作業
 
 1. ユーザーの通読結果を受けて、両方の順序でBと答えた組（少数派が正しい）を補正に使うか決める。確認済みのテレパシー・ズボン・キャタピラは、暗黒星雲突破！とインフィニティ下巻の辞書補正版へ反映する候補。架空の固有名詞は行画像をLLMに見せる方式を検討する。
