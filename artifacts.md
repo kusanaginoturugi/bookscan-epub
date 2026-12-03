@@ -13,24 +13,54 @@
 | 天の光はすべて星 | 284 | 1 | [PDF](output/searchable/天の光はすべて星%20-%20フレドリック・ブラウン.pdf) | [PDF](output/searchable/天の光はすべて星%20-%20フレドリック・ブラウン%20辞書補正.pdf) | [5語7か所](work/searchable/ten-no-hikari/variant-glossary.tsv) |
 | インフィニティ・リミテッド（下） | 388 | 3 | [PDF](output/searchable/インフィニティ・リミテッド（下）%20-%20ジェイムズ・P・ホーガン.pdf) | [PDF](output/searchable/インフィニティ・リミテッド（下）%20-%20ジェイムズ・P・ホーガン%20辞書補正.pdf) | [20語61か所](work/searchable/infinity-lower/variant-glossary.tsv) |
 
-## 華氏451度（2026-12-02）
+## 断絶への航海（2026-12-03）
 
-レイ・ブラッドベリの単発作（宇野利泰訳）。語彙とパ／バの選択は引き継がずに、`bin/build-searchable-book.sh` で通した。人のレビュー中。
+ジェイムズ・P・ホーガンの長編（小隅黎訳）。`bin/build-searchable-book.sh` で検索可能PDFを作り、パ／バ（5組）・判断モデル（34件）・ルビ検算（22件）を Gemini Flash と目視で確定、章番号誤読19箇所を `overrides.tsv` で補正して ePub 3 を生成した。
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/華氏451度%20-%20レイ・ブラッドベリ.pdf) | 308ページ。巻末目録（292〜306ページ）はレビューの対象外 |
-| レビュー | [パ／バ](review/kashi-451-do-voicing/index.html)・[判断モデル](review/kashi-451-do-judge/index.html)・[抜き取り検査](review/kashi-451-do-proofread/index.html) | パ／バは51組すべて自動判定（うちLLM 5組、両方正しい1組）と自動修正3か所、判断モデルは割れた34か所、抜き取り検査は200行 |
-| 作業ファイル | [パ／バの辞書](work/searchable/kashi-451-do/voicing-glossary.tsv)・[自動修正](work/searchable/kashi-451-do/voicing-corrections.tsv)・[判断モデルの反映](work/searchable/kashi-451-do/judge/corrections.tsv) | |
+| 完成品 | [検索可能PDF](output/searchable/断絶への航海%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/断絶への航海%20-%20ジェイムズ・P・ホーガン.epub) | 524ページ。ePub 3 はプロローグ・第1〜39章・エピローグ・訳者あとがき（11〜520ページ、42見出し、324ルビ）を青空文庫形式経由で生成 |
+| レビュー | [パ／バ](review/danzetsu-e-no-koukai-voicing/index.html)・[判断モデル](review/danzetsu-e-no-koukai-judge/index.html)・[抜き取り検査](review/danzetsu-e-no-koukai-proofread/index.html)・[ルビ検算](review/danzetsu-e-no-koukai-ruby/index.html) | パ／バは120組（自動判定115組、うちLLM 10組・両方正しい3組。選択5組、未決定0組）と自動修正23か所。判断モデルは割れた34件をすべて確定（反映164件）。ルビ検算22件を確定（keep 12、fix 8、drop 2） |
+| 作業ファイル | [パ／バの辞書](work/searchable/danzetsu-e-no-koukai/voicing-glossary.tsv)・[自動修正](work/searchable/danzetsu-e-no-koukai/voicing-corrections.tsv)・[パ／バの選択](work/searchable/danzetsu-e-no-koukai/voicing-human.tsv)・[判断モデルの反映](work/searchable/danzetsu-e-no-koukai/judge/corrections.tsv)・[判定](work/searchable/danzetsu-e-no-koukai/judge-human.tsv) | |
+
+## 未来の二つの顔（2026-12-03）
+
+ジェイムズ・P・ホーガンの長編（山高昭訳）。`bin/build-searchable-book.sh` で検索可能PDFを作り、パ／バ（1組）・判断モデル（39件）を Gemini Flash と目視で確定して ePub 3 を生成した。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.epub) | 532ページ。ePub 3 は8〜514ページ（53見出し、206ルビ）を青空文庫形式経由で生成 |
+| レビュー | [パ／バ](review/mirai-no-futatsu-no-kao-voicing/index.html)・[判断モデル](review/mirai-no-futatsu-no-kao-judge/index.html)・[抜き取り検査](review/mirai-no-futatsu-no-kao-proofread/index.html)・[ルビ検算](review/mirai-no-futatsu-no-kao-ruby/index.html) | パ／バ未決定1組（カブセル／カプセル→カプセル）と判断モデル39件をすべて確定。ルビ検算は要確認0件 |
+| 作業ファイル | [パ／バの辞書](work/searchable/mirai-no-futatsu-no-kao/voicing-glossary.tsv)・[自動修正](work/searchable/mirai-no-futatsu-no-kao/voicing-corrections.tsv)・[パ／バの選択](work/searchable/mirai-no-futatsu-no-kao/voicing-human.tsv)・[判断モデルの反映](work/searchable/mirai-no-futatsu-no-kao/judge/corrections.tsv)・[判定](work/searchable/mirai-no-futatsu-no-kao/judge-human.tsv) | |
+
+## 未来からのホットライン（2026-12-03）
+
+ジェイムズ・P・ホーガンの長編（山高昭訳）。`bin/build-searchable-book.sh` で検索可能PDFを作り、パ／バ（1組）・判断モデル（42件）・ルビ検算（36件）を Gemini Flash と目視で確定、章番号誤読14箇所ほかを `overrides.tsv` で補正して ePub 3 を生成した。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.epub) | 452ページ。ePub 3 はプロローグ・第1〜38章・エピローグ（8〜441ページ、39見出し、337ルビ）を青空文庫形式経由で生成 |
+| レビュー | [パ／バ](review/mirai-kara-no-hotline-voicing/index.html)・[判断モデル](review/mirai-kara-no-hotline-judge/index.html)・[抜き取り検査](review/mirai-kara-no-hotline-proofread/index.html)・[ルビ検算](review/mirai-kara-no-hotline-ruby/index.html) | パ／バ未決定1組（ビッグ／ピッグ→ビッグ）、判断モデル42件、ルビ検算36件をすべて確定 |
+| 作業ファイル | [パ／バの辞書](work/searchable/mirai-kara-no-hotline/voicing-glossary.tsv)・[自動修正](work/searchable/mirai-kara-no-hotline/voicing-corrections.tsv)・[パ／バの選択](work/searchable/mirai-kara-no-hotline/voicing-human.tsv)・[判断モデルの反映](work/searchable/mirai-kara-no-hotline/judge/corrections.tsv)・[判定](work/searchable/mirai-kara-no-hotline/judge-human.tsv) | |
+
+## 華氏451度（2026-12-02）
+
+レイ・ブラッドベリの単発作（宇野利泰訳）。語彙とパ／バの選択は引き継がずに、`bin/build-searchable-book.sh` で通した。判断モデル（34件）とルビ検算（1件）を Gemini Flash と目視で確定し、ePub 3 まで生成済み。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/華氏451度%20-%20レイ・ブラッドベリ.pdf)・[ePub 3](output/epub/華氏451度%20-%20レイ・ブラッドベリ.epub) | 308ページ。巻末目録（292〜306ページ）はレビューの対象外。ePub 3 は10〜290ページ（21ルビ）を青空文庫形式経由で生成 |
+| レビュー | [パ／バ](review/kashi-451-do-voicing/index.html)・[判断モデル](review/kashi-451-do-judge/index.html)・[抜き取り検査](review/kashi-451-do-proofread/index.html)・[ルビ検算](review/kashi-451-do-ruby/index.html) | パ／バは51組すべて自動判定（うちLLM 5組、両方正しい1組）と自動修正3か所、判断モデルは割れた34か所をすべて確定、ルビ検算1件も確認済み、抜き取り検査は200行 |
+| 作業ファイル | [パ／バの辞書](work/searchable/kashi-451-do/voicing-glossary.tsv)・[自動修正](work/searchable/kashi-451-do/voicing-corrections.tsv)・[判断モデルの反映](work/searchable/kashi-451-do/judge/corrections.tsv)・[判定](work/searchable/kashi-451-do/judge-human.tsv) | |
 
 ## プロテウス・オペレーション（下）（2026-12-02）
 
-上巻の語彙（`VOCAB_FROM=proteus-operation-jo`）とパ／バの選択を引き継いで、`bin/build-searchable-book.sh` で通した。パ／バ、判断モデル、抜き取り検査は、ユーザーがすべてレビューした。
+上巻の語彙（`VOCAB_FROM=proteus-operation-jo`）とパ／バの選択を引き継いで、`bin/build-searchable-book.sh` で通した。パ／バ、判断モデル、抜き取り検査はユーザーがすべてレビューし、ルビ検算12件を Gemini Flash と目視で確定して ePub 3 を最終化した。
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.epub) | 356ページ。巻末目録（347〜354ページ）はレビューの対象外。ePub 3 は第25〜54章・エピローグ〜読者あとがき（11〜344ページ）を青空文庫形式経由で生成 |
-| レビュー | [パ／バ](review/proteus-operation-ge-voicing/index.html)・[判断モデル](review/proteus-operation-ge-judge/index.html)・[抜き取り検査](review/proteus-operation-ge-proofread/index.html)・[ルビ検算](review/proteus-operation-ge-ruby/index.html) | パ／バは81組（自動判定79組、うちLLM 2組・両方正しい4組。人の選択4組）と自動修正10か所（うち行をまたぐ語8か所）。判断モデルは311か所を判断し、人の判定64件、反映101件。括弧不一致と抜き取り検査で確認した本文補正10行（`overrides.tsv`）を反映し、抜き取り検査200行の正解率は99.93%（197/200行、誤り5字＝1万字あたり7.0）。ルビ検算12件は未確認 |
+| 完成品 | [検索可能PDF](output/searchable/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.epub) | 356ページ。巻末目録（347〜354ページ）はレビューの対象外。ePub 3 は第25〜54章・エピローグ〜読者あとがき（11〜344ページ、31見出し、108ルビ）を青空文庫形式経由で生成 |
+| レビュー | [パ／バ](review/proteus-operation-ge-voicing/index.html)・[判断モデル](review/proteus-operation-ge-judge/index.html)・[抜き取り検査](review/proteus-operation-ge-proofread/index.html)・[ルビ検算](review/proteus-operation-ge-ruby/index.html) | パ／バは81組（自動判定79組、うちLLM 2組・両方正しい4組。人の選択4組）と自動修正10か所（うち行をまたぐ語8か所）。判断モデルは311か所を判断し、人の判定64件、反映101件。括弧不一致と抜き取り検査で確認した本文補正10行（`overrides.tsv`）を反映し、抜き取り検査200行の正解率は99.93%（197/200行、誤り5字＝1万字あたり7.0）。ルビ検算12件も確定済み |
 | 作業ファイル | [パ／バの辞書](work/searchable/proteus-operation-ge/voicing-glossary.tsv)・[自動修正](work/searchable/proteus-operation-ge/voicing-corrections.tsv)・[人のパ／バの選択](work/searchable/proteus-operation-ge/voicing-human.tsv)・[判断モデルの反映](work/searchable/proteus-operation-ge/judge/corrections.tsv)・[人の判定](work/searchable/proteus-operation-ge/judge-human.tsv) | |
 
 ## プロテウス・オペレーション（上）（2026-11-19）

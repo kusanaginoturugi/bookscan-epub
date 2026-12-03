@@ -184,6 +184,12 @@ id="toc-検索可能pdfとレビューの目次">検索可能PDFとレビュー�
 <ul>
 <li><a href="#傾き補正込みの4冊2026-11-10"
 id="toc-傾き補正込みの4冊2026-11-10">傾き補正込みの4冊（2026-11-10）</a></li>
+<li><a href="#断絶への航海2026-12-03"
+id="toc-断絶への航海2026-12-03">断絶への航海（2026-12-03）</a></li>
+<li><a href="#未来の二つの顔2026-12-03"
+id="toc-未来の二つの顔2026-12-03">未来の二つの顔（2026-12-03）</a></li>
+<li><a href="#未来からのホットライン2026-12-03"
+id="toc-未来からのホットライン2026-12-03">未来からのホットライン（2026-12-03）</a></li>
 <li><a href="#華氏451度2026-12-02"
 id="toc-華氏451度2026-12-02">華氏451度（2026-12-02）</a></li>
 <li><a href="#プロテウスオペレーション下2026-12-02"
@@ -306,9 +312,11 @@ href="work/searchable/infinity-lower/variant-glossary.tsv">20語61か所</a></td
 </tr>
 </tbody>
 </table>
-<h2 id="華氏451度2026-12-02">華氏451度（2026-12-02）</h2>
-<p>レイ・ブラッドベリの単発作（宇野利泰訳）。語彙とパ／バの選択は引き継がずに、<code>bin/build-searchable-book.sh</code>
-で通した。人のレビュー中。</p>
+<h2 id="断絶への航海2026-12-03">断絶への航海（2026-12-03）</h2>
+<p>ジェイムズ・P・ホーガンの長編（小隅黎訳）。<code>bin/build-searchable-book.sh</code>
+で検索可能PDFを作り、パ／バ（5組）・判断モデル（34件）・ルビ検算（22件）を
+Gemini Flash と目視で確定、章番号誤読19箇所を <code>overrides.tsv</code>
+で補正して ePub 3 を生成した。</p>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -326,23 +334,176 @@ href="work/searchable/infinity-lower/variant-glossary.tsv">20語61か所</a></td
 <tr>
 <td>完成品</td>
 <td><a
-href="output/searchable/華氏451度%20-%20レイ・ブラッドベリ.pdf">検索可能PDF</a></td>
-<td>308ページ。巻末目録（292〜306ページ）はレビューの対象外</td>
+href="output/searchable/断絶への航海%20-%20ジェイムズ・P・ホーガン.pdf">検索可能PDF</a>・<a
+href="output/epub/断絶への航海%20-%20ジェイムズ・P・ホーガン.epub">ePub
+3</a></td>
+<td>524ページ。ePub 3
+はプロローグ・第1〜39章・エピローグ・訳者あとがき（11〜520ページ、42見出し、324ルビ）を青空文庫形式経由で生成</td>
+</tr>
+<tr>
+<td>レビュー</td>
+<td><a
+href="review/danzetsu-e-no-koukai-voicing/index.html">パ／バ</a>・<a
+href="review/danzetsu-e-no-koukai-judge/index.html">判断モデル</a>・<a
+href="review/danzetsu-e-no-koukai-proofread/index.html">抜き取り検査</a>・<a
+href="review/danzetsu-e-no-koukai-ruby/index.html">ルビ検算</a></td>
+<td>パ／バは120組（自動判定115組、うちLLM
+10組・両方正しい3組。選択5組、未決定0組）と自動修正23か所。判断モデルは割れた34件をすべて確定（反映164件）。ルビ検算22件を確定（keep
+12、fix 8、drop 2）</td>
+</tr>
+<tr>
+<td>作業ファイル</td>
+<td><a
+href="work/searchable/danzetsu-e-no-koukai/voicing-glossary.tsv">パ／バの辞書</a>・<a
+href="work/searchable/danzetsu-e-no-koukai/voicing-corrections.tsv">自動修正</a>・<a
+href="work/searchable/danzetsu-e-no-koukai/voicing-human.tsv">パ／バの選択</a>・<a
+href="work/searchable/danzetsu-e-no-koukai/judge/corrections.tsv">判断モデルの反映</a>・<a
+href="work/searchable/danzetsu-e-no-koukai/judge-human.tsv">判定</a></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="未来の二つの顔2026-12-03">未来の二つの顔（2026-12-03）</h2>
+<p>ジェイムズ・P・ホーガンの長編（山高昭訳）。<code>bin/build-searchable-book.sh</code>
+で検索可能PDFを作り、パ／バ（1組）・判断モデル（39件）を Gemini Flash
+と目視で確定して ePub 3 を生成した。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.pdf">検索可能PDF</a>・<a
+href="output/epub/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.epub">ePub
+3</a></td>
+<td>532ページ。ePub 3
+は8〜514ページ（53見出し、206ルビ）を青空文庫形式経由で生成</td>
+</tr>
+<tr>
+<td>レビュー</td>
+<td><a
+href="review/mirai-no-futatsu-no-kao-voicing/index.html">パ／バ</a>・<a
+href="review/mirai-no-futatsu-no-kao-judge/index.html">判断モデル</a>・<a
+href="review/mirai-no-futatsu-no-kao-proofread/index.html">抜き取り検査</a>・<a
+href="review/mirai-no-futatsu-no-kao-ruby/index.html">ルビ検算</a></td>
+<td>パ／バ未決定1組（カブセル／カプセル→カプセル）と判断モデル39件をすべて確定。ルビ検算は要確認0件</td>
+</tr>
+<tr>
+<td>作業ファイル</td>
+<td><a
+href="work/searchable/mirai-no-futatsu-no-kao/voicing-glossary.tsv">パ／バの辞書</a>・<a
+href="work/searchable/mirai-no-futatsu-no-kao/voicing-corrections.tsv">自動修正</a>・<a
+href="work/searchable/mirai-no-futatsu-no-kao/voicing-human.tsv">パ／バの選択</a>・<a
+href="work/searchable/mirai-no-futatsu-no-kao/judge/corrections.tsv">判断モデルの反映</a>・<a
+href="work/searchable/mirai-no-futatsu-no-kao/judge-human.tsv">判定</a></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2
+id="未来からのホットライン2026-12-03">未来からのホットライン（2026-12-03）</h2>
+<p>ジェイムズ・P・ホーガンの長編（山高昭訳）。<code>bin/build-searchable-book.sh</code>
+で検索可能PDFを作り、パ／バ（1組）・判断モデル（42件）・ルビ検算（36件）を
+Gemini Flash と目視で確定、章番号誤読14箇所ほかを
+<code>overrides.tsv</code> で補正して ePub 3 を生成した。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.pdf">検索可能PDF</a>・<a
+href="output/epub/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.epub">ePub
+3</a></td>
+<td>452ページ。ePub 3
+はプロローグ・第1〜38章・エピローグ（8〜441ページ、39見出し、337ルビ）を青空文庫形式経由で生成</td>
+</tr>
+<tr>
+<td>レビュー</td>
+<td><a
+href="review/mirai-kara-no-hotline-voicing/index.html">パ／バ</a>・<a
+href="review/mirai-kara-no-hotline-judge/index.html">判断モデル</a>・<a
+href="review/mirai-kara-no-hotline-proofread/index.html">抜き取り検査</a>・<a
+href="review/mirai-kara-no-hotline-ruby/index.html">ルビ検算</a></td>
+<td>パ／バ未決定1組（ビッグ／ピッグ→ビッグ）、判断モデル42件、ルビ検算36件をすべて確定</td>
+</tr>
+<tr>
+<td>作業ファイル</td>
+<td><a
+href="work/searchable/mirai-kara-no-hotline/voicing-glossary.tsv">パ／バの辞書</a>・<a
+href="work/searchable/mirai-kara-no-hotline/voicing-corrections.tsv">自動修正</a>・<a
+href="work/searchable/mirai-kara-no-hotline/voicing-human.tsv">パ／バの選択</a>・<a
+href="work/searchable/mirai-kara-no-hotline/judge/corrections.tsv">判断モデルの反映</a>・<a
+href="work/searchable/mirai-kara-no-hotline/judge-human.tsv">判定</a></td>
+<td></td>
+</tr>
+</tbody>
+</table>
+<h2 id="華氏451度2026-12-02">華氏451度（2026-12-02）</h2>
+<p>レイ・ブラッドベリの単発作（宇野利泰訳）。語彙とパ／バの選択は引き継がずに、<code>bin/build-searchable-book.sh</code>
+で通した。判断モデル（34件）とルビ検算（1件）を Gemini Flash
+と目視で確定し、ePub 3 まで生成済み。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/華氏451度%20-%20レイ・ブラッドベリ.pdf">検索可能PDF</a>・<a
+href="output/epub/華氏451度%20-%20レイ・ブラッドベリ.epub">ePub
+3</a></td>
+<td>308ページ。巻末目録（292〜306ページ）はレビューの対象外。ePub 3
+は10〜290ページ（21ルビ）を青空文庫形式経由で生成</td>
 </tr>
 <tr>
 <td>レビュー</td>
 <td><a href="review/kashi-451-do-voicing/index.html">パ／バ</a>・<a
 href="review/kashi-451-do-judge/index.html">判断モデル</a>・<a
-href="review/kashi-451-do-proofread/index.html">抜き取り検査</a></td>
+href="review/kashi-451-do-proofread/index.html">抜き取り検査</a>・<a
+href="review/kashi-451-do-ruby/index.html">ルビ検算</a></td>
 <td>パ／バは51組すべて自動判定（うちLLM
-5組、両方正しい1組）と自動修正3か所、判断モデルは割れた34か所、抜き取り検査は200行</td>
+5組、両方正しい1組）と自動修正3か所、判断モデルは割れた34か所をすべて確定、ルビ検算1件も確認済み、抜き取り検査は200行</td>
 </tr>
 <tr>
 <td>作業ファイル</td>
 <td><a
 href="work/searchable/kashi-451-do/voicing-glossary.tsv">パ／バの辞書</a>・<a
 href="work/searchable/kashi-451-do/voicing-corrections.tsv">自動修正</a>・<a
-href="work/searchable/kashi-451-do/judge/corrections.tsv">判断モデルの反映</a></td>
+href="work/searchable/kashi-451-do/judge/corrections.tsv">判断モデルの反映</a>・<a
+href="work/searchable/kashi-451-do/judge-human.tsv">判定</a></td>
 <td></td>
 </tr>
 </tbody>
@@ -350,7 +511,8 @@ href="work/searchable/kashi-451-do/judge/corrections.tsv">判断モデルの反�
 <h2
 id="プロテウスオペレーション下2026-12-02">プロテウス・オペレーション（下）（2026-12-02）</h2>
 <p>上巻の語彙（<code>VOCAB_FROM=proteus-operation-jo</code>）とパ／バの選択を引き継いで、<code>bin/build-searchable-book.sh</code>
-で通した。パ／バ、判断モデル、抜き取り検査は、ユーザーがすべてレビューした。</p>
+で通した。パ／バ、判断モデル、抜き取り検査はユーザーがすべてレビューし、ルビ検算12件を
+Gemini Flash と目視で確定して ePub 3 を最終化した。</p>
 <table>
 <colgroup>
 <col style="width: 33%" />
@@ -372,7 +534,7 @@ href="output/searchable/プロテウス・オペレーション（下）%20-%20�
 href="output/epub/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.epub">ePub
 3</a></td>
 <td>356ページ。巻末目録（347〜354ページ）はレビューの対象外。ePub 3
-は第25〜54章・エピローグ〜読者あとがき（11〜344ページ）を青空文庫形式経由で生成</td>
+は第25〜54章・エピローグ〜読者あとがき（11〜344ページ、31見出し、108ルビ）を青空文庫形式経由で生成</td>
 </tr>
 <tr>
 <td>レビュー</td>
@@ -382,7 +544,7 @@ href="review/proteus-operation-ge-judge/index.html">判断モデル</a>・<a
 href="review/proteus-operation-ge-proofread/index.html">抜き取り検査</a>・<a
 href="review/proteus-operation-ge-ruby/index.html">ルビ検算</a></td>
 <td>パ／バは81組（自動判定79組、うちLLM
-2組・両方正しい4組。人の選択4組）と自動修正10か所（うち行をまたぐ語8か所）。判断モデルは311か所を判断し、人の判定64件、反映101件。括弧不一致と抜き取り検査で確認した本文補正10行（<code>overrides.tsv</code>）を反映し、抜き取り検査200行の正解率は99.93%（197/200行、誤り5字＝1万字あたり7.0）。ルビ検算12件は未確認</td>
+2組・両方正しい4組。人の選択4組）と自動修正10か所（うち行をまたぐ語8か所）。判断モデルは311か所を判断し、人の判定64件、反映101件。括弧不一致と抜き取り検査で確認した本文補正10行（<code>overrides.tsv</code>）を反映し、抜き取り検査200行の正解率は99.93%（197/200行、誤り5字＝1万字あたり7.0）。ルビ検算12件も確定済み</td>
 </tr>
 <tr>
 <td>作業ファイル</td>
