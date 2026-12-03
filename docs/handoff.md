@@ -41,5 +41,5 @@
   - 検索可能PDFのパ／バ・判断モデル・抜き取り検査（正解率 99.93%、197/200行）はすべてレビュー完了し、括弧不一致と抜き取り検査で確認した本文補正10行（`overrides.tsv`）まで反映済み。
   - ePub 3（`--start-page 11 --end-page 344`、109ルビ、誤った括弧不一致0件・残り22件はすべて段落またぎ台詞）とルビ検算レビュー（`review/proteus-operation-ge-ruby/index.html`、**12件**）を作成済み。次はルビ検算12件をレビューして `work/epub/proteus-operation-ge/ruby-human.tsv` に保存し、`SKIP_RUBY=1` なしで `bin/build-epub.sh 0101-20150604105508074_check.pdf proteus-operation-ge --start-page 11 --end-page 344` を再実行すれば完了。
 - **『華氏451度』**（`kashi-451-do`、`0101-20150604112645980_check.pdf`）：
-  - 初回検索可能PDFとレビュー画面を作成済み。次はパ／バ（`review/kashi-451-do-voicing/index.html`、未確定0組・自動修正3語）と判断モデル（`review/kashi-451-do-judge/index.html`、割れた**34か所**）をレビューして保存し、再ビルド後に ePub 化（p.9〜290 付近、巻末広告目録は p.292〜308）へ進む。
+  - 初回検索可能PDFとレビュー画面を作成済み。次はパ／バ（`review/kashi-451-do-voicing/index.html`、未確定0組・自動修正3語）と判断モデル（`review/kashi-451-do-judge/index.html`、割れた**34か所**）をレビューして保存し、再ビルド後に ePub 化（p.9〜290 付近。巻末目録は p.292〜306、p.307〜308 は白紙・裏表紙）へ進む。
 - **Google Drive への保管**：`output/`・`work/searchable/*.tsv`・`work/epub/proteus-operation-ge/`・今回の `review/`（`proteus-operation-ge-*` と `kashi-451-do-*`）を `gdrive:bookscan-epub/` に `rclone copy` 済み。別マシンでレビュー画面だけ先に開いて判定 TSV を作る場合は `rclone copy gdrive:bookscan-epub/review review` で画面一式を戻せる（OCR 生データ `ocr/` と `yomitoku/` は gallsk にあるので、再ビルドとルビ抽出は gallsk で行うか必要に応じて `ocr/` を同期する）。
