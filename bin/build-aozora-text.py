@@ -320,7 +320,10 @@ def inside(line, box, pad=10):
 
 def take_caption(lines, box, used):
     """Caption lines next to a figure: one starting with 図N or 写真N within 250px
-    of it, and the lines stacked against that one (a caption runs 2-3 lines)."""
+    of it, and the lines stacked against that one (a caption runs 2-3 lines).
+    Body columns (vertical, 600px or longer) are never taken, even if one opens
+    with 図N where the text refers to a figure."""
+    lines = [l for l in lines if not (l['vertical'] and l['h'] >= 600)]
     def gap(l):
         dx = max(box[0] - l['x1'], l['x0'] - box[2], 0)
         dy = max(box[1] - l['y1'], l['y0'] - box[3], 0)
@@ -337,7 +340,7 @@ def take_caption(lines, box, used):
         else:  # next row below, left aligned
             nxt = [l for l in lines if id(l) not in used and l not in cap and not l['vertical']
                    and 0 <= l['y0'] - last['y1'] <= last['h'] and abs(l['x0'] - last['x0']) <= 60]
-        if not nxt:
+        if not nxt or len(cap) >= 4:
             return cap
         cap.append(nxt[0])
 
@@ -605,7 +608,10 @@ def main():
                     and is_byline(l, med_y0, page_y1)):
                 stream.append({'type': 'byline', 'page': p, 'text': l['text']})
                 continue
-            scene_break = (not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and (not stream or stream[-1]['type'] != 'heading')
+            # The columns either side of a figure are far apart but not a scene break.
+            across_figure = i > 0 and any(l['x0'] < box[2] and box[0] < ls_sorted[i - 1]['x0'] for box, _ in figures)
+            scene_break = ((not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and not across_figure
+                           and (not stream or stream[-1]['type'] != 'heading'))
             if heading:
                 entry = {'type': 'heading', 'page': p, 'text': l['text'], 'numeric': bool(re.fullmatch(r'[0-9０-９.・]+', l['text']))}
                 if entry['numeric']:
