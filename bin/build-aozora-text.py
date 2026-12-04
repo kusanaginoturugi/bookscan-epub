@@ -22,6 +22,8 @@ from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets
 OPEN_BRACKETS = set('「『（〝〈《【〔')
 END_PUNCT = set('。！？?!」』）〟〉》】〕…―')
 HEADING_WORDS = {'プロローグ', 'エピローグ', '解説', 'あとがき', '訳者あとがき', '登場人物', '序章', '終章'}
+# Part title such as 第一部理性を重視する心霊術師 (the contents page lists them too, with leaders)
+PART_RE = re.compile(r'(第[一二三四五六七八九十]+部)\s*(.*)')
 
 
 def load_catalog(source_pdf):
@@ -264,6 +266,15 @@ def is_chapter_heading(line, med_y0, med_dx, dx_before, dx_after, is_first_on_pa
     return False
 
 
+def part_heading(line, is_first_on_page):
+    """Return the part title ('第一部　動員') when the line opens a part, else None."""
+    t = line['text'].strip()
+    m = PART_RE.fullmatch(t)
+    if not m or not is_first_on_page or len(t) > 25 or '…' in t or '・・' in t:
+        return None
+    return f'{m[1]}　{m[2]}' if m[2] else m[1]
+
+
 def is_colophon_page(lines):
     joined = ' '.join(l['text'] for l in lines)
     hits = sum(w in joined for w in ('検印', '発行', '印刷', '発行所', '定価', '訳者紹介', '装幀', '装丁'))
@@ -488,6 +499,10 @@ def main():
                 continue
             dx_before = (ls_sorted[i - 1]['x0'] - l['x0']) if i > 0 else 0
             dx_after = (l['x0'] - ls_sorted[i + 1]['x0']) if i + 1 < len(ls_sorted) else 0
+            part = part_heading(l, i == 0)
+            if part:
+                stream.append({'type': 'heading', 'page': p, 'text': part, 'numeric': False, 'part': True})
+                continue
             heading = is_chapter_heading(l, med_y0, med_dx, dx_before, dx_after, i == 0, i == len(ls_sorted) - 1)
             scene_break = (not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and (not stream or stream[-1]['type'] != 'heading')
             if heading:
@@ -523,6 +538,10 @@ def main():
                   ', '.join(f'p.{stream[chapter_num_indices[pos]]["page"]}: {old}->{new}'
                             for pos, old, new in repaired))
 
+    # Books in parts nest chapters under them: parts (and prologue, epilogue, notes)
+    # become 大見出し and numbered chapters 中見出し, so the EPUB contents nest too.
+    has_parts = any(it.get('part') for it in stream)
+
     # Second pass: assemble paragraphs
     out_lines = [title, author_line, '', '']
     buf = ''
@@ -537,20 +556,29 @@ def main():
             buf = ''
             buf_indent = False
 
+    prev_item = None
     for item in stream:
         if item['type'] == 'heading':
             flush()
-            if len(out_lines) > 4:
+            # A part title and the first chapter number can share a page.
+            same_page = (prev_item is not None and prev_item['type'] == 'heading'
+                         and prev_item['page'] == item['page'])
+            prev_item = item
+            # Break before the first heading too: AozoraEpub3 leaves the first file
+            # (title and author) out of the contents, and a heading in it with it.
+            if not same_page:
                 out_lines.append('［＃改ページ］')
             htext = item['text']
             if re.fullmatch(r'[0-9]{2}', htext):
                 htext = f'{htext}［＃「{htext}」は縦中横］'
             elif re.fullmatch(r'[0-9]', htext):
                 htext = htext.translate(str.maketrans('0123456789', '０１２３４５６７８９'))
-            out_lines.append(f'［＃大見出し］{htext}［＃大見出し終わり］')
+            level = '中見出し' if has_parts and item['numeric'] else '大見出し'
+            out_lines.append(f'［＃{level}］{htext}［＃{level}終わり］')
             out_lines.append('')
             prev_line = None
             continue
+        prev_item = item
         if item['type'] == 'blank':
             flush()
             if out_lines and out_lines[-1] != '':

@@ -54,6 +54,6 @@ done
 echo "[$(date +%T)] run AozoraEpub3"
 (
   cd "$DATA_ROOT/vendor/AozoraEpub3"
-  "$JAVA" -cp AozoraEpub3.jar AozoraEpub3 -enc UTF-8 -c "$COVER" -of -d "$OUT" "$TXT"
+  "$JAVA" -cp AozoraEpub3.jar AozoraEpub3 -enc UTF-8 -i "$BIN/../data/aozoraepub3.ini" -c "$COVER" -of -d "$OUT" "$TXT"
 )
 echo "[$(date +%T)] done: $OUT/$TITLE.epub"

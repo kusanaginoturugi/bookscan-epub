@@ -2100,6 +2100,22 @@ href="handoff.html">docs/handoff.md</a>）。</li>
 <code>overrides.tsv</code>
 で戻した。作り直す前（11/25）の文字層との差は、章番号とよくなった3行だけ。</li>
 </ul></li>
+<li><strong>部の見出しと ePub の目次：</strong>
+<ul>
+<li>部の題（「第一部理性を重視する心霊術師」など）が、前の章の最後の段落として地の文に入っていた（『造物主の選択』『断絶への航海』『華氏451度』『未来の二つの顔』）。<code>build-aozora-text.py</code>
+が、ページ先頭の「第◯部…」を部の見出しにし、部のある本では部とプロローグなどを大見出し、章番号を中見出しにする（ユーザーの判断で入れ子にした）。『未来の二つの顔』p.31
+は「第一部 員」と読んでいたので、原本の「第一部　動員」に
+<code>overrides.tsv</code> で直した。</li>
+<li>目次を調べると、全13冊で最初の見出し（プロローグ、または『内なる宇宙（下）』の34章・『プロテウス（下）』の25章）が目次から抜けていた。AozoraEpub3
+の既定は「改ページ後の先頭行」を目次にし、タイトルと同じ最初のファイルを目次に入れないため。また同じページの2つ目の見出し（部の扉と同じページの1章）も拾わず、中見出しの入れ子も効かなかった。最初の見出しの前にも改ページを入れ、<code>data/aozoraepub3.ini</code>（<code>ChapterSection=0</code>・<code>ChapterH*=1</code>・<code>NavNest=1</code>・<code>NcxNest=1</code>）を
+<code>-i</code> で渡すようにした。ini の有無で本文の xhtml
+は変わらない（<code>nav.xhtml</code>・<code>toc.ncx</code>・<code>standard.opf</code>
+の更新日時だけ）。</li>
+<li>13冊の ePub を、既存の
+<code>ruby.tsv</code>・<code>ruby-human.tsv</code>
+で作り直した（ルビの抽出はやり直していない）。目次の項目数は13冊とも見出しの数と一致した。古い4冊は今のコードの修正が初めて入った：『巨人たちの星』『内なる宇宙（上）』『プロテウス（上）』に括弧の癖の修正（issue
+#2、計6か所）、『星を継ぐもの』にルビの並字統一・全角英字・〈ジュピター〉Ⅳの括弧など19行。</li>
+</ul></li>
 </ol>
 <h2 id="次の作業">次の作業</h2>
 <ol type="1">
