@@ -380,7 +380,9 @@ def take_caption(lines, box, used):
             nxt = sorted((l for l in lines if id(l) not in used and l not in cap and not l['vertical']
                           and 0 < l['y0'] - last['y0'] <= step and abs(l['x0'] - cap[0]['x0']) <= 60),
                          key=lambda l: l['y0'])
-        if not nxt or len(cap) >= 4:
+        # Vertical captions stop at four lines (a guard against body columns); a
+        # horizontal one stops when the rows end (Feynman's 図7 runs five rows).
+        if not nxt or len(cap) >= (4 if last['vertical'] else 8):
             return cap
         cap.append(nxt[0])
 
@@ -595,6 +597,14 @@ def main():
             else:
                 break
 
+    # Figures NDLOCR-Lite missed (a slide set as text): work/searchable/SLUG/figures.tsv,
+    # columns page and box (x0,y0,x1,y1 at 300 dpi, as in lines.tsv).
+    extra_figures = {}
+    figures_file = args.work_dir / 'figures.tsv'
+    if figures_file.exists():
+        with figures_file.open(newline='') as handle:
+            for r in csv.DictReader(handle, delimiter='\t'):
+                extra_figures.setdefault(int(r['page']), []).append(tuple(int(v) for v in r['box'].split(',')))
     # Figures are cut from the PDF NDLOCR-Lite read (the original, not sanitized.pdf).
     image_dir = args.output_txt.parent / 'images'
     if image_dir.exists():
@@ -613,7 +623,7 @@ def main():
             continue
         figures = []
         if ocr_jsons and not args.no_figures:
-            for box in load_figures(ocr_dir / f'{ocr_stem}_{p:05d}.xml'):
+            for box in load_figures(ocr_dir / f'{ocr_stem}_{p:05d}.xml') + extra_figures.get(p, []):
                 within = [l for l in ls if inside(l, box)]
                 # A box over body columns is a misdetection: keep the text.
                 if sum(1 for l in within if l['vertical'] and l['h'] >= 600) >= 5:
@@ -674,7 +684,13 @@ def main():
                 stream.append({'type': 'byline', 'page': p, 'text': l['text']})
                 continue
             # The columns either side of a figure are far apart but not a scene break.
-            across_figure = i > 0 and any(l['x0'] < box[2] and box[0] < ls_sorted[i - 1]['x0'] for box, _ in figures)
+            # Only a figure that fills the gap between the two columns and sits beside
+            # them: a scene break between short columns under a wide figure stays.
+            prev = ls_sorted[i - 1] if i > 0 else None
+            across_figure = prev is not None and any(
+                box[0] >= l['x1'] - 20 and box[2] <= prev['x0'] + 20
+                and box[1] < max(l['y1'], prev['y1']) and box[3] > min(l['y0'], prev['y0'])
+                for box, _ in figures)
             scene_break = ((not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and not across_figure
                            and (not stream or stream[-1]['type'] != 'heading'))
             if heading:

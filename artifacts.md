@@ -19,7 +19,7 @@ R・P・ファインマンのエッセイ（大貫昌子訳、岩波現代文庫
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/困ります、ファインマンさん%20-%20R・P・ファインマン.pdf)・[ePub 3](output/epub/困ります、ファインマンさん%20-%20R・P・ファインマン.epub) | 372ページ。ePub 3 はまえがき・Ⅰ〜Ⅲ部（章の題は目次の9〜11ページから拾う）・あとがき・訳者あとがき・解説（5〜367ページ、21見出し、3ルビ）。チャレンジャー号の調査の部分の図・写真21点を、図1〜19の説明つきで挿絵にした |
+| 完成品 | [検索可能PDF](output/searchable/困ります、ファインマンさん%20-%20R・P・ファインマン.pdf)・[ePub 3](output/epub/困ります、ファインマンさん%20-%20R・P・ファインマン.epub) | 372ページ。ePub 3 はまえがき・Ⅰ〜Ⅲ部（章の題は目次の9〜11ページから拾う）・あとがき・訳者あとがき・解説（5〜367ページ、21見出し、3ルビ）。チャレンジャー号の調査の部分の図・写真22点を、図1〜19の説明つきで挿絵にした（図6のスライドは NDLOCR-Lite が図版として取らなかったので、`figures.tsv` で枠を与えた） |
 | レビュー | [パ／バ](review/komarimasu-feynman-san-voicing/index.html)・[判断モデル](review/komarimasu-feynman-san-judge/index.html)・[抜き取り検査](review/komarimasu-feynman-san-proofread/index.html)・[ルビ検算](review/komarimasu-feynman-san-ruby/index.html) | パ／バは100組を自動判定、自動修正21語のうち p.64「ボート→ポート」を「直さない」にした。判断モデルは割れた38件をすべて確定（反映250件）。ルビ3件は抽出がカタカナと誤った読み（富来《モト》）を出したので、原本どおり「とが」「ひつぎ」「とぎ」に直した。抜き取り検査は未確認 |
 | 作業ファイル | [パ／バの辞書](work/searchable/komarimasu-feynman-san/voicing-glossary.tsv)・[自動修正](work/searchable/komarimasu-feynman-san/voicing-corrections.tsv)・[パ／バの選択](work/searchable/komarimasu-feynman-san/voicing-human.tsv)・[判断モデルの反映](work/searchable/komarimasu-feynman-san/judge/corrections.tsv)・[判定](work/searchable/komarimasu-feynman-san/judge-human.tsv) | |
 
