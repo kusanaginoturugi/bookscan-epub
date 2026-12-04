@@ -32,9 +32,12 @@ TXT=$EPUB_WORK/$TITLE.txt
 COVER=$EPUB_WORK/cover.jpg
 RUBY=$EPUB_WORK/ruby.tsv
 RUBY_HUMAN=$EPUB_WORK/ruby-human.tsv
+# SKIP_RUBY=1 keeps the ruby.tsv already extracted (rebuilding only the text).
 if [ -z "${SKIP_RUBY:-}" ]; then
   echo "[$(date +%T)] extract ruby: $TITLE"
   "$PY" "$BIN/extract-ruby.py" "$WORK" "$RUBY" --source "$SOURCE"
+fi
+if [ -e "$RUBY" ]; then
   if [ -e "$RUBY_HUMAN" ]; then
     set -- --ruby "$RUBY" --ruby-human "$RUBY_HUMAN" "$@"
   else

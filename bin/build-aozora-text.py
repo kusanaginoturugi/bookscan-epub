@@ -4,13 +4,18 @@ for AozoraEpub3.
 
 Uses line coordinates (y0 indentation, y1 line-end slack, x column gaps) to rebuild
 paragraphs, scene breaks, and chapter headings (with sequential chapter-number repair).
+Figures NDLOCR-Lite found in the body (図版 blocks) are cut from the source PDF into
+images/ next to the text and put in as 挿絵 with their 図N caption; text inside them
+is left out.
 """
 
 import argparse
 import csv
 import re
+import shutil
 import statistics
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pypdfium2
@@ -289,6 +294,54 @@ def is_byline(line, med_y0, page_y1):
             and line['y1'] >= page_y1 - 80)
 
 
+FIGURE_MIN = 200   # px at 300 dpi (17 mm); smaller 図版 blocks are ornaments
+FIGURE_DPI = 300   # NDLOCR-Lite reads the source PDF rendered at this resolution
+CAPTION_RE = re.compile(r'(図|写真|表|地図)\s*[0-9０-９]')
+
+
+def load_figures(xml_path):
+    """Boxes (x0, y0, x1, y1) of the 図版 blocks on one OCR page."""
+    if not xml_path.exists():
+        return []
+    boxes = []
+    for b in ET.parse(xml_path).iter('BLOCK'):
+        if b.get('TYPE') != '図版':
+            continue
+        x, y, w, h = (int(b.get(k)) for k in ('X', 'Y', 'WIDTH', 'HEIGHT'))
+        if w >= FIGURE_MIN and h >= FIGURE_MIN:
+            boxes.append((x, y, x + w, y + h))
+    return boxes
+
+
+def inside(line, box, pad=10):
+    cx, cy = (line['x0'] + line['x1']) / 2, (line['y0'] + line['y1']) / 2
+    return box[0] - pad <= cx <= box[2] + pad and box[1] - pad <= cy <= box[3] + pad
+
+
+def take_caption(lines, box, used):
+    """Caption lines next to a figure: one starting with 図N or 写真N within 250px
+    of it, and the lines stacked against that one (a caption runs 2-3 lines)."""
+    def gap(l):
+        dx = max(box[0] - l['x1'], l['x0'] - box[2], 0)
+        dy = max(box[1] - l['y1'], l['y0'] - box[3], 0)
+        return max(dx, dy)
+    starts = [l for l in lines if id(l) not in used and CAPTION_RE.match(shown(l['text'])) and gap(l) <= 250]
+    if not starts:
+        return []
+    cap = [min(starts, key=gap)]
+    while True:
+        last = cap[-1]
+        if last['vertical']:  # next column to the left, top aligned
+            nxt = [l for l in lines if id(l) not in used and l not in cap and l['vertical']
+                   and 0 < last['x0'] - l['x1'] <= last['w'] and abs(l['y0'] - last['y0']) <= 40]
+        else:  # next row below, left aligned
+            nxt = [l for l in lines if id(l) not in used and l not in cap and not l['vertical']
+                   and 0 <= l['y0'] - last['y1'] <= last['h'] and abs(l['x0'] - last['x0']) <= 60]
+        if not nxt:
+            return cap
+        cap.append(nxt[0])
+
+
 def is_colophon_page(lines):
     joined = ' '.join(l['text'] for l in lines)
     hits = sum(w in joined for w in ('検印', '発行', '印刷', '発行所', '定価', '訳者紹介', '装幀', '装丁'))
@@ -371,6 +424,7 @@ def main():
     parser.add_argument('--ruby-human', type=Path, help='ruby-human.tsv from bin/audit-ruby.py review page')
     parser.add_argument('--start-page', type=int, help='first PDF page to include')
     parser.add_argument('--end-page', type=int, help='last PDF page to include')
+    parser.add_argument('--no-figures', action='store_true', help='leave figures out (their text stays as body)')
     args = parser.parse_args()
 
     ruby_human = {}
@@ -491,6 +545,13 @@ def main():
             else:
                 break
 
+    # Figures are cut from the PDF NDLOCR-Lite read (the original, not sanitized.pdf).
+    image_dir = args.output_txt.parent / 'images'
+    if image_dir.exists():
+        shutil.rmtree(image_dir)
+    source_doc = None
+    figure_log = []
+
     # First pass: collect ordered lines with headings & gaps
     stream = []
     chapter_num_indices = []
@@ -498,7 +559,25 @@ def main():
         if p in skip:
             continue
         ls = by_page.get(p, [])
-        if not ls or is_colophon_page(ls):
+        if ls and is_colophon_page(ls):
+            continue
+        figures = []
+        if ocr_jsons and not args.no_figures:
+            for box in load_figures(ocr_dir / f'{ocr_stem}_{p:05d}.xml'):
+                within = [l for l in ls if inside(l, box)]
+                # A box over body columns is a misdetection: keep the text.
+                if sum(1 for l in within if l['vertical'] and l['h'] >= 600) >= 5:
+                    print(f'warning: p.{p}: 図版 {box} covers body text, left as text')
+                    continue
+                used = {id(l) for l in within}
+                caption = take_caption(ls, box, used)
+                used |= {id(l) for l in caption}
+                ls = [l for l in ls if id(l) not in used]
+                # Cut out the text dropped with it whole (a title on the edge of the block).
+                box = (min([box[0]] + [int(l['x0']) for l in within]), min([box[1]] + [int(l['y0']) for l in within]),
+                       max([box[2]] + [int(l['x1']) for l in within]), max([box[3]] + [int(l['y1']) for l in within]))
+                figures.append((box, ''.join(l['text'] for l in caption)))
+        if not ls and not figures:
             continue
         # Sort right-to-left (x0 descending) so horizontal chapter numbers sit in reading order
         ls_sorted = sorted(ls, key=lambda l: -l['x0'])
@@ -549,6 +628,21 @@ def main():
                     'first_on_page': i == 0,
                 })
 
+        for k, (box, caption) in enumerate(figures, 1):
+            if source_doc is None:
+                source_doc = pypdfium2.PdfDocument(str(ROOT / 'input/bookscan-downloads' / args.source))
+            img = source_doc[p - 1].render(scale=FIGURE_DPI / 72).to_pil().convert('RGB')
+            pad = 8
+            img = img.crop((max(box[0] - pad, 0), max(box[1] - pad, 0),
+                            min(box[2] + pad, img.width), min(box[3] + pad, img.height)))
+            name = f'images/p{p:03d}-{k}.jpg'
+            image_dir.mkdir(parents=True, exist_ok=True)
+            img.save(args.output_txt.parent / name, quality=90)
+            stream.append({'type': 'figure', 'page': p, 'path': name, 'caption': caption})
+            figure_log.append(f'p.{p} {box[2] - box[0]}x{box[3] - box[1]}' + (f' 「{shown(caption)[:20]}」' if caption else ''))
+    if source_doc is not None:
+        source_doc.close()
+
     # Repair sequential numeric chapter headings (e.g. '11','22','3.','11','5.','66','7.','80','9.','10'..'24')
     if len(chapter_num_indices) >= 3:
         orig_nums = [stream[idx]['text'] for idx in chapter_num_indices]
@@ -570,6 +664,8 @@ def main():
     buf_indent = False
     prev_line = None
 
+    pending_figures = []
+
     def flush():
         nonlocal buf, buf_indent
         if buf:
@@ -577,6 +673,12 @@ def main():
             out_lines.append(('　' + formatted) if buf_indent else formatted)
             buf = ''
             buf_indent = False
+        # A figure met mid-paragraph waits for the paragraph to end.
+        for fig in pending_figures:
+            out_lines.append(f'［＃挿絵（{fig["path"]}）入る］')
+            if fig['caption']:
+                out_lines.append(f'［＃キャプション］{format_vertical_text(fig["caption"])}［＃キャプション終わり］')
+        pending_figures.clear()
 
     prev_item = None
     for item in stream:
@@ -601,6 +703,11 @@ def main():
             out_lines.append(f'［＃{level}］{htext}［＃{level}終わり］')
             out_lines.append('')
             prev_line = None
+            continue
+        if item['type'] == 'figure':
+            pending_figures.append(item)
+            if not buf:
+                flush()
             continue
         prev_item = item
         if item['type'] == 'byline':
@@ -665,7 +772,9 @@ def main():
 
     headings = [it['text'] for it in stream if it['type'] == 'heading']
     print(f'wrote {args.output_txt}: pages {start_page}-{end_page}, {len(out_lines)} lines, '
-          f'{len(headings)} headings, {ruby_applied} rubies')
+          f'{len(headings)} headings, {ruby_applied} rubies, {len(figure_log)} figures')
+    if figure_log:
+        print('figures: ' + ', '.join(figure_log))
     ruby_human_missed = [m for m in ruby_human_missed if start_page <= m[0] <= end_page and m[0] not in skip]
     if ruby_human_missed:
         print(f'warning: {len(ruby_human_missed)} ruby-human entry(s) not applied:')
