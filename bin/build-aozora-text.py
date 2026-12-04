@@ -21,7 +21,8 @@ from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets
 
 OPEN_BRACKETS = set('「『（〝〈《【〔')
 END_PUNCT = set('。！？?!」』）〟〉》】〕…―')
-HEADING_WORDS = {'プロローグ', 'エピローグ', '解説', 'あとがき', '訳者あとがき', '登場人物', '序章', '終章'}
+HEADING_WORDS = {'プロローグ', 'エピローグ', '解説', 'あとがき', '訳者あとがき', '読者あとがき', 'テクニカル・ノート',
+                 '登場人物', '序章', '終章'}
 # Part title such as 第一部理性を重視する心霊術師 (the contents page lists them too, with leaders)
 PART_RE = re.compile(r'(第[一二三四五六七八九十]+部)\s*(.*)')
 
@@ -258,7 +259,8 @@ def is_chapter_heading(line, med_y0, med_dx, dx_before, dx_after, is_first_on_pa
     indented_down = line['y0'] >= med_y0 + 75
     has_after_gap = is_last_on_page or dx_after >= 1.5 * med_dx
     has_before_gap = is_first_on_page or dx_before >= 1.7 * med_dx
-    if t in HEADING_WORDS and indented_down and (has_after_gap or is_first_on_page):
+    # A known word opening the page needs no indent (訳者あとがき can sit near the top).
+    if t in HEADING_WORDS and (indented_down or (is_first_on_page and has_after_gap)) and (has_after_gap or is_first_on_page):
         return True
     # Chapter number (often misread as '11', '22', '3.', '80', '81' on 1-2 digit numbers)
     if indented_down and has_before_gap and has_after_gap and line['h'] <= 60 and re.fullmatch(r'[0-9０-９一二三四五六七八九十.・]+', t):
@@ -266,13 +268,25 @@ def is_chapter_heading(line, med_y0, med_dx, dx_before, dx_after, is_first_on_pa
     return False
 
 
+def shown(text):
+    """Text as printed, without ruby markup (line texts already carry ｜…《…》)."""
+    return re.sub(r'《[^》]*》|｜', '', text)
+
+
 def part_heading(line, is_first_on_page):
     """Return the part title ('第一部　動員') when the line opens a part, else None."""
     t = line['text'].strip()
     m = PART_RE.fullmatch(t)
-    if not m or not is_first_on_page or len(t) > 25 or '…' in t or '・・' in t:
+    if not m or not is_first_on_page or len(shown(t)) > 25 or '…' in t or '・・' in t:
         return None
-    return f'{m[1]}　{m[2]}' if m[2] else m[1]
+    return f'{m[1]}　{format_vertical_text(m[2])}' if m[2] else m[1]
+
+
+def is_byline(line, med_y0, page_y1):
+    """Author name set low under an afterword or essay title (川又千秋, 永瀬 唯)."""
+    t = re.sub(r'\s', '', line['text'])
+    return (line['vertical'] and 0 < len(t) <= 8 and line['y0'] >= med_y0 + 900
+            and line['y1'] >= page_y1 - 80)
 
 
 def is_colophon_page(lines):
@@ -504,6 +518,14 @@ def main():
                 stream.append({'type': 'heading', 'page': p, 'text': part, 'numeric': False, 'part': True})
                 continue
             heading = is_chapter_heading(l, med_y0, med_dx, dx_before, dx_after, i == 0, i == len(ls_sorted) - 1)
+            # The title of an essay or afterword: opens the page, with a byline next.
+            if (not heading and i == 0 and len(shown(l['text'])) <= 25 and l['y0'] >= med_y0 + 75
+                    and i + 1 < len(ls_sorted) and is_byline(ls_sorted[i + 1], med_y0, page_y1)):
+                heading = True
+            if (not heading and stream and stream[-1]['type'] == 'heading' and stream[-1]['page'] == p
+                    and is_byline(l, med_y0, page_y1)):
+                stream.append({'type': 'byline', 'page': p, 'text': l['text']})
+                continue
             scene_break = (not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and (not stream or stream[-1]['type'] != 'heading')
             if heading:
                 entry = {'type': 'heading', 'page': p, 'text': l['text'], 'numeric': bool(re.fullmatch(r'[0-9０-９.・]+', l['text']))}
@@ -573,12 +595,20 @@ def main():
                 htext = f'{htext}［＃「{htext}」は縦中横］'
             elif re.fullmatch(r'[0-9]', htext):
                 htext = htext.translate(str.maketrans('0123456789', '０１２３４５６７８９'))
+            elif not item.get('part'):  # part titles are formatted in part_heading()
+                htext = format_vertical_text(htext)  # same width rules as the body (Ｊ・Ｐ)
             level = '中見出し' if has_parts and item['numeric'] else '大見出し'
             out_lines.append(f'［＃{level}］{htext}［＃{level}終わり］')
             out_lines.append('')
             prev_line = None
             continue
         prev_item = item
+        if item['type'] == 'byline':
+            flush()
+            out_lines.append(f'［＃地付き］{format_vertical_text(item["text"])}')
+            out_lines.append('')
+            prev_line = None
+            continue
         if item['type'] == 'blank':
             flush()
             if out_lines and out_lines[-1] != '':
