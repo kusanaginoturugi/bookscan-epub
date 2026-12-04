@@ -13,13 +13,23 @@
 | 天の光はすべて星 | 284 | 1 | [PDF](output/searchable/天の光はすべて星%20-%20フレドリック・ブラウン.pdf) | [PDF](output/searchable/天の光はすべて星%20-%20フレドリック・ブラウン%20辞書補正.pdf) | [5語7か所](work/searchable/ten-no-hikari/variant-glossary.tsv) |
 | インフィニティ・リミテッド（下） | 388 | 3 | [PDF](output/searchable/インフィニティ・リミテッド（下）%20-%20ジェイムズ・P・ホーガン.pdf) | [PDF](output/searchable/インフィニティ・リミテッド（下）%20-%20ジェイムズ・P・ホーガン%20辞書補正.pdf) | [20語61か所](work/searchable/infinity-lower/variant-glossary.tsv) |
 
+## 困ります、ファインマンさん（2026-12-04）
+
+R・P・ファインマンのエッセイ（大貫昌子訳、岩波現代文庫）。振り分けで EPUB にした最初の図入りの本。`bin/build-searchable-book.sh` で検索可能PDFを作り、判断モデル（38件）・パ／バの自動修正・ルビ（3件）を原本の画像で確かめ、部の番号と、NDLOCR-Lite が落とした図の説明の1行目を `overrides.tsv` で補って ePub 3 を生成した。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/困ります、ファインマンさん%20-%20R・P・ファインマン.pdf)・[ePub 3](output/epub/困ります、ファインマンさん%20-%20R・P・ファインマン.epub) | 372ページ。ePub 3 はまえがき・Ⅰ〜Ⅲ部（章の題は目次の9〜11ページから拾う）・あとがき・訳者あとがき・解説（5〜367ページ、21見出し、3ルビ）。チャレンジャー号の調査の部分の図・写真21点を、図1〜19の説明つきで挿絵にした |
+| レビュー | [パ／バ](review/komarimasu-feynman-san-voicing/index.html)・[判断モデル](review/komarimasu-feynman-san-judge/index.html)・[抜き取り検査](review/komarimasu-feynman-san-proofread/index.html)・[ルビ検算](review/komarimasu-feynman-san-ruby/index.html) | パ／バは100組を自動判定、自動修正21語のうち p.64「ボート→ポート」を「直さない」にした。判断モデルは割れた38件をすべて確定（反映250件）。ルビ3件は抽出がカタカナと誤った読み（富来《モト》）を出したので、原本どおり「とが」「ひつぎ」「とぎ」に直した。抜き取り検査は未確認 |
+| 作業ファイル | [パ／バの辞書](work/searchable/komarimasu-feynman-san/voicing-glossary.tsv)・[自動修正](work/searchable/komarimasu-feynman-san/voicing-corrections.tsv)・[パ／バの選択](work/searchable/komarimasu-feynman-san/voicing-human.tsv)・[判断モデルの反映](work/searchable/komarimasu-feynman-san/judge/corrections.tsv)・[判定](work/searchable/komarimasu-feynman-san/judge-human.tsv) | |
+
 ## 断絶への航海（2026-12-03）
 
 ジェイムズ・P・ホーガンの長編（小隅黎訳）。`bin/build-searchable-book.sh` で検索可能PDFを作り、パ／バ（5組）・判断モデル（34件）・ルビ検算（22件）を Gemini Flash と目視で確定、章番号誤読19箇所を `overrides.tsv` で補正して ePub 3 を生成した。
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/断絶への航海%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/断絶への航海%20-%20ジェイムズ・P・ホーガン.epub) | 524ページ。ePub 3 はプロローグ・第1〜39章・エピローグ・訳者あとがき（11〜520ページ、42見出し、324ルビ）を青空文庫形式経由で生成 |
+| 完成品 | [検索可能PDF](output/searchable/断絶への航海%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/断絶への航海%20-%20ジェイムズ・P・ホーガン.epub) | 524ページ。ePub 3 はプロローグ・第一〜三部（第1〜39章）・エピローグ・訳者あとがき（11〜520ページ、45見出し、324ルビ）を青空文庫形式経由で生成 |
 | レビュー | [パ／バ](review/danzetsu-e-no-koukai-voicing/index.html)・[判断モデル](review/danzetsu-e-no-koukai-judge/index.html)・[抜き取り検査](review/danzetsu-e-no-koukai-proofread/index.html)・[ルビ検算](review/danzetsu-e-no-koukai-ruby/index.html) | パ／バは120組（自動判定115組、うちLLM 10組・両方正しい3組。選択5組、未決定0組）と自動修正23か所。判断モデルは割れた34件をすべて確定（反映164件）。ルビ検算22件を確定（keep 12、fix 8、drop 2） |
 | 作業ファイル | [パ／バの辞書](work/searchable/danzetsu-e-no-koukai/voicing-glossary.tsv)・[自動修正](work/searchable/danzetsu-e-no-koukai/voicing-corrections.tsv)・[パ／バの選択](work/searchable/danzetsu-e-no-koukai/voicing-human.tsv)・[判断モデルの反映](work/searchable/danzetsu-e-no-koukai/judge/corrections.tsv)・[判定](work/searchable/danzetsu-e-no-koukai/judge-human.tsv) | |
 
@@ -29,7 +39,7 @@
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.epub) | 532ページ。ePub 3 は8〜514ページ（53見出し、206ルビ）を青空文庫形式経由で生成 |
+| 完成品 | [検索可能PDF](output/searchable/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.epub) | 532ページ。ePub 3 は8〜514ページ（56見出し、206ルビ、p.187 の図1点）を青空文庫形式経由で生成 |
 | レビュー | [パ／バ](review/mirai-no-futatsu-no-kao-voicing/index.html)・[判断モデル](review/mirai-no-futatsu-no-kao-judge/index.html)・[抜き取り検査](review/mirai-no-futatsu-no-kao-proofread/index.html)・[ルビ検算](review/mirai-no-futatsu-no-kao-ruby/index.html) | パ／バ未決定1組（カブセル／カプセル→カプセル）と判断モデル39件をすべて確定。ルビ検算は要確認0件 |
 | 作業ファイル | [パ／バの辞書](work/searchable/mirai-no-futatsu-no-kao/voicing-glossary.tsv)・[自動修正](work/searchable/mirai-no-futatsu-no-kao/voicing-corrections.tsv)・[パ／バの選択](work/searchable/mirai-no-futatsu-no-kao/voicing-human.tsv)・[判断モデルの反映](work/searchable/mirai-no-futatsu-no-kao/judge/corrections.tsv)・[判定](work/searchable/mirai-no-futatsu-no-kao/judge-human.tsv) | |
 
@@ -39,7 +49,7 @@
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.epub) | 452ページ。ePub 3 はプロローグ・第1〜38章・エピローグ（8〜441ページ、39見出し、337ルビ）を青空文庫形式経由で生成 |
+| 完成品 | [検索可能PDF](output/searchable/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.epub) | 452ページ。ePub 3 はプロローグ・第1〜38章・エピローグ・解説（8〜441ページ、41見出し、337ルビ、p.100 の図1点）を青空文庫形式経由で生成 |
 | レビュー | [パ／バ](review/mirai-kara-no-hotline-voicing/index.html)・[判断モデル](review/mirai-kara-no-hotline-judge/index.html)・[抜き取り検査](review/mirai-kara-no-hotline-proofread/index.html)・[ルビ検算](review/mirai-kara-no-hotline-ruby/index.html) | パ／バ未決定1組（ビッグ／ピッグ→ビッグ）、判断モデル41件、ルビ検算36件をすべて確定 |
 | 作業ファイル | [パ／バの辞書](work/searchable/mirai-kara-no-hotline/voicing-glossary.tsv)・[自動修正](work/searchable/mirai-kara-no-hotline/voicing-corrections.tsv)・[パ／バの選択](work/searchable/mirai-kara-no-hotline/voicing-human.tsv)・[判断モデルの反映](work/searchable/mirai-kara-no-hotline/judge/corrections.tsv)・[判定](work/searchable/mirai-kara-no-hotline/judge-human.tsv) | |
 
@@ -59,7 +69,7 @@
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.epub) | 356ページ。巻末目録（347〜354ページ）はレビューの対象外。ePub 3 は第25〜54章・エピローグ〜読者あとがき（11〜344ページ、31見出し、108ルビ）を青空文庫形式経由で生成 |
+| 完成品 | [検索可能PDF](output/searchable/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.epub) | 356ページ。巻末目録（347〜354ページ）はレビューの対象外。ePub 3 は第25〜54章・エピローグ・テクニカル・ノート・読者あとがき（11〜344ページ、33見出し、108ルビ）を青空文庫形式経由で生成 |
 | レビュー | [パ／バ](review/proteus-operation-ge-voicing/index.html)・[判断モデル](review/proteus-operation-ge-judge/index.html)・[抜き取り検査](review/proteus-operation-ge-proofread/index.html)・[ルビ検算](review/proteus-operation-ge-ruby/index.html) | パ／バは81組（自動判定79組、うちLLM 2組・両方正しい4組。人の選択4組）と自動修正10か所（うち行をまたぐ語8か所）。判断モデルは311か所を判断し、人の判定64件、反映101件。括弧不一致と抜き取り検査で確認した本文補正10行（`overrides.tsv`）を反映し、抜き取り検査200行の正解率は99.93%（197/200行、誤り5字＝1万字あたり7.0）。ルビ検算12件も確定済み |
 | 作業ファイル | [パ／バの辞書](work/searchable/proteus-operation-ge/voicing-glossary.tsv)・[自動修正](work/searchable/proteus-operation-ge/voicing-corrections.tsv)・[人のパ／バの選択](work/searchable/proteus-operation-ge/voicing-human.tsv)・[判断モデルの反映](work/searchable/proteus-operation-ge/judge/corrections.tsv)・[人の判定](work/searchable/proteus-operation-ge/judge-human.tsv) | |
 

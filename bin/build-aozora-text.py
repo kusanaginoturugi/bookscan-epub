@@ -11,10 +11,12 @@ is left out.
 
 import argparse
 import csv
+import difflib
 import re
 import shutil
 import statistics
 import sys
+import unicodedata
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -26,10 +28,12 @@ from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets
 
 OPEN_BRACKETS = set('「『（〝〈《【〔')
 END_PUNCT = set('。！？?!」』）〟〉》】〕…―')
-HEADING_WORDS = {'プロローグ', 'エピローグ', '解説', 'あとがき', '訳者あとがき', '読者あとがき', 'テクニカル・ノート',
-                 '登場人物', '序章', '終章'}
+HEADING_WORDS = {'プロローグ', 'エピローグ', 'まえがき', '解説', 'あとがき', '訳者あとがき', '読者あとがき',
+                 'テクニカル・ノート', '登場人物', '序章', '終章'}
 # Part title such as 第一部理性を重視する心霊術師 (the contents page lists them too, with leaders)
 PART_RE = re.compile(r'(第[一二三四五六七八九十]+部)\s*(.*)')
+# A part page that holds only a Roman numeral (Ⅰ, Ⅱ, ...; fix misreads with overrides.tsv)
+ROMAN_PART_RE = re.compile(r'[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]')
 
 
 def load_catalog(source_pdf):
@@ -278,13 +282,38 @@ def shown(text):
     return re.sub(r'《[^》]*》|｜', '', text)
 
 
-def part_heading(line, is_first_on_page):
+def part_heading(line, is_first_on_page, alone=False):
     """Return the part title ('第一部　動員') when the line opens a part, else None."""
     t = line['text'].strip()
+    if alone and ROMAN_PART_RE.fullmatch(t):
+        return t
     m = PART_RE.fullmatch(t)
     if not m or not is_first_on_page or len(shown(t)) > 25 or '…' in t or '・・' in t:
         return None
     return f'{m[1]}　{format_vertical_text(m[2])}' if m[2] else m[1]
+
+
+def toc_key(text):
+    return re.sub(r'\s', '', unicodedata.normalize('NFKC', shown(text)))
+
+
+def toc_titles(by_page, pages):
+    """Chapter titles from contents pages: the text before the leader dots, without
+    the page number (OCR often garbles both, so matching is fuzzy)."""
+    titles = []
+    for p in sorted(pages):
+        for l in by_page.get(p, []):
+            t = re.split(r'[…‥・.]{2,}', l['raw_text'])[0].strip()
+            t = re.sub(r'[\s0-9０-９%口]+$', '', t)
+            if len(t) < 2 or t == '目次' or t[0] in '―—' or re.fullmatch(r'[0-9IⅠⅡⅢl|\-.]+', t):
+                continue
+            titles.append(toc_key(t))
+    return titles
+
+
+def matches_toc(text, titles):
+    k = toc_key(text)
+    return len(k) >= 2 and any(difflib.SequenceMatcher(None, k, t).ratio() >= 0.85 for t in titles)
 
 
 def is_byline(line, med_y0, page_y1):
@@ -297,6 +326,15 @@ def is_byline(line, med_y0, page_y1):
 FIGURE_MIN = 200   # px at 300 dpi (17 mm); smaller 図版 blocks are ornaments
 FIGURE_DPI = 300   # NDLOCR-Lite reads the source PDF rendered at this resolution
 CAPTION_RE = re.compile(r'(図|写真|表|地図)\s*[0-9０-９]')
+
+
+def format_caption(text):
+    """図1シャトル… -> 図１　シャトル…; a horizontal caption's , . (not in 1,000 or 2.5) -> ，．"""
+    text = re.sub(r'(?<![0-9A-Za-z]),\s*', '，', text)
+    text = re.sub(r'(?<![0-9A-Za-z])\.', '．', text)
+    # After the body formatting, which closes up spaces between Japanese.
+    text = format_vertical_text(text)
+    return re.sub(r'^((?:図|写真|表|地図)[0-9０-９]+(?:［＃「[0-9]+」は縦中横］)?)\s*', '\\1　', text)
 
 
 def load_figures(xml_path):
@@ -337,9 +375,11 @@ def take_caption(lines, box, used):
         if last['vertical']:  # next column to the left, top aligned
             nxt = [l for l in lines if id(l) not in used and l not in cap and l['vertical']
                    and 0 < last['x0'] - l['x1'] <= last['w'] and abs(l['y0'] - last['y0']) <= 40]
-        else:  # next row below, left aligned
-            nxt = [l for l in lines if id(l) not in used and l not in cap and not l['vertical']
-                   and 0 <= l['y0'] - last['y1'] <= last['h'] and abs(l['x0'] - last['x0']) <= 60]
+        else:  # next row below, left aligned (a misread line can span the caption: step by tops)
+            step = 2 * min(c['h'] for c in cap)
+            nxt = sorted((l for l in lines if id(l) not in used and l not in cap and not l['vertical']
+                          and 0 < l['y0'] - last['y0'] <= step and abs(l['x0'] - cap[0]['x0']) <= 60),
+                         key=lambda l: l['y0'])
         if not nxt or len(cap) >= 4:
             return cap
         cap.append(nxt[0])
@@ -428,6 +468,8 @@ def main():
     parser.add_argument('--start-page', type=int, help='first PDF page to include')
     parser.add_argument('--end-page', type=int, help='last PDF page to include')
     parser.add_argument('--no-figures', action='store_true', help='leave figures out (their text stays as body)')
+    parser.add_argument('--toc', help="contents pages, e.g. '9-11': left out of the text, and lines "
+                        "matching their titles at the top of a page become chapter headings")
     args = parser.parse_args()
 
     ruby_human = {}
@@ -505,6 +547,11 @@ def main():
     skip_file = args.work_dir / 'skip-pages.txt'
     if skip_file.exists():
         skip |= parse_pages(skip_file.read_text().strip())
+    titles = []
+    if args.toc:
+        toc_pages = parse_pages(args.toc)
+        titles = toc_titles(by_page, toc_pages)
+        skip |= toc_pages
     # Estimate body geometry from middle pages
     mid_lo = all_pages[len(all_pages) // 10]
     mid_hi = all_pages[len(all_pages) * 9 // 10]
@@ -589,17 +636,35 @@ def main():
         page_y0 = v_tops[max(0, len(v_tops) // 5)] if v_tops else med_y0
         v_bots = sorted(l['y1'] for l in ls_sorted if l['vertical'] and l['h'] > 600)
         page_y1 = v_bots[min(len(v_bots) - 1, len(v_bots) * 4 // 5)] if v_bots else med_y1
+        # Columns cut short by a figure start below it (or end above it): measure their
+        # indent from the figure's edge, the top (bottom) of the shortest such columns.
+        col_y0, col_y1 = {}, {}
+        for box, _ in figures:
+            beside = [l for l in ls_sorted if l['vertical'] and l['x0'] < box[2] and l['x1'] > box[0]]
+            below = [l for l in beside if l['y0'] >= box[3] - 10]
+            above = [l for l in beside if l['y1'] <= box[1] + 10]
+            if below:
+                tops = sorted(l['y0'] for l in below)
+                for l in below:
+                    col_y0[id(l)] = tops[len(tops) // 5]
+            if above:
+                bots = sorted(l['y1'] for l in above)
+                for l in above:
+                    col_y1[id(l)] = bots[min(len(bots) - 1, len(bots) * 4 // 5)]
 
         for i, l in enumerate(ls_sorted):
             if not l['text']:
                 continue
             dx_before = (ls_sorted[i - 1]['x0'] - l['x0']) if i > 0 else 0
             dx_after = (l['x0'] - ls_sorted[i + 1]['x0']) if i + 1 < len(ls_sorted) else 0
-            part = part_heading(l, i == 0)
+            part = part_heading(l, i == 0, alone=len(ls_sorted) == 1)
             if part:
                 stream.append({'type': 'heading', 'page': p, 'text': part, 'numeric': False, 'part': True})
                 continue
             heading = is_chapter_heading(l, med_y0, med_dx, dx_before, dx_after, i == 0, i == len(ls_sorted) - 1)
+            chapter = (not heading and titles and i <= 1 and len(shown(l['text'])) <= 40
+                       and matches_toc(l['text'], titles))
+            heading = heading or chapter
             # The title of an essay or afterword: opens the page, with a byline next.
             if (not heading and i == 0 and len(shown(l['text'])) <= 25 and l['y0'] >= med_y0 + 75
                     and i + 1 < len(ls_sorted) and is_byline(ls_sorted[i + 1], med_y0, page_y1)):
@@ -613,7 +678,8 @@ def main():
             scene_break = ((not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and not across_figure
                            and (not stream or stream[-1]['type'] != 'heading'))
             if heading:
-                entry = {'type': 'heading', 'page': p, 'text': l['text'], 'numeric': bool(re.fullmatch(r'[0-9０-９.・]+', l['text']))}
+                entry = {'type': 'heading', 'page': p, 'text': l['text'], 'chapter': chapter,
+                         'numeric': bool(re.fullmatch(r'[0-9０-９.・]+', l['text']))}
                 if entry['numeric']:
                     chapter_num_indices.append(len(stream))
                 stream.append(entry)
@@ -624,13 +690,13 @@ def main():
                 if scene_break:
                     stream.append({'type': 'blank', 'page': p})
                 # Indentation relative to page top (account for slight tilt across columns by comparing to nearest non-indented)
-                dy0 = l['y0'] - page_y0
-                dy1 = l['y1'] - page_y1
+                dy0 = l['y0'] - col_y0.get(id(l), page_y0)
+                dy1 = l['y1'] - col_y1.get(id(l), page_y1)
                 stream.append({
                     'type': 'line', 'page': p, 'text': l['text'],
                     'raw_first': l['raw_text'][0] if l['raw_text'] else '',
                     'raw_last': l['raw_text'][-1] if l['raw_text'] else '',
-                    'vertical': l['vertical'], 'dy0': dy0, 'dy1': dy1,
+                    'vertical': l['vertical'], 'dy0': dy0, 'dy1': dy1, 'h': l['h'],
                     'first_on_page': i == 0,
                 })
 
@@ -683,7 +749,7 @@ def main():
         for fig in pending_figures:
             out_lines.append(f'［＃挿絵（{fig["path"]}）入る］')
             if fig['caption']:
-                out_lines.append(f'［＃キャプション］{format_vertical_text(fig["caption"])}［＃キャプション終わり］')
+                out_lines.append(f'［＃キャプション］{format_caption(fig["caption"])}［＃キャプション終わり］')
         pending_figures.clear()
 
     prev_item = None
@@ -705,7 +771,7 @@ def main():
                 htext = htext.translate(str.maketrans('0123456789', '０１２３４５６７８９'))
             elif not item.get('part'):  # part titles are formatted in part_heading()
                 htext = format_vertical_text(htext)  # same width rules as the body (Ｊ・Ｐ)
-            level = '中見出し' if has_parts and item['numeric'] else '大見出し'
+            level = '中見出し' if has_parts and (item['numeric'] or item.get('chapter')) else '大見出し'
             out_lines.append(f'［＃{level}］{htext}［＃{level}終わり］')
             out_lines.append('')
             prev_line = None
@@ -746,7 +812,13 @@ def main():
         elif prev_line['dy1'] <= -1.3 * char_h:
             new_para = True
         elif (not starts_bracket) and item['dy0'] >= 0.55 * char_h:
-            new_para = True
+            # A block set two characters lower as a whole (a letter): its lines share the
+            # indent, so only a line lower than the one before starts a paragraph. A
+            # one-character block can't be told from paragraphs one full line long.
+            # Short lines set low (a date and a place under a preface) are not a block.
+            in_block = (prev_line['dy0'] >= 1.5 * char_h and item['dy0'] >= 1.5 * char_h
+                        and item['dy0'] - prev_line['dy0'] < 0.55 * char_h and prev_line['h'] >= 20 * char_h)
+            new_para = not in_block
         elif raw_first in '「『' and (prev_line['raw_last'] in END_PUNCT or prev_line['dy1'] <= -0.8 * char_h):
             new_para = True
 

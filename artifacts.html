@@ -184,6 +184,8 @@ id="toc-検索可能pdfとレビューの目次">検索可能PDFとレビュー�
 <ul>
 <li><a href="#傾き補正込みの4冊2026-11-10"
 id="toc-傾き補正込みの4冊2026-11-10">傾き補正込みの4冊（2026-11-10）</a></li>
+<li><a href="#困りますファインマンさん2026-12-04"
+id="toc-困りますファインマンさん2026-12-04">困ります、ファインマンさん（2026-12-04）</a></li>
 <li><a href="#断絶への航海2026-12-03"
 id="toc-断絶への航海2026-12-03">断絶への航海（2026-12-03）</a></li>
 <li><a href="#未来の二つの顔2026-12-03"
@@ -315,6 +317,58 @@ href="work/searchable/infinity-lower/variant-glossary.tsv">20語61か所</a></td
 </tr>
 </tbody>
 </table>
+<h2
+id="困りますファインマンさん2026-12-04">困ります、ファインマンさん（2026-12-04）</h2>
+<p>R・P・ファインマンのエッセイ（大貫昌子訳、岩波現代文庫）。振り分けで
+EPUB にした最初の図入りの本。<code>bin/build-searchable-book.sh</code>
+で検索可能PDFを作り、判断モデル（38件）・パ／バの自動修正・ルビ（3件）を原本の画像で確かめ、部の番号と、NDLOCR-Lite
+が落とした図の説明の1行目を <code>overrides.tsv</code> で補って ePub 3
+を生成した。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/困ります、ファインマンさん%20-%20R・P・ファインマン.pdf">検索可能PDF</a>・<a
+href="output/epub/困ります、ファインマンさん%20-%20R・P・ファインマン.epub">ePub
+3</a></td>
+<td>372ページ。ePub 3
+はまえがき・Ⅰ〜Ⅲ部（章の題は目次の9〜11ページから拾う）・あとがき・訳者あとがき・解説（5〜367ページ、21見出し、3ルビ）。チャレンジャー号の調査の部分の図・写真21点を、図1〜19の説明つきで挿絵にした</td>
+</tr>
+<tr>
+<td>レビュー</td>
+<td><a
+href="review/komarimasu-feynman-san-voicing/index.html">パ／バ</a>・<a
+href="review/komarimasu-feynman-san-judge/index.html">判断モデル</a>・<a
+href="review/komarimasu-feynman-san-proofread/index.html">抜き取り検査</a>・<a
+href="review/komarimasu-feynman-san-ruby/index.html">ルビ検算</a></td>
+<td>パ／バは100組を自動判定、自動修正21語のうち
+p.64「ボート→ポート」を「直さない」にした。判断モデルは割れた38件をすべて確定（反映250件）。ルビ3件は抽出がカタカナと誤った読み（富来《モト》）を出したので、原本どおり「とが」「ひつぎ」「とぎ」に直した。抜き取り検査は未確認</td>
+</tr>
+<tr>
+<td>作業ファイル</td>
+<td><a
+href="work/searchable/komarimasu-feynman-san/voicing-glossary.tsv">パ／バの辞書</a>・<a
+href="work/searchable/komarimasu-feynman-san/voicing-corrections.tsv">自動修正</a>・<a
+href="work/searchable/komarimasu-feynman-san/voicing-human.tsv">パ／バの選択</a>・<a
+href="work/searchable/komarimasu-feynman-san/judge/corrections.tsv">判断モデルの反映</a>・<a
+href="work/searchable/komarimasu-feynman-san/judge-human.tsv">判定</a></td>
+<td></td>
+</tr>
+</tbody>
+</table>
 <h2 id="断絶への航海2026-12-03">断絶への航海（2026-12-03）</h2>
 <p>ジェイムズ・P・ホーガンの長編（小隅黎訳）。<code>bin/build-searchable-book.sh</code>
 で検索可能PDFを作り、パ／バ（5組）・判断モデル（34件）・ルビ検算（22件）を
@@ -341,7 +395,7 @@ href="output/searchable/断絶への航海%20-%20ジェイムズ・P・ホーガ
 href="output/epub/断絶への航海%20-%20ジェイムズ・P・ホーガン.epub">ePub
 3</a></td>
 <td>524ページ。ePub 3
-はプロローグ・第1〜39章・エピローグ・訳者あとがき（11〜520ページ、42見出し、324ルビ）を青空文庫形式経由で生成</td>
+はプロローグ・第一〜三部（第1〜39章）・エピローグ・訳者あとがき（11〜520ページ、45見出し、324ルビ）を青空文庫形式経由で生成</td>
 </tr>
 <tr>
 <td>レビュー</td>
@@ -390,8 +444,8 @@ href="work/searchable/danzetsu-e-no-koukai/judge-human.tsv">判定</a></td>
 href="output/searchable/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.pdf">検索可能PDF</a>・<a
 href="output/epub/未来の二つの顔%20-%20ジェイムズ・P・ホーガン.epub">ePub
 3</a></td>
-<td>532ページ。ePub 3
-は8〜514ページ（53見出し、206ルビ）を青空文庫形式経由で生成</td>
+<td>532ページ。ePub 3 は8〜514ページ（56見出し、206ルビ、p.187
+の図1点）を青空文庫形式経由で生成</td>
 </tr>
 <tr>
 <td>レビュー</td>
@@ -441,7 +495,8 @@ href="output/searchable/未来からのホットライン%20-%20ジェイムズ�
 href="output/epub/未来からのホットライン%20-%20ジェイムズ・P・ホーガン.epub">ePub
 3</a></td>
 <td>452ページ。ePub 3
-はプロローグ・第1〜38章・エピローグ（8〜441ページ、39見出し、337ルビ）を青空文庫形式経由で生成</td>
+はプロローグ・第1〜38章・エピローグ・解説（8〜441ページ、41見出し、337ルビ、p.100
+の図1点）を青空文庫形式経由で生成</td>
 </tr>
 <tr>
 <td>レビュー</td>
@@ -537,7 +592,7 @@ href="output/searchable/プロテウス・オペレーション（下）%20-%20�
 href="output/epub/プロテウス・オペレーション（下）%20-%20ジェイムズ・P・ホーガン.epub">ePub
 3</a></td>
 <td>356ページ。巻末目録（347〜354ページ）はレビューの対象外。ePub 3
-は第25〜54章・エピローグ〜読者あとがき（11〜344ページ、31見出し、108ルビ）を青空文庫形式経由で生成</td>
+は第25〜54章・エピローグ・テクニカル・ノート・読者あとがき（11〜344ページ、33見出し、108ルビ）を青空文庫形式経由で生成</td>
 </tr>
 <tr>
 <td>レビュー</td>
