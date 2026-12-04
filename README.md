@@ -291,18 +291,20 @@ bin/build-proofread-sample.py input/bookscan-downloads/0101-20150604111029956_ch
 
 `output/` と `work/` はGitに入らない（`work/` のうち、本文を含まない辞書・語彙、人の判定と補正のTSV、集計の一部だけは `.gitignore` で名前を挙げて入れている）。そのため、完成品はGoogle Driveの `bookscan-epub/` に、このリポジトリと同じフォルダ構成で置く。Driveには `rclone` のリモート `gdrive:` で接続する。リモートは自分で作ったOAuthクライアントIDを使い、scope は `drive.file`（rcloneが置いたファイルとフォルダにだけ触れる）。ブラウザから入れたファイルは、rcloneからは見えない。OAuthアプリは本番に公開してあるので、許可は期限切れにならない。ホームページとプライバシーポリシーは https://kusanaginoturugi.github.io/rclone/ に置いてある。別のマシンでは `~/.config/rclone/rclone.conf` の `[gdrive]` をコピーするか、同じクライアントIDで `rclone config` する。
 
+**作業を始める前に `git pull` と `bin/sync-drive.sh pull`、終わったら `bin/sync-drive.sh push` を実行する。** 自宅とこのマシンの両方で作業するので、Git に入れられないファイル（本文の行を含む `overrides.tsv`・`proofread-human.tsv`、LLM の答えの履歴など）は Drive でしか行き来しない。
+
 ```sh
-# このマシンからDriveへ（既存のファイルは消さない）
-rclone copy output gdrive:bookscan-epub/output
-rclone copy work/searchable gdrive:bookscan-epub/work/searchable --include '*.tsv'
-rclone copy work/eval gdrive:bookscan-epub/work/eval --include '*.tsv'   # 人が確定した辞書・正解
-rclone copy work/judge gdrive:bookscan-epub/work/judge   # LLM判断の履歴と適用する差分
-# 別のマシンでDriveから戻す（artifacts.html のリンクがそのまま開ける）
-rclone copy gdrive:bookscan-epub/output output
-rclone copy gdrive:bookscan-epub/work/searchable work/searchable
-rclone copy gdrive:bookscan-epub/work/eval work/eval
-rclone copy gdrive:bookscan-epub/work/judge work/judge
+bin/sync-drive.sh pull             # Driveから（新しい方が勝つ。消さない）
+bin/sync-drive.sh push             # Driveへ
+bin/sync-drive.sh push --dry-run   # 送るものだけ見る（rclone のオプションはそのまま渡る）
+REVIEW=1 bin/sync-drive.sh pull    # review/ も
 ```
+
+- 対象は `work/searchable`・`work/epub` と判定の置き場（`work/eval`・`work/judge`・`work/judge-bench`・`work/format-triage`）、`output/`。古い検証用のディレクトリは手元だけに置く。
+- `ocr/` と `yomitoku/` は1ページに複数ファイルあって数が多いので、`push` が `*.done` のある本ごとに `ocr.tar.gz`・`yomitoku.tar.gz` にまとめ、`pull` がこのマシンにまだないものだけを展開する。すでにある `ocr/` は、Drive の版と違っても置き換えない（このマシンの文字層はそれから作ったため。CPU と CUDA で読みが約2%違う）。Drive の版に替えるなら、`ocr/` を消して `pull` する。
+- 作業ディレクトリの PDF（`sanitized.pdf`・`text-unfinalized.pdf` など）は送らない。パイプラインが原本と `ocr/` から作り直す。ただし `VOCAB_FROM` は前作の `text-unfinalized.pdf` を読むので、前作を一度 `build-searchable-book.sh` で作り直してから使う。
+- `review/` は画像が数万あり作り直せるので、`REVIEW=1` のときだけ。
+- 新しい方が勝つ（`rclone copy --update`）ので、同じファイルを両方のマシンで直すと古い方の変更は消える。始める前の `pull` を忘れない。
 
 `rclone sync` は送り先にしかないファイルを消すので使わない。中身は買った本のスキャンなので、共有リンク（`rclone link` やブラウザの「リンクを知っている全員」）は作らない。
 

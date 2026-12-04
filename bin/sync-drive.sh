@@ -1,0 +1,79 @@
+#!/bin/sh
+# Copy the work of each book and output/ between this machine and Google Drive;
+# the newer file wins and nothing is deleted. Run `pull` before starting work and
+# `push` after, so both machines see the files Git cannot hold (book text).
+#
+# - work/searchable and work/epub, plus the verdict dirs (eval, judge,
+#   judge-bench, format-triage). Older study dirs stay local.
+# - ocr/ and yomitoku/ go as one ocr.tar.gz / yomitoku.tar.gz per book (thousands
+#   of page files, fixed once *.done exists); pull unpacks them for books
+#   that have no ocr/ or yomitoku/ here yet.
+# - Work PDFs (sanitized, text layers, *.prev) are left out: the pipeline remakes
+#   them from the original PDF and ocr/.
+# - review/ only with REVIEW=1: it is thousands of images and can be rebuilt.
+#
+# usage: [REVIEW=1] bin/sync-drive.sh pull|push [rclone options, e.g. --dry-run]
+set -eu
+
+cd "$(dirname "$0")/.."
+REMOTE=${BOOKSCAN_DRIVE:-gdrive:bookscan-epub}
+WORK_DIRS='searchable epub eval judge judge-bench format-triage'
+
+case ${1:-} in
+  pull|push) WAY=$1; shift ;;
+  *) echo "usage: $0 pull|push [rclone options]" >&2; exit 2 ;;
+esac
+DRY=
+for a in "$@"; do case $a in -n|--dry-run) DRY=1 ;; esac; done
+
+copy() {  # copy DIR [rclone options]
+  d=$1; shift
+  if [ "$WAY" = pull ]; then src=$REMOTE/$d dst=$d; else src=$d dst=$REMOTE/$d; fi
+  if [ "$WAY" = pull ]; then
+    rclone lsf --max-depth 1 "$src" > /dev/null 2>&1 || return 0
+  else
+    [ -d "$src" ] || return 0
+  fi
+  echo "[$(date +%T)] $WAY $d"
+  rclone copy --update --stats-one-line --stats 0 --exclude '__pycache__/**' "$src" "$dst" "$@"
+}
+
+# Pack OCR output that is done and newer than its archive.
+pack() {
+  for w in work/searchable/*/; do
+    for s in ocr yomitoku; do
+      t=$w$s.tar.gz
+      [ -e "$w$s.done" ] && [ -d "$w$s" ] || continue
+      [ ! -e "$t" ] || [ "$w$s.done" -nt "$t" ] || continue
+      echo "[$(date +%T)] pack $t"
+      [ -n "$DRY" ] || { tar -czf "$t.tmp" -C "$w" "$s" && mv "$t.tmp" "$t"; }
+    done
+  done
+}
+
+# Unpack archives of books not OCRed here. A dir that exists is kept even if the
+# archive differs (the text layer here was made from it); remove it to take the
+# archive.
+unpack() {
+  for w in work/searchable/*/; do
+    for s in ocr yomitoku; do
+      t=$w$s.tar.gz
+      [ -e "$t" ] || continue
+      [ ! -d "$w$s" ] || continue
+      echo "[$(date +%T)] unpack $t"
+      [ -z "$DRY" ] || continue
+      rm -rf "$w.$s.tmp" && mkdir "$w.$s.tmp"
+      tar -xzf "$t" -C "$w.$s.tmp"
+      mv "$w.$s.tmp/$s" "$w$s" && rmdir "$w.$s.tmp"
+    done
+  done
+}
+
+[ "$WAY" = pull ] || pack
+for d in $WORK_DIRS; do
+  copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
+    --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' "$@"
+done
+copy output "$@"
+[ -z "${REVIEW:-}" ] || copy review "$@"
+[ "$WAY" = push ] || unpack

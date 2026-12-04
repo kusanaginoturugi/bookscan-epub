@@ -825,16 +825,41 @@ https://kusanaginoturugi.github.io/rclone/ に置いてある。別のマシン�
 <code>~/.config/rclone/rclone.conf</code> の <code>[gdrive]</code>
 をコピーするか、同じクライアントIDで <code>rclone config</code>
 する。</p>
-<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># このマシンからDriveへ（既存のファイルは消さない）</span></span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy output gdrive:bookscan-epub/output</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy work/searchable gdrive:bookscan-epub/work/searchable <span class="at">--include</span> <span class="st">&#39;*.tsv&#39;</span></span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy work/eval gdrive:bookscan-epub/work/eval <span class="at">--include</span> <span class="st">&#39;*.tsv&#39;</span>   <span class="co"># 人が確定した辞書・正解</span></span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy work/judge gdrive:bookscan-epub/work/judge   <span class="co"># LLM判断の履歴と適用する差分</span></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="co"># 別のマシンでDriveから戻す（artifacts.html のリンクがそのまま開ける）</span></span>
-<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy gdrive:bookscan-epub/output output</span>
-<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy gdrive:bookscan-epub/work/searchable work/searchable</span>
-<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy gdrive:bookscan-epub/work/eval work/eval</span>
-<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="ex">rclone</span> copy gdrive:bookscan-epub/work/judge work/judge</span></code></pre></div>
+<p><strong>作業を始める前に <code>git pull</code> と
+<code>bin/sync-drive.sh pull</code>、終わったら
+<code>bin/sync-drive.sh push</code> を実行する。</strong>
+自宅とこのマシンの両方で作業するので、Git
+に入れられないファイル（本文の行を含む
+<code>overrides.tsv</code>・<code>proofread-human.tsv</code>、LLM
+の答えの履歴など）は Drive でしか行き来しない。</p>
+<div class="sourceCode" id="cb9"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="ex">bin/sync-drive.sh</span> pull             <span class="co"># Driveから（新しい方が勝つ。消さない）</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="ex">bin/sync-drive.sh</span> push             <span class="co"># Driveへ</span></span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="ex">bin/sync-drive.sh</span> push <span class="at">--dry-run</span>   <span class="co"># 送るものだけ見る（rclone のオプションはそのまま渡る）</span></span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a><span class="va">REVIEW</span><span class="op">=</span>1 <span class="ex">bin/sync-drive.sh</span> pull    <span class="co"># review/ も</span></span></code></pre></div>
+<ul>
+<li>対象は <code>work/searchable</code>・<code>work/epub</code>
+と判定の置き場（<code>work/eval</code>・<code>work/judge</code>・<code>work/judge-bench</code>・<code>work/format-triage</code>）、<code>output/</code>。古い検証用のディレクトリは手元だけに置く。</li>
+<li><code>ocr/</code> と <code>yomitoku/</code>
+は1ページに複数ファイルあって数が多いので、<code>push</code> が
+<code>*.done</code> のある本ごとに
+<code>ocr.tar.gz</code>・<code>yomitoku.tar.gz</code>
+にまとめ、<code>pull</code>
+がこのマシンにまだないものだけを展開する。すでにある <code>ocr/</code>
+は、Drive
+の版と違っても置き換えない（このマシンの文字層はそれから作ったため。CPU
+と CUDA で読みが約2%違う）。Drive の版に替えるなら、<code>ocr/</code>
+を消して <code>pull</code> する。</li>
+<li>作業ディレクトリの
+PDF（<code>sanitized.pdf</code>・<code>text-unfinalized.pdf</code>
+など）は送らない。パイプラインが原本と <code>ocr/</code>
+から作り直す。ただし <code>VOCAB_FROM</code> は前作の
+<code>text-unfinalized.pdf</code> を読むので、前作を一度
+<code>build-searchable-book.sh</code> で作り直してから使う。</li>
+<li><code>review/</code>
+は画像が数万あり作り直せるので、<code>REVIEW=1</code> のときだけ。</li>
+<li>新しい方が勝つ（<code>rclone copy --update</code>）ので、同じファイルを両方のマシンで直すと古い方の変更は消える。始める前の
+<code>pull</code> を忘れない。</li>
+</ul>
 <p><code>rclone sync</code>
 は送り先にしかないファイルを消すので使わない。中身は買った本のスキャンなので、共有リンク（<code>rclone link</code>
 やブラウザの「リンクを知っている全員」）は作らない。</p>

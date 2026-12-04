@@ -32,7 +32,7 @@
 | AozoraEpub3 | `vendor/AozoraEpub3/AozoraEpub3.jar`。Java 21 以上が要る（`/usr/lib/jvm/java-21-openjdk` があれば自動で使う。`JAVA` で変更可） |
 | 文書のHTML化 | `pandoc`、図を描くなら `mmdc`（mermaid-cli） |
 
-作業ディレクトリ（`work/`）、完成品（`output/`）、レビュー画面（`review/`）は Git に入らない。人の判定 TSV など一部だけは `.gitignore` で名前を挙げて入れている。別のマシンへの持ち運びは README の「成果物の保管（Google Drive）」。
+作業ディレクトリ（`work/`）、完成品（`output/`）、レビュー画面（`review/`）は Git に入らない。人の判定 TSV など一部だけは `.gitignore` で名前を挙げて入れている。作業を始める前に `git pull` と `bin/sync-drive.sh pull`、終わったら `bin/sync-drive.sh push` を実行する（README の「成果物の保管（Google Drive）」）。
 
 ## 1. 検索可能PDFを作る
 

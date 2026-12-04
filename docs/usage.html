@@ -354,8 +354,10 @@ gemma-4-12B（<code>LLM_URL</code>・<code>LLM_MODEL</code>
 </table>
 <p>作業ディレクトリ（<code>work/</code>）、完成品（<code>output/</code>）、レビュー画面（<code>review/</code>）は
 Git に入らない。人の判定 TSV など一部だけは <code>.gitignore</code>
-で名前を挙げて入れている。別のマシンへの持ち運びは README
-の「成果物の保管（Google Drive）」。</p>
+で名前を挙げて入れている。作業を始める前に <code>git pull</code> と
+<code>bin/sync-drive.sh pull</code>、終わったら
+<code>bin/sync-drive.sh push</code> を実行する（README
+の「成果物の保管（Google Drive）」）。</p>
 <h2 id="検索可能pdfを作る">1. 検索可能PDFを作る</h2>
 <div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="va">SOURCE</span><span class="op">=</span>0101-20150604111029956_check.pdf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="va">NDLOCR_DEVICE</span><span class="op">=</span>cuda <span class="ex">bin/build-searchable-book.sh</span> <span class="st">&quot;</span><span class="va">$SOURCE</span><span class="st">&quot;</span> hoshi-wo-tsugu-mono</span></code></pre></div>
@@ -527,10 +529,13 @@ L1421: mismatch close 」 (top=None) | ...　知るものかね」...</code></pr
 <ul>
 <li>LLM
 が怪しいとした箇所と、親文字にひらがなが混じる・ルビの縦幅が親文字に足りないなど機械的に怪しい箇所が並ぶ。</li>
-<li>選んだら「保存コマンドをコピー」で
+<li>判定は Gemini Flash（agy）に任せる（2026-12-04
+から。それまでは人、または Flash と目視で確定していた）。Flash
+が切り出しを見て選んだ keep／fix／drop を
 <code>work/epub/SLUG/ruby-human.tsv</code>
 に保存し、<code>build-epub.sh</code>
-を再実行する（<code>ruby-human.tsv</code> があれば自動で使う）。</li>
+を再実行する（<code>ruby-human.tsv</code>
+があれば自動で使う）。画面の「保存コマンドをコピー」でも同じ形式で保存できる。</li>
 <li>画面だけ作り直すなら
 <code>--from-audit</code>（LLMに聞き直さない）。</li>
 </ul>
