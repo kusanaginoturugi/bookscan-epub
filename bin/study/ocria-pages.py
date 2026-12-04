@@ -54,7 +54,9 @@ def read_page(pdf, page, url, prompt, dpi, max_tokens):
     with urllib.request.urlopen(request, timeout=1800) as response:
         reply = json.load(response)
     text = reply['choices'][0]['message']['content']
-    match = re.search(r'```markdown\n(.*?)(?:\n```|$)', text, re.S)
+    # Strip only the outer fence: the page itself may hold ``` code blocks, and
+    # the closing fence is missing when the output hits max_tokens.
+    match = re.fullmatch(r'\s*```markdown\n(.*?)(?:\n```)?\s*', text, re.S)
     return (match.group(1) if match else text), reply.get('usage', {})
 
 
