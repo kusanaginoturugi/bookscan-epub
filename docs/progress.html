@@ -1933,7 +1933,11 @@ PDF と ePub 3 作成：</strong>
 <code>overrides.tsv</code> に記録し、検索可能 PDF と ePub
 3（<code>--start-page 11 --end-page 344</code>、第25〜54章・エピローグ〜読者あとがき、109ルビ）を再生成した。</li>
 <li>抜き取り検査の正解率は
-<strong>99.93%（197/200行、誤り5字＝1万字あたり7.0）</strong>。括弧不一致22件（11組）はすべて原本どおりの段落またぎ台詞。ルビ検算（<code>review/proteus-operation-ge-ruby/index.html</code>、12件）は未確認。</li>
+<strong>99.93%（197/200行、誤り5字＝1万字あたり7.0）</strong>。括弧不一致22件（11組）はすべて原本どおりの段落またぎ台詞。ルビ検算（<code>review/proteus-operation-ge-ruby/index.html</code>、12件）はこの時点で未確認だったが、2026-12-03
+に Gemini Flash と目視で確定（keep 6・fix 5・drop 1。p.14 の
+<code>バンツア</code> は捨て、p.329 の
+<code>ストリング・オヴ・バールズ</code> は <code>パールズ</code>
+に直した）し、ePub 3 を再生成した（108ルビ）。</li>
 </ul></li>
 <li><strong>『華氏451度』（<code>0101-20150604112645980_check.pdf</code>、308ページ）の初回検索可能
 PDF 作成：</strong>
@@ -2067,6 +2071,15 @@ href="ocr-engines.html">docs/ocr-engines.md</a>）：</strong>
 の完成版は0字）。</li>
 <li>完成版の『プロテウス・オペレーション（下）』p.178 行10
 に「ヴィンスレイド」（原本は「ウィンスレイド」）の誤りが残っていた。</li>
+</ul></li>
+<li><strong>ルビ検算は Gemini Flash
+に任せることにした（ユーザーの決定）：</strong>
+<ul>
+<li><code>bin/audit-ruby.py</code> の画面に並ぶ箇所は、人ではなく Gemini
+Flash（agy）が判定し、<code>ruby-human.tsv</code>
+に保存する。残りは『巨人たちの星』15件、『内なる宇宙（上・下）』19・14件、『プロテウス・オペレーション（上）』14件と、gallsk
+にある『造物主の掟』『造物主の選択』（<a
+href="handoff.html">docs/handoff.md</a>）。</li>
 </ul></li>
 </ol>
 <h2 id="次の作業">次の作業</h2>
