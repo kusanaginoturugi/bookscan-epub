@@ -14,6 +14,9 @@
 !/work/searchable/*/vocabulary.tsv
 !/work/searchable/*/char-map.tsv
 !/work/searchable/*/skip-pages.txt
+!/work/searchable/*/punctuation.txt
+!/work/searchable/*/judge/tcy-markers.tsv
+!/work/epub/*/ruby-human.tsv
 !/work/eval/*-glossary.tsv
 !/work/eval/*-glossary-candidates.tsv
 !/work/eval/*-voicing-glossary.tsv
