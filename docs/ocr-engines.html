@@ -278,6 +278,8 @@ id="toc-ndlocr-lite-v2.0-の標本評価結果2026-12-01-実測">NDLOCR-Lite v2.
 <li><a href="#所見と最終判断"
 id="toc-所見と最終判断">所見と最終判断</a></li>
 </ul></li>
+<li><a href="#ocria-1llamaindexの試験2026-12-04"
+id="toc-ocria-1llamaindexの試験2026-12-04">OCRia-1（llamaindex）の試験（2026-12-04）</a></li>
 </ul></li>
 </ul>
 </nav>
@@ -620,6 +622,50 @@ NDLOCR-Lite 1.3 を維持する</strong>。パ／バ誤認の傾向について�
 冊（3,331 頁）と v2.0 の実測結果を添えて <a
 href="https://github.com/ndl-lab/ndlocr-lite/issues/72">ndl-lab/ndlocr-lite#72</a>
 を起票した。</li>
+</ul>
+<h2
+id="ocria-1llamaindexの試験2026-12-04">OCRia-1（llamaindex）の試験（2026-12-04）</h2>
+<p><a
+href="https://huggingface.co/llamaindex/OCRia-1">llamaindex/OCRia-1</a>
+は、ページ画像を1枚ずつ受けて Markdown を書く 4B
+の視覚言語モデル（Qwen3.5 系）。表は HTML の
+<code>&lt;table&gt;</code>、ヘッダやノンブルは
+<code>&lt;page_header&gt;</code>・<code>&lt;page_number&gt;</code>
+などで囲む。<strong>行ごとの座標は出さない</strong>ので、検索可能PDFの文字層には使えない（別売りのレイアウト検出が返すのはブロックの枠だけ）。モデルカードは日本語にも縦書きにも触れていない。ライセンスは独自（OpenRAIL-M
+系）で、個人利用と評価は売上・資金調達の条件の対象外。</p>
+<p><code>llamaindex/OCRia-1-GGUF</code> の Q8_0（5.2GB）と
+mmproj（0.7GB）を、手元の llama.cpp（<code>qwen35</code> 対応）で単独の
+<code>llama-server</code> として動かし（RTX 3060、約
+6.5GB）、<code>bin/study/ocria-pages.py</code>
+で読ませた。プロンプトはモデル付属の <code>prompt.txt</code>
+をそのまま使い、300dpi で描画した。読んだ Markdown は
+<code>work/ocria/SLUG/</code>（Git 管理外）。</p>
+<ul>
+<li><strong>横書き（『萌え萌えうにっくす！』p.9・21・22・25）</strong>：1ページ
+18〜24 秒（表のページは 75 秒）。
+<ul>
+<li>p.21 の <code>ps</code> の出力の表を、列までほぼ正しく HTML
+の表にした。NDLOCR-Lite
+は同じページを縦書きの行と誤認して、意味のない文字列にしていた。</li>
+<li>p.25
+の用語解説（2段組み）も、文字列としてはほぼ正しく（文字層との類似度
+0.98）、本の約物「，」「．」もそのまま出した。</li>
+<li>ただし、原本の表記を一般的な形に直してしまう：「プレイヤ」→「プレイヤー」、「ユーザ」→「ユーザー」、「電子メイル」→「電子メール」。</li>
+<li>p.22
+では、表と最初の段落だけ書いて止まり、そのあとのコマンド例と本文（ページの約6割）を落とした。</li>
+</ul></li>
+<li><strong>縦書き（『プロテウス・オペレーション（下）』p.18・21・133・178・201・278、抜き取り検査の正解19行・698字）</strong>：1ページ約
+10 秒。行はおおむね正しく並ぶ（文字層との類似度 0.99）。正解19行の誤りは
+OCRia-1
+が6字（ぐるり→ぐりり、ウォーレン→ウーレン、ウィ→ウイ、「館」のあとに「ハス」を挿入、わかってた→わかっていた）、NDL
+の生の読みと完成版はどちらも0字。正解行の外でも、「いる」→「いられる」、「かからない」→「かかるない」などの、もっともらしい作り変えがあった。</li>
+<li><strong>所見</strong>：本線の OCR
+の代わりにはならない（座標がない、縦書きの誤りが NDL
+より多い、表記を直す、ページの一部を落とすことがある）。使い道があるとすれば、横書きの本の表やコマンド出力のページで、NDLOCR-Lite
+が崩れる箇所の読み。ただし文字層に入れるには、表のセルと画像上の位置を対応させる別の仕組みが要る。</li>
+<li>副産物：完成版の『プロテウス（下）』p.178 行10
+の「ヴィンスレイド」は、原本では「ウィンスレイド」（「ウ」の右上の印刷の汚れを濁点と読んだ）。OCRia-1
+は正しく読んでいた。</li>
 </ul>
 </body>
 </html>
