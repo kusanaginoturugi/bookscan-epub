@@ -30,7 +30,11 @@ copy() {  # copy DIR [rclone options]
   d=$1; shift
   if [ "$WAY" = pull ]; then src=$REMOTE/$d dst=$d; else src=$d dst=$REMOTE/$d; fi
   if [ "$WAY" = pull ]; then
-    rclone lsf --max-depth 1 "$src" > /dev/null 2>&1 || return 0
+    # Skip a dir Drive does not have yet (rclone exit 3); stop on any other error,
+    # such as no network or an expired login, so a stale copy is never pushed.
+    rc=0; err=$(rclone lsf --max-depth 1 "$src" 2>&1 > /dev/null) || rc=$?
+    [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || { printf '%s\n' "$err" >&2; exit "$rc"; }
+    [ "$rc" -eq 0 ] || return 0
   else
     [ -d "$src" ] || return 0
   fi
@@ -46,7 +50,9 @@ pack() {
       [ -e "$w$s.done" ] && [ -d "$w$s" ] || continue
       [ ! -e "$t" ] || [ "$w$s.done" -nt "$t" ] || continue
       echo "[$(date +%T)] pack $t"
-      [ -n "$DRY" ] || { tar -czf "$t.tmp" -C "$w" "$s" && mv "$t.tmp" "$t"; }
+      [ -z "$DRY" ] || continue
+      tar -czf "$t.tmp" -C "$w" "$s" || { rm -f "$t.tmp"; exit 1; }
+      mv "$t.tmp" "$t"
     done
   done
 }
@@ -72,7 +78,7 @@ unpack() {
 [ "$WAY" = pull ] || pack
 for d in $WORK_DIRS; do
   copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
-    --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' "$@"
+    --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' --exclude '*.tmp' "$@"
 done
 copy output "$@"
 [ -z "${REVIEW:-}" ] || copy review "$@"
