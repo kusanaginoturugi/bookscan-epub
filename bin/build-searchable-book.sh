@@ -35,6 +35,9 @@
 #   VOCAB_FROM  comma-separated SLUGs of finished books of the same series: their
 #              katakana words (3+ characters, 2+ times) help the judge's book-word rule
 #   WORK/char-map.tsv  (from, to) characters this book prints differently, e.g. 掴 摑
+#   WORK/punctuation.txt  the comma and period the book prints, e.g. ，． (horizontal
+#              technical books); OCR commas and periods next to Japanese text become
+#              these, and the judge does not ask about comma or period forms
 #   WORK/skip-pages.txt  pages left out of both reviews, e.g. 312-322 (back-matter
 #              catalogs are found automatically; the text layer keeps all pages)
 #   UPGRADE=1  run the new stages on a work dir made before them (it is otherwise
@@ -241,14 +244,16 @@ if [ "$USE_JUDGE" = on ] && [ -z "$GLOSSARY" ]; then
   JUDGE_RULES=skip-catalog,line-joins,joined-voicing,lookalike,propagate,book-word,save-path,paired-bracket,edge-v1,bracket-swap,forms2,bracket-marks,save-cmd,word-verdicts,book-ratio,book-ratio-rev,start-bracket,diacritic-margin,missing-marks,crop-split,crop-bracket2,margin-outlier,book-ratio-twice,margin-outlier-overlap,margin-outlier-unpaired,tcy-marker
   OVR_ARGS=
   [ ! -e "$WORK/overrides.tsv" ] || OVR_ARGS="--overrides $WORK/overrides.tsv"
-  KEY=$(inputs_key "$VOICING_GLOSSARY" "$WORK/voicing-corrections.tsv" "$WORK/vocabulary.tsv" "$WORK/judge-human.tsv" "$WORK/overrides.tsv" "$WORK/margin.tsv" "$WORK/stages" "$WORK/skip-pages.txt" $SERIES_HUMAN)$JUDGE_RULES
+  PUNCT_ARGS=
+  [ ! -e "$WORK/punctuation.txt" ] || PUNCT_ARGS="--punctuation $WORK/punctuation.txt"
+  KEY=$(inputs_key "$VOICING_GLOSSARY" "$WORK/voicing-corrections.tsv" "$WORK/vocabulary.tsv" "$WORK/judge-human.tsv" "$WORK/overrides.tsv" "$WORK/margin.tsv" "$WORK/stages" "$WORK/skip-pages.txt" "$WORK/punctuation.txt" $SERIES_HUMAN)$JUDGE_RULES
   if [ ! -e "$CORRECTIONS" ] || [ "$(cat "$WORK/judge.key" 2>/dev/null)" != "$KEY$LLM_MODEL$JUDGE_PROMPT" ]; then
     echo "[$(date +%T)] judge"
     curl -sf -m 10 "$LLM_URL/models" > /dev/null ||
       fail "no LLM server at $LLM_URL (start llama-server, set LLM_URL, or SKIP_JUDGE=1)"
     "$PY" "$BIN/judge-ocr-disagreements.py" "$ORIGINAL" "$WORK/ocr" "$WORK/yomitoku" "$WORK/judge" \
       "$REVIEW-judge" --ocr-stem "$OCR_STEM" --recognized "$WORK/margin.tsv" \
-      --glossary "$VOICING_GLOSSARY" --human "$WORK/judge-human.tsv" $SKIP_ARGS $WORD_ARGS $VOCAB_ARGS $OVR_ARGS \
+      --glossary "$VOICING_GLOSSARY" --human "$WORK/judge-human.tsv" $SKIP_ARGS $WORD_ARGS $VOCAB_ARGS $OVR_ARGS $PUNCT_ARGS \
       --diacritic-margins "$WORK/judge/diacritic-margins.tsv" \
       --tcy-markers "$WORK/judge/tcy-markers.tsv" \
       --url "$LLM_URL/chat/completions" --model "$LLM_MODEL" --prompt "$JUDGE_PROMPT" \
@@ -264,8 +269,9 @@ set -- --glossary "$VOICING_GLOSSARY" --fix-variants
 [ -z "$WORD_ARGS" ] || set -- "$@" $WORD_ARGS
 [ -z "$CORRECTIONS" ] || set -- "$@" --corrections "$CORRECTIONS"
 [ ! -e "$WORK/char-map.tsv" ] || set -- "$@" --char-map "$WORK/char-map.tsv"
+[ ! -e "$WORK/punctuation.txt" ] || set -- "$@" --punctuation "$WORK/punctuation.txt"
 [ ! -e "$WORK/overrides.tsv" ] || set -- "$@" --overrides "$WORK/overrides.tsv"
-KEY=$(inputs_key "$VOICING_GLOSSARY" ${WORD_ARGS:+"$WORK/voicing-corrections.tsv"} ${CORRECTIONS:+"$CORRECTIONS"} "$WORK/char-map.tsv" "$WORK/overrides.tsv" "$WORK/margin.tsv" "$WORK/angles.tsv" "$SANITIZED")line-joins,dump-lines,quotes-pair2
+KEY=$(inputs_key "$VOICING_GLOSSARY" ${WORD_ARGS:+"$WORK/voicing-corrections.tsv"} ${CORRECTIONS:+"$CORRECTIONS"} "$WORK/char-map.tsv" "$WORK/punctuation.txt" "$WORK/overrides.tsv" "$WORK/margin.tsv" "$WORK/angles.tsv" "$SANITIZED")line-joins,dump-lines,quotes-pair2
 echo "[$(date +%T)] text layer"
 if [ ! -e "$TEXT" ] || [ "$(cat "$WORK/text.key" 2>/dev/null)" != "$KEY" ]; then
   [ ! -e "$TEXT" ] || mv -f "$TEXT" "$TEXT.prev"
@@ -288,7 +294,8 @@ if [ ! -e "$FINAL" ]; then
 fi
 # Machine processing only: the voicing step's choices without the person's,
 # the judge without verdicts (its LLM answers come from the same history) and
-# the text layer without the char map, the series data or WORK/skip-pages.txt.
+# the text layer without the char map, WORK/punctuation.txt, the series data or
+# WORK/skip-pages.txt.
 # Only the per-line readings are kept, to score them on the proofread lines.
 M=$WORK/machine
 if [ -z "$GLOSSARY" ] && [ -e "$M/voicing-glossary.tsv" ]; then

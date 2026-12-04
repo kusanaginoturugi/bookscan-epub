@@ -76,11 +76,13 @@ NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 | `judge-human.tsv` | 判断モデルの人の判定 | 判断モデルのレビュー画面から保存 |
 | `overrides.tsv` | 行ごとの個別補正（`page`・`line_id`・`ocr_text`・`corrected_text`） | 手で追記するか、本文のLLM監査（後述）の画面から追記 |
 | `char-map.tsv` | 本全体で置き換える字（`from`・`to`。例 `掴`→`摑`） | 手で書く |
+| `punctuation.txt` | 本が使う読点と句点の2字（例 横書きの技術書の `，．`）。日本語に接する `,` `.` `、` `。` `，` `．` をこの2字にそろえ、判断モデルは読点・句点の形の違いを聞かない。`1.5`・`www.example.jp`・`Linux, FreeBSD` のように半角英数に挟まれたものと `...` は残す | 原本を拡大して手で書く |
 | `skip-pages.txt` | レビューから外すページ（例 `312-322`） | 手で書く。巻末の目録は自動で外れる |
 | `proofread-human.tsv` | 抜き取り検査の正解 | 抜き取り検査の画面から保存 |
 
 ```sh
 printf 'from\tto\n掴\t摑\n' > work/searchable/SLUG/char-map.tsv
+printf '，．\n' > work/searchable/SLUG/punctuation.txt
 ```
 
 ### 抜き取り検査（精度の見積もり）

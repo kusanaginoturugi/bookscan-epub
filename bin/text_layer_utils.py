@@ -2,6 +2,10 @@
 
 import csv
 import re
+import unicodedata
+
+COMMAS = ',，、'
+PERIODS = '.．。'
 
 
 def load_glossary(path):
@@ -26,6 +30,40 @@ def fix_dashes(text):
     # NDLOCR-Lite often reads a vertical two-em dash as ASCII hyphens; keep
     # hyphens next to Latin letters or digits such as M-47.
     return re.sub(r'(?<![0-9A-Za-z])-+(?![0-9A-Za-z])', '―', text)
+
+
+def load_punctuation(path):
+    """The comma and period a book prints in Japanese text, e.g. '，．' or '、。'."""
+    style = ''.join(path.read_text().split())
+    if len(style) != 2 or style[0] not in COMMAS or style[1] not in PERIODS:
+        raise ValueError(f'{path}: write the comma and the period, e.g. ，． or 、。')
+    return style
+
+
+def _wide(ch):
+    return unicodedata.east_asian_width(ch) in 'WF'
+
+
+def normalize_punctuation(text, style):
+    # OCR reads the book's comma and period as , . 、 。 ， ． in turn. Next to
+    # Japanese text print the book's own; leave marks between Latin characters
+    # (1.5, www.example.jp, Linux, FreeBSD) and runs such as ... alone. A mark
+    # at the end of a line that has Japanese in it counts as Japanese.
+    comma, period = style
+    marks = COMMAS + PERIODS
+    has_wide = any(_wide(ch) for ch in text)
+    out = list(text)
+    for i, ch in enumerate(text):
+        if ch not in marks:
+            continue
+        before = text[:i].rstrip(' 　')
+        after = text[i + 1:].lstrip(' 　')
+        prev, nxt = before[-1:], after[:1]
+        if prev in tuple(marks) or nxt in tuple(marks):
+            continue
+        if _wide(prev or ' ') or _wide(nxt or ' ') or (not nxt and has_wide):
+            out[i] = comma if ch in COMMAS else period
+    return ''.join(out)
 
 
 BRACKETS = str.maketrans({'<': '〈', '＜': '〈', '>': '〉', '＞': '〉'})

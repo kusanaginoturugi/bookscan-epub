@@ -674,7 +674,16 @@ href="docs/progress.html">docs/progress.md</a>
 の本）を渡すと、その本で人が選んだカタカナ語の中の判定も当てる。差分は
 <code>rebuild-text-layer.py --corrections</code>
 が、ほかの補正のあと、引用符を組み直す前に当てる。前後4文字が一致しないと、適用せずに止まる。NDLの字が新字体で、YomiTokuの字がその旧字体（掴／摑、顛／顚など）の差分は、聞かずにYomiTokuを採る。カタカナ語の中の差分は「本の中の語」の規則で決める。片方の読みの語だけが本の他の場所に出れば、聞かずにその読みを採る（YomiTokuの語は2回以上要る）。両方の語が出ても、NDLの語がYomiTokuの語の20倍以上出ればNDLのままにする（キャシディ162回とキャンディ2回）。行頭で、余白つき再認識が「一」、余白なしのNDLとYomiTokuが「「」と読んだ差分は、聞かずに「「」を採る（余白つき再認識は行頭の細い「を一にすることがある）。規則で聞かなかった差分も、人の判定があればそれを使う。線や記号（一・―・ー・「」など）の差分は、レビュー画面で6倍に拡大して印を付ける。本全体で原本と違う字を使い分けている場合（この本はすべて摑なのに、OCRは掴と読む箇所が残るなど）は、<code>rebuild-text-layer.py --char-map 対応表TSV</code>（列は
-<code>from</code>・<code>to</code>）で、差分を当てたあとに1文字ずつ置き換える。</p>
+<code>from</code>・<code>to</code>）で、差分を当てたあとに1文字ずつ置き換える。横書きの技術書のように、読点・句点を
+<code>，．</code>
+で組む本は、<code>--punctuation</code>（<code>build-searchable-book.sh</code>
+では
+<code>work/searchable/作業名/punctuation.txt</code>）にその2字を書く。OCRは同じ字を
+<code>,</code> <code>.</code> <code>、</code> <code>。</code>
+と読み分けるので、文字層では <code>--char-map</code>
+のあとに、日本語に接するものをこの2字にそろえる（半角英数に挟まれた
+<code>1.5</code> や <code>www.example.jp</code>、<code>...</code>
+は残す）。判断モデルにも同じファイルを渡し、読点どうし・句点どうしの形の違いは聞かない。</p>
 <div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/judge-ocr-disagreements.py input/bookscan-downloads/<span class="va">$SOURCE</span> <span class="va">$WORK</span>/ocr <span class="dt">\</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>  work/voicing/<span class="va">$SLUG</span>/yomitoku work/judge/<span class="va">$SLUG</span> review/<span class="va">$SLUG</span>-judge <span class="at">--ocr-stem</span> <span class="st">&quot;</span><span class="va">$STEM</span><span class="st">&quot;</span> <span class="dt">\</span></span>
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--recognized</span> <span class="va">$WORK</span>/margin.tsv <span class="at">--glossary</span> <span class="va">$WORK</span>/voicing-glossary.tsv <span class="dt">\</span></span>
@@ -778,7 +787,7 @@ id="抜き取り検査成功率の見積もり">抜き取り検査（成功率�
 に書く。判断モデルの段は、その辞書で
 <code>--no-review</code>（修正だけ書く）で回し直す。LLMの回答は本の履歴を
 <code>--history</code>
-で共有するので、聞き直さない。文字層の段は、<code>char-map.tsv</code>、<code>skip-pages.txt</code>、<code>VOCAB_FROM</code>
+で共有するので、聞き直さない。文字層の段は、<code>char-map.tsv</code>、<code>punctuation.txt</code>、<code>skip-pages.txt</code>、<code>VOCAB_FROM</code>
 の語彙と判定も除いて作り直し、<code>machine/lines.tsv</code>
 だけを残す。</li>
 <li>抜き取り検査の画面 <code>review/作業名-proofread/index.html</code>

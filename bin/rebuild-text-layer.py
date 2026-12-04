@@ -14,7 +14,7 @@ from pypdf import PdfReader
 
 from text_layer_utils import (apply_corrections, clean_text, fix_bracket_ocr_quirks, fix_brackets,
                               fix_dashes, fix_quotes, fix_variants, line_joins, load_corrections,
-                              load_glossary)
+                              load_glossary, load_punctuation, normalize_punctuation)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -45,6 +45,9 @@ def main():
     parser.add_argument('--char-map', type=Path,
                         help='TSV (from, to) of characters this book prints differently from OCR, '
                              'e.g. 掴 -> 摑; applied after --corrections')
+    parser.add_argument('--punctuation', type=Path,
+                        help='file with the comma and period the book prints, e.g. ，．; OCR commas and '
+                             'periods next to Japanese text become these, after --char-map')
     parser.add_argument('--fix-variants', action='store_true',
                         help='replace dakuten/handakuten misreadings of --glossary terms')
     parser.add_argument('--ndl-src', type=Path,
@@ -86,6 +89,8 @@ def main():
             raise ValueError('--char-map maps single characters')
     char_map = str.maketrans(char_map)
     mapped = 0
+    punctuation = load_punctuation(args.punctuation) if args.punctuation else None
+    punctuated = 0
     overrides = {}
     if args.overrides:
         with args.overrides.open(newline='') as handle:
@@ -161,6 +166,10 @@ def main():
                     before = text
                     text = text.translate(char_map)
                     mapped += sum(a != b for a, b in zip(before, text))
+                if punctuation:
+                    before = text
+                    text = normalize_punctuation(text, punctuation)
+                    punctuated += sum(a != b for a, b in zip(before, text))
             removed_spaces += (original.count(' ') + original.count('　') -
                                text.count(' ') - text.count('　'))
             info = data['imginfo']
@@ -245,6 +254,8 @@ def main():
         print(f'{applied} corrections applied from {args.corrections}')
     if args.char_map:
         print(f'{mapped} characters mapped by {args.char_map}')
+    if punctuation:
+        print(f'{punctuated} commas and periods set to {punctuation} ({args.punctuation})')
     if args.fix_brackets:
         print(f'{quotes} double quotes paired into 〝〟; quotes left unpaired on pages '
               f'{",".join(map(str, unpaired_pages)) or "none"}')

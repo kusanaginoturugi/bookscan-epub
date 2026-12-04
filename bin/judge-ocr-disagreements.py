@@ -43,7 +43,8 @@ from pathlib import Path
 import pypdfium2
 
 from text_layer_utils import (apply_corrections, catalog_pages, clean_text, fix_brackets, fix_dashes,
-                              fix_variants, line_joins, load_corrections, load_glossary, parse_pages)
+                              fix_variants, line_joins, load_corrections, load_glossary, load_punctuation,
+                              parse_pages)
 
 ROOT = Path(__file__).resolve().parent
 PROMPTS = {
@@ -74,6 +75,9 @@ OLD_FORMS = dict(zip('掴噛頬嘘剥填鴎掻屏祷蝋唖叱痩撹麹鹸繍蒋�
                      '摑嚙頰噓剝塡鷗搔屛禱蠟啞𠮟瘦攪麴鹼繡蔣醬蟬槇潑瀆驒顚挾插繫俠頸麵屢螢渴禰邇簞'))
 LINE_SHAPED = set('一「」『』[]\\|―ー-−—')
 STYLE = {'·': '・', '“': '〝', '”': '〟'}
+# With --punctuation the text layer prints the book's comma and period, so the
+# forms the two OCRs read are not asked about.
+SAME_MARKS = {}
 DASHES = set('―—–─‐-')
 CONTEXT = 4
 HISTORY = ['id', 'page', 'line_id', 'left', 'ndl', 'yomitoku', 'right', 'line', 'first', 'second',
@@ -92,6 +96,7 @@ def norm_char(ch):
     out = unicodedata.normalize('NFKC', ch)
     out = out if len(out) == 1 else ch
     out = STYLE.get(out, out)
+    out = SAME_MARKS.get(out, out)
     return '―' if out in DASHES else out
 
 
@@ -819,6 +824,9 @@ def main():
                         help='TSV (word, count) of katakana words from finished books of the same series; '
                              'added to the book-word rule')
     parser.add_argument('--human', type=Path, help='TSV saved from the review page')
+    parser.add_argument('--punctuation', type=Path,
+                        help="file with the book's comma and period (as given to rebuild-text-layer.py); "
+                             'differences between comma or period forms are not judged')
     parser.add_argument('--series', type=Path, action='append', default=[],
                         help="work directory of a reviewed book of the same series; its person's verdicts "
                              'on hunks inside katakana words apply here too (repeatable)')
@@ -844,6 +852,9 @@ def main():
     parser.add_argument('--no-review', action='store_true',
                         help='write corrections.tsv only, without the review page (machine-only runs)')
     args = parser.parse_args()
+    if args.punctuation:
+        load_punctuation(args.punctuation)
+        SAME_MARKS.update({'、': ',', '。': '.'})  # NFKC already folds ，． into ,.
 
     ask = load_module('auto_variant_glossary', ROOT / 'auto-variant-glossary.py').ask
     crops = load_module('voicing_review', ROOT / 'build-voicing-review.py').crops

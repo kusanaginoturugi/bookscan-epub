@@ -456,6 +456,15 @@ id="作業ディレクトリに置く補正ファイル">作業ディレクト�
 <td>手で書く</td>
 </tr>
 <tr>
+<td><code>punctuation.txt</code></td>
+<td>本が使う読点と句点の2字（例 横書きの技術書の
+<code>，．</code>）。日本語に接する <code>,</code> <code>.</code>
+<code>、</code> <code>。</code> <code>，</code> <code>．</code>
+をこの2字にそろえ、判断モデルは読点・句点の形の違いを聞かない。<code>1.5</code>・<code>www.example.jp</code>・<code>Linux, FreeBSD</code>
+のように半角英数に挟まれたものと <code>...</code> は残す</td>
+<td>原本を拡大して手で書く</td>
+</tr>
+<tr>
 <td><code>skip-pages.txt</code></td>
 <td>レビューから外すページ（例 <code>312-322</code>）</td>
 <td>手で書く。巻末の目録は自動で外れる</td>
@@ -467,7 +476,8 @@ id="作業ディレクトリに置く補正ファイル">作業ディレクト�
 </tr>
 </tbody>
 </table>
-<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;from\tto\n掴\t摑\n&#39;</span> <span class="op">&gt;</span> work/searchable/SLUG/char-map.tsv</span></code></pre></div>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;from\tto\n掴\t摑\n&#39;</span> <span class="op">&gt;</span> work/searchable/SLUG/char-map.tsv</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="bu">printf</span> <span class="st">&#39;，．\n&#39;</span> <span class="op">&gt;</span> work/searchable/SLUG/punctuation.txt</span></code></pre></div>
 <h3 id="抜き取り検査精度の見積もり">抜き取り検査（精度の見積もり）</h3>
 <p><code>review/SLUG-proofread/index.html</code>
 で、無作為に選んだ200行を原本と照らす。原本と同じ候補をクリックし、どれも違えば書き、行の切り出しがおかしければ除外する。保存して再実行すると、段階ごとの正解率が
