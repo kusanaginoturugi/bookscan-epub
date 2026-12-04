@@ -284,7 +284,7 @@ def part_heading(line, is_first_on_page):
 
 def is_byline(line, med_y0, page_y1):
     """Author name set low under an afterword or essay title (川又千秋, 永瀬 唯)."""
-    t = re.sub(r'\s', '', line['text'])
+    t = re.sub(r'\s', '', shown(line['text']))
     return (line['vertical'] and 0 < len(t) <= 8 and line['y0'] >= med_y0 + 900
             and line['y1'] >= page_y1 - 80)
 
