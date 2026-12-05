@@ -6,7 +6,8 @@ Uses line coordinates (y0 indentation, y1 line-end slack, x column gaps) to rebu
 paragraphs, scene breaks, and chapter headings (with sequential chapter-number repair).
 Figures NDLOCR-Lite found in the body (図版 blocks) are cut from the source PDF into
 images/ next to the text and put in as 挿絵 with their 図N caption; text inside them
-is left out.
+is left out. Where work/600dpi/SLUG/sr_x2_c0/pNNN.png exists (2x super-resolved
+pages), figures are cut from those instead.
 """
 
 import argparse
@@ -21,6 +22,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pypdfium2
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
@@ -598,13 +600,31 @@ def main():
                 break
 
     # Figures NDLOCR-Lite missed (a slide set as text): work/searchable/SLUG/figures.tsv,
-    # columns page and box (x0,y0,x1,y1 at 300 dpi, as in lines.tsv).
+    # columns page and box (x0,y0,x1,y1 at 300 dpi, as in lines.tsv). A box of `page`
+    # makes the whole page one image and drops its text (a colour plate, a handwritten form);
+    # `none` drops the 図版 blocks on the page and the text in them (a logo on chapter pages).
     extra_figures = {}
+    plates = set()
+    ornaments = set()
     figures_file = args.work_dir / 'figures.tsv'
     if figures_file.exists():
         with figures_file.open(newline='') as handle:
             for r in csv.DictReader(handle, delimiter='\t'):
-                extra_figures.setdefault(int(r['page']), []).append(tuple(int(v) for v in r['box'].split(',')))
+                if r['box'].strip() == 'page':
+                    plates |= parse_pages(r['page'])
+                elif r['box'].strip() == 'none':
+                    ornaments |= parse_pages(r['page'])
+                else:
+                    extra_figures.setdefault(int(r['page']), []).append(tuple(int(v) for v in r['box'].split(',')))
+    sr_dir = ROOT / 'work/600dpi' / args.work_dir.name / 'sr_x2_c0'
+    # Chapter titles OCR cannot read (white on black bars): work/searchable/SLUG/headings.tsv,
+    # columns page and text; the heading opens that page.
+    extra_headings = {}
+    headings_file = args.work_dir / 'headings.tsv'
+    if headings_file.exists():
+        with headings_file.open(newline='') as handle:
+            for r in csv.DictReader(handle, delimiter='\t'):
+                extra_headings[int(r['page'])] = r['text']
     # Figures are cut from the PDF NDLOCR-Lite read (the original, not sanitized.pdf).
     image_dir = args.output_txt.parent / 'images'
     if image_dir.exists():
@@ -622,7 +642,10 @@ def main():
         if ls and is_colophon_page(ls):
             continue
         figures = []
-        if ocr_jsons and not args.no_figures:
+        if p in plates and not args.no_figures:
+            figures.append(((0, 0, 10 ** 6, 10 ** 6), ''))
+            ls = []
+        elif ocr_jsons and not args.no_figures:
             for box in load_figures(ocr_dir / f'{ocr_stem}_{p:05d}.xml') + extra_figures.get(p, []):
                 within = [l for l in ls if inside(l, box)]
                 # A box over body columns is a misdetection: keep the text.
@@ -630,6 +653,9 @@ def main():
                     print(f'warning: p.{p}: 図版 {box} covers body text, left as text')
                     continue
                 used = {id(l) for l in within}
+                if p in ornaments:
+                    ls = [l for l in ls if id(l) not in used]
+                    continue
                 caption = take_caption(ls, box, used)
                 used |= {id(l) for l in caption}
                 ls = [l for l in ls if id(l) not in used]
@@ -637,6 +663,9 @@ def main():
                 box = (min([box[0]] + [int(l['x0']) for l in within]), min([box[1]] + [int(l['y0']) for l in within]),
                        max([box[2]] + [int(l['x1']) for l in within]), max([box[3]] + [int(l['y1']) for l in within]))
                 figures.append((box, ''.join(l['text'] for l in caption)))
+        if p in extra_headings:
+            stream.append({'type': 'heading', 'page': p, 'text': extra_headings[p], 'chapter': True,
+                           'numeric': False})
         if not ls and not figures:
             continue
         # Sort right-to-left (x0 descending) so horizontal chapter numbers sit in reading order
@@ -664,6 +693,13 @@ def main():
 
         for i, l in enumerate(ls_sorted):
             if not l['text']:
+                continue
+            # A scene-break ornament (⚜ read as 11, 14, ◆◆, **): one small mark alone
+            # in its column, well inside the text block.
+            if (l['w'] <= 50 and l['h'] <= 50 and len(shown(l['text'])) <= 2
+                    and l['y0'] > page_y0 + 250 and l['y1'] < page_y1 - 250
+                    and not any(o is not l and o['x0'] < l['x1'] and o['x1'] > l['x0'] for o in ls_sorted)):
+                stream.append({'type': 'blank', 'page': p})
                 continue
             dx_before = (ls_sorted[i - 1]['x0'] - l['x0']) if i > 0 else 0
             dx_after = (l['x0'] - ls_sorted[i + 1]['x0']) if i + 1 < len(ls_sorted) else 0
@@ -719,13 +755,25 @@ def main():
         for k, (box, caption) in enumerate(figures, 1):
             if source_doc is None:
                 source_doc = pypdfium2.PdfDocument(str(ROOT / 'input/bookscan-downloads' / args.source))
-            img = source_doc[p - 1].render(scale=FIGURE_DPI / 72).to_pil().convert('RGB')
+            sr_page = sr_dir / f'p{p:03d}.png'
+            if sr_page.exists():
+                img = Image.open(sr_page).convert('RGB')
+                scale = img.width / (source_doc[p - 1].get_width() * FIGURE_DPI / 72)
+            else:
+                img = source_doc[p - 1].render(scale=FIGURE_DPI / 72).to_pil().convert('RGB')
+                scale = 1
             pad = 8
-            img = img.crop((max(box[0] - pad, 0), max(box[1] - pad, 0),
-                            min(box[2] + pad, img.width), min(box[3] + pad, img.height)))
+            img = img.crop((max(round((box[0] - pad) * scale), 0), max(round((box[1] - pad) * scale), 0),
+                            min(round((box[2] + pad) * scale), img.width), min(round((box[3] + pad) * scale), img.height)))
             name = f'images/p{p:03d}-{k}.jpg'
             image_dir.mkdir(parents=True, exist_ok=True)
-            img.save(args.output_txt.parent / name, quality=90)
+            # Black-and-white art (most scans have a faint colour cast) is saved grey: a third the size.
+            # Judged by the saturation 90% of the pixels stay under: about 40 for yellowed
+            # paper, over 100 for colour plates.
+            hist = img.reduce(8).convert('HSV').split()[1].histogram()
+            if sum(hist[:70]) >= 0.9 * sum(hist):
+                img = img.convert('L')
+            img.save(args.output_txt.parent / name, quality=85)
             stream.append({'type': 'figure', 'page': p, 'path': name, 'caption': caption})
             figure_log.append(f'p.{p} {box[2] - box[0]}x{box[3] - box[1]}' + (f' 「{shown(caption)[:20]}」' if caption else ''))
     if source_doc is not None:
@@ -860,8 +908,10 @@ def main():
 
     if args.cover_out:
         pdf_path = ROOT / 'input/bookscan-downloads' / args.source
-        if pdf_path.exists():
-            args.cover_out.parent.mkdir(parents=True, exist_ok=True)
+        args.cover_out.parent.mkdir(parents=True, exist_ok=True)
+        if (sr_dir / 'p001.png').exists():
+            Image.open(sr_dir / 'p001.png').convert('RGB').save(args.cover_out, quality=90)
+        elif pdf_path.exists():
             extract_cover(pdf_path, args.cover_out)
 
     headings = [it['text'] for it in stream if it['type'] == 'heading']

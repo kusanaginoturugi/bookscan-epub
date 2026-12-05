@@ -16,6 +16,7 @@
 !/work/searchable/*/skip-pages.txt
 !/work/searchable/*/punctuation.txt
 !/work/searchable/*/figures.tsv
+!/work/searchable/*/headings.tsv
 !/work/searchable/*/judge/tcy-markers.tsv
 !/work/epub/*/ruby-human.tsv
 !/work/eval/*-glossary.tsv
