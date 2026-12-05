@@ -6,8 +6,8 @@ Uses line coordinates (y0 indentation, y1 line-end slack, x column gaps) to rebu
 paragraphs, scene breaks, and chapter headings (with sequential chapter-number repair).
 Figures NDLOCR-Lite found in the body (図版 blocks) are cut from the source PDF into
 images/ next to the text and put in as 挿絵 with their 図N caption; text inside them
-is left out. Where work/600dpi/SLUG/sr_x2_c0/pNNN.png exists (2x super-resolved
-pages), figures are cut from those instead.
+is left out. Pages that are mostly text can be put in whole from the 2x
+super-resolved scan (see figures.tsv below).
 """
 
 import argparse
@@ -327,6 +327,10 @@ def is_byline(line, med_y0, page_y1):
 
 FIGURE_MIN = 200   # px at 300 dpi (17 mm); smaller 図版 blocks are ornaments
 FIGURE_DPI = 300   # NDLOCR-Lite reads the source PDF rendered at this resolution
+# Longest side of an image in the EPUB: a reader shows a page about 1650 px high
+# (Kindle Paperwhite, Kobo Libra); pages of text get more, for zooming in.
+FIGURE_MAX = 1600
+TEXT_PAGE_MAX = 2000
 CAPTION_RE = re.compile(r'(図|写真|表|地図)\s*[0-9０-９]')
 
 
@@ -601,17 +605,20 @@ def main():
 
     # Figures NDLOCR-Lite missed (a slide set as text): work/searchable/SLUG/figures.tsv,
     # columns page and box (x0,y0,x1,y1 at 300 dpi, as in lines.tsv). A box of `page`
-    # makes the whole page one image and drops its text (a colour plate, a handwritten form);
-    # `none` drops the 図版 blocks on the page and the text in them (a logo on chapter pages).
+    # makes the whole page one image and drops its text (a colour plate); `text` does the
+    # same for a page that is mostly text (a handwritten form), cut from the 2x
+    # super-resolved page work/600dpi/SLUG/sr_x2_c0/pNNN.png when there is one: sharper
+    # letters, while art gains nothing from it. `none` drops the 図版 blocks on the page
+    # and the text in them (a logo on chapter pages).
     extra_figures = {}
-    plates = set()
+    plates = {}
     ornaments = set()
     figures_file = args.work_dir / 'figures.tsv'
     if figures_file.exists():
         with figures_file.open(newline='') as handle:
             for r in csv.DictReader(handle, delimiter='\t'):
-                if r['box'].strip() == 'page':
-                    plates |= parse_pages(r['page'])
+                if r['box'].strip() in ('page', 'text'):
+                    plates.update(dict.fromkeys(parse_pages(r['page']), r['box'].strip()))
                 elif r['box'].strip() == 'none':
                     ornaments |= parse_pages(r['page'])
                 else:
@@ -756,7 +763,8 @@ def main():
             if source_doc is None:
                 source_doc = pypdfium2.PdfDocument(str(ROOT / 'input/bookscan-downloads' / args.source))
             sr_page = sr_dir / f'p{p:03d}.png'
-            if sr_page.exists():
+            text_page = plates.get(p) == 'text'
+            if text_page and sr_page.exists():
                 img = Image.open(sr_page).convert('RGB')
                 scale = img.width / (source_doc[p - 1].get_width() * FIGURE_DPI / 72)
             else:
@@ -765,6 +773,8 @@ def main():
             pad = 8
             img = img.crop((max(round((box[0] - pad) * scale), 0), max(round((box[1] - pad) * scale), 0),
                             min(round((box[2] + pad) * scale), img.width), min(round((box[3] + pad) * scale), img.height)))
+            limit = TEXT_PAGE_MAX if text_page else FIGURE_MAX
+            img.thumbnail((limit, limit), Image.LANCZOS)
             name = f'images/p{p:03d}-{k}.jpg'
             image_dir.mkdir(parents=True, exist_ok=True)
             # Black-and-white art (most scans have a faint colour cast) is saved grey: a third the size.
@@ -909,9 +919,7 @@ def main():
     if args.cover_out:
         pdf_path = ROOT / 'input/bookscan-downloads' / args.source
         args.cover_out.parent.mkdir(parents=True, exist_ok=True)
-        if (sr_dir / 'p001.png').exists():
-            Image.open(sr_dir / 'p001.png').convert('RGB').save(args.cover_out, quality=90)
-        elif pdf_path.exists():
+        if pdf_path.exists():
             extract_cover(pdf_path, args.cover_out)
 
     headings = [it['text'] for it in stream if it['type'] == 'heading']
