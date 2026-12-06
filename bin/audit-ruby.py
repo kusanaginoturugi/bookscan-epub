@@ -21,7 +21,7 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby  # noqa: E402
+from text_layer_utils import normalize_ruby, ruby_script  # noqa: E402
 
 HUMAN_COLS = ['id', 'page', 'line_id', 'choice', 'base', 'ruby']
 HIRAGANA_RE = re.compile(r'[ぁ-ゖ]')
@@ -299,7 +299,8 @@ def main():
         rows = list(csv.DictReader(args.ruby_tsv.open(newline=''), delimiter='\t'))
         groups = defaultdict(list)
         for idx, r in enumerate(rows):
-            b, rb = r.get('base', ''), r.get('ruby', '')
+            b, rb = r.get('base', ''), ruby_script(r.get('raw_ruby', ''), r.get('ruby', ''))
+            r['ruby'] = rb
             if not b or not rb:
                 continue
             if not any(('\u4e00' <= c <= '\u9fff') or c in '々〆ヶ' or ('A' <= c <= 'Z') or ('a' <= c <= 'z') for c in b):

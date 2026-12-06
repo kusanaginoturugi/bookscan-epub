@@ -136,7 +136,7 @@ S=hoshi-wo-tsugu-mono
 ```
 
 - LLM が怪しいとした箇所と、親文字にひらがなが混じる・ルビの縦幅が親文字に足りないなど機械的に怪しい箇所が並ぶ。
-- 判定は Gemini Flash（agy）に任せる（2026-12-04 から。それまでは人、または Flash と目視で確定していた）。Flash が切り出しを見て選んだ keep／fix／drop を `work/epub/SLUG/ruby-human.tsv` に保存し、`build-epub.sh` を再実行する（`ruby-human.tsv` があれば自動で使う）。画面の「保存コマンドをコピー」でも同じ形式で保存できる。
+- 判定は Gemini Flash（agy）か Claude Sonnet（`claude -p --model sonnet`）に任せる（2026-12-04 から。それまでは人、または Flash と目視で確定していた）。Sonnet は人の判定291問で87.3%（`work/judge-bench/ruby/`、問題・プロンプト・採点 `score.py`。外れの半分は親文字の範囲など決め方の違い）。濁点・半濁点と、ひらがなの「へ」をカタカナにする誤りがあるので、そこは画像で見直す。Flash が切り出しを見て選んだ keep／fix／drop を `work/epub/SLUG/ruby-human.tsv` に保存し、`build-epub.sh` を再実行する（`ruby-human.tsv` があれば自動で使う）。画面の「保存コマンドをコピー」でも同じ形式で保存できる。
 - 画面だけ作り直すなら `--from-audit`（LLMに聞き直さない）。
 
 ## 3. 本文の LLM 監査（任意）
