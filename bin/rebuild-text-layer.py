@@ -14,7 +14,7 @@ from pypdf import PdfReader
 
 from text_layer_utils import (apply_corrections, clean_text, fix_bracket_ocr_quirks, fix_brackets,
                               fix_dashes, fix_quotes, fix_variants, line_joins, load_corrections,
-                              load_glossary, load_punctuation, normalize_punctuation)
+                              load_glossary, load_punctuation, margin_text, normalize_punctuation)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -129,8 +129,7 @@ def main():
                 row = recognized.pop(key, None)
                 if row is None or row['saved'] != original:
                     raise ValueError(f'recognized TSV does not match OCR: {key}')
-                if int(row['height']) >= args.min_height:
-                    text = row[args.column]
+                text = margin_text(original, row, args.column, args.min_height)
             stages = {'raw': original, 'margin': text}
             if key in overrides:
                 override = overrides.pop(key)

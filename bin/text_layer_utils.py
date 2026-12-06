@@ -26,6 +26,23 @@ def clean_text(text, is_vertical, glossary=()):
     return text
 
 
+# A re-read that runs away repeats one character or a pair (!!!!!!!!, 〝〟〝〟〝〟〝〟〝〟,
+# 0000…): leaders and dashes repeat in print and are left alone, unless a dash runs on
+# past any printed one (おべんきょ-------------------------------- for おべんきょ-!ゆうべの…).
+_RUNAWAY = re.compile(r'([^…‥―—\-ー・.·\s])\1{7,}|([^…‥―—\-ー・.·\s]{2})\2{4,}|([^…‥\s])\3{19,}')
+
+
+def margin_text(original, row, column, min_height):
+    """The margin re-read of a line (row from margin.tsv) when it is used: tall enough,
+    and not a runaway repetition the saved OCR text does not have."""
+    if not row or int(row['height']) < min_height:
+        return original
+    text = row[column]
+    if _RUNAWAY.search(text) and not _RUNAWAY.search(original):
+        return original
+    return text
+
+
 def fix_dashes(text):
     # NDLOCR-Lite often reads a vertical two-em dash as ASCII hyphens; keep
     # hyphens next to Latin letters or digits such as M-47.
@@ -207,6 +224,17 @@ def normalize_ruby(ruby):
 
 
 KATAKANA = re.compile(r'[ァ-ヴー]')
+_KATAKANA_RUBY = re.compile(r'[ァ-ヶー・]+')
+_TO_HIRAGANA = {c: c - 0x60 for c in range(ord('ァ'), ord('ヶ') + 1)}
+
+
+def ruby_script(raw_ruby, ruby):
+    """The local LLM writes hiragana ruby in katakana (ゆか -> ユカ): keep the script of the
+    OCR'd ruby, so an answer all in katakana for hiragana ruby goes back to hiragana."""
+    if (ruby and raw_ruby and re.search(r'[ぁ-ゖ]', raw_ruby) and not re.search(r'[ァ-ヶ]', raw_ruby)
+            and _KATAKANA_RUBY.fullmatch(ruby)):
+        return ruby.translate(_TO_HIRAGANA)
+    return ruby
 
 
 def line_joins(texts):

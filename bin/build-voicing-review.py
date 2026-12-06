@@ -63,7 +63,7 @@ import numpy as np
 import pypdfium2
 from PIL import ImageDraw
 
-from text_layer_utils import catalog_pages, fix_brackets, fix_dashes, line_joins, parse_pages
+from text_layer_utils import catalog_pages, fix_brackets, fix_dashes, line_joins, margin_text, parse_pages
 
 TOKEN = re.compile(r"(?<![ァ-ヴー])(?![ァィゥェォッャュョヮヵヶー])[ァ-ヴ][ァ-ヴー]*")  # no ー or small kana first
 VOICED = set('バビブベボパピプペポ')
@@ -89,9 +89,7 @@ def load_lines(args):
         joins = line_joins([item['text'] for item in items])
         for position, item in enumerate(items):
             text = item['text']
-            row = recognized.get((page, int(item['id'])))
-            if row and int(row['height']) >= args.min_height:
-                text = row[args.column]
+            text = margin_text(text, recognized.get((page, int(item['id']))), args.column, args.min_height)
             vertical = item['isVertical'] == 'true'
             if vertical:
                 text = fix_brackets(fix_dashes(text))

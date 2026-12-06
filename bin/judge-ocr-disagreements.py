@@ -43,7 +43,7 @@ from pathlib import Path
 import pypdfium2
 
 from text_layer_utils import (apply_corrections, catalog_pages, clean_text, fix_brackets, fix_dashes,
-                              fix_variants, line_joins, load_corrections, load_glossary, load_punctuation,
+                              fix_variants, line_joins, load_corrections, load_glossary, load_punctuation, margin_text,
                               parse_pages)
 
 ROOT = Path(__file__).resolve().parent
@@ -408,7 +408,7 @@ def load_lines(args, glossary):
             margin_alt = ''
             row = recognized.get(key)
             if row and int(row['height']) >= args.min_height:
-                text = row[args.column]
+                text = margin_text(text, row, args.column, args.min_height)
                 s14 = row.get('margin14', '')
                 s20 = row.get('margin20', '')
                 if s14 and s14.replace(' ', '') == s20.replace(' ', '') and s14.replace(' ', '') != text.replace(' ', ''):

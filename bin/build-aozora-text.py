@@ -26,7 +26,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets, normalize_ruby, parse_pages  # noqa: E402
+from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets, normalize_ruby, parse_pages, ruby_script  # noqa: E402
 
 OPEN_BRACKETS = set('「『（〝〈《【〔')
 END_PUNCT = set('。！？?!」』）〟〉》】〕…―')
@@ -496,7 +496,7 @@ def main():
                         continue
                     base, ruby, is_human = h['base'], normalize_ruby(h['ruby']), True
                 else:
-                    base, ruby, is_human = r.get('base', ''), r.get('ruby', ''), False
+                    base, ruby, is_human = r.get('base', ''), ruby_script(r.get('raw_ruby', ''), r.get('ruby', '')), False
                 if base and ruby:
                     ruby_by_line.setdefault((int(r['page']), int(r['line_id'])), []).append(
                         (int(r['char_pos']), base, ruby, is_human, r.get('id', '')))

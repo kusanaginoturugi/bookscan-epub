@@ -22,7 +22,7 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import catalog_pages, normalize_ruby, parse_pages  # noqa: E402
+from text_layer_utils import catalog_pages, normalize_ruby, parse_pages, ruby_script  # noqa: E402
 
 RUBY_COLS = ['id', 'page', 'line_id', 'y0', 'y1', 'char_pos', 'raw_ruby', 'snippet', 'base', 'ruby']
 VALID_RUBY = re.compile(r'^[ぁ-ゖァ-ヺー・＝]+$')
@@ -100,11 +100,12 @@ def split_ruby_crop(crop, min_gap=24):
     return segs
 
 
-def clean_pair(ans, snippet):
+def clean_pair(ans, snippet, raw_ruby=''):
     """Validate and trim trailing okurigana from LLM's 'base\\truby' response."""
     if not ans or ans.upper().startswith('NONE') or '\t' not in ans:
         return '', ''
     base, ruby = (p.strip() for p in ans.split('\t', 1))
+    ruby = ruby_script(raw_ruby, ruby)
     if '⟦' not in snippet and '⟧' not in snippet:
         base = base.replace('⟦', '').replace('⟧', '')
     if not base or not ruby or base not in snippet:
@@ -263,7 +264,7 @@ def main():
                 continue
             ans = ask_llm(args.url, args.model, seg['marked_snippet'], seg['raw_ruby'],
                           marked=seg['marked_snippet'] != seg['snippet'])
-            base, ruby = clean_pair(ans, seg['snippet'])
+            base, ruby = clean_pair(ans, seg['snippet'], seg['raw_ruby'])
             seg['base'], seg['ruby'] = base, ruby
             writer.writerow(seg)
             handle.flush()
