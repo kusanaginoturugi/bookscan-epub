@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build a vertical EPUB 3 from work/searchable/SLUG/lines.tsv via Aozora Bunko text and AozoraEpub3.
 # usage: bin/build-epub.sh SOURCE.pdf SLUG [extra args for build-aozora-text.py]
+# With no extra args, the args recorded for SLUG in data/epub-books.tsv are used.
 set -eu
 
 BIN=$(cd "$(dirname "$0")" && pwd)
@@ -8,6 +9,10 @@ DATA_ROOT=${DATA_ROOT:-$(dirname "$BIN")}
 SOURCE=$1
 SLUG=$2
 shift 2
+if [ $# -eq 0 ]; then
+  # shellcheck disable=SC2046
+  set -- $(awk -F'\t' -v s="$SLUG" '$2 == s { print $3 }' "$BIN/../data/epub-books.tsv")
+fi
 
 PY=$DATA_ROOT/.venv-ndl/bin/python
 WORK=$DATA_ROOT/work/searchable/$SLUG

@@ -505,6 +505,10 @@ id="作業ディレクトリに置く補正ファイル">作業ディレクト�
 に渡る。<code>--start-page</code>・<code>--end-page</code>
 で本文に入れるページを絞る。奥付や出版社の広告目録が入ると、括弧不一致が大量に出る（『巨人たちの星』は
 226件 → 471ページまでに絞って6件）。</li>
+<li>本ごとの引数は <code>data/epub-books.tsv</code>
+に記録してある。3番目以降の引数を付けずに実行すると、そこに書いた引数が使われる。新しい本を
+ePub にしたら、使った引数をここに足す。全冊の作り直しは
+<code>tail -n +3 data/epub-books.tsv | while IFS="$(printf '\t')" read src slug args; do SKIP_RUBY=1 bin/build-epub.sh "$src" "$slug"; done</code>。</li>
 <li>ルビの抽出には、その本の NDLOCR-Lite
 の結果（<code>work/searchable/SLUG/ocr/*.xml</code>）が<strong>全ページ分</strong>要る。消えていたり一部しかなかったりすると、抽出が止まるか、そのページのルビが抜ける。ルビを作り直さずに本文だけ作り直すなら
 <code>SKIP_RUBY=1</code> を付ける（抽出を飛ばし、既存の

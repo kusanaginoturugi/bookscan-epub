@@ -1,0 +1,17 @@
+# Arguments of bin/build-epub.sh for each book made into an EPUB (after SOURCE and SLUG).
+source	slug	args
+0101-20150604115837014_check.pdf	danzetsu-e-no-koukai	--end-page 520
+0101-20150604114613704_check.pdf	eg-combat-2nd	--start-page 3 --end-page 361 --toc 12
+0101-20150604114327080_check.pdf	ganymede-no-yasashii-kyojin	
+0101-20150604111029956_check.pdf	hoshi-wo-tsugu-mono	
+0101-20150604112645980_check.pdf	kashi-451-do	--start-page 10 --end-page 290
+0101-20150604093104815_check.pdf	komarimasu-feynman-san	--start-page 5 --end-page 367 --toc 9-11
+0101-20150604091458299_check.pdf	kyojin-tachi-no-hoshi	--end-page 471
+0101-20150604103045142_check.pdf	mirai-kara-no-hotline	--end-page 441
+0101-20150604111318101_check.pdf	mirai-no-futatsu-no-kao	--start-page 8 --end-page 514
+0101-20150604105508074_check.pdf	proteus-operation-ge	--start-page 11 --end-page 344
+0101-20150604094747848_check.pdf	proteus-operation-jo	--end-page 338
+0101-20150604103838595_check.pdf	uchinaru-uchu-ge	--start-page 13 --end-page 374
+0101-20150604102055695_check.pdf	uchinaru-uchu-jo	--end-page 386
+0101-20150604094608801_check.pdf	zoubutsushu-no-okite	--start-page 8 --end-page 558
+0101-20150604101923124_check.pdf	zoubutsushu-no-sentaku	--start-page 15 --end-page 491
