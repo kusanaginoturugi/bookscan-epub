@@ -65,11 +65,18 @@ flowchart TD
   SRC --> OCR["NDLOCR-Lite<br>傾き補正前の原本を読む"]
   OCR --> MARGIN["余白つき再認識<br>高さ400px以上の行を余白30pxで<br>margin-recognize.py"]
   SRC --> YOMI["YomiToku"]
+  SRC --> STOCK["Stockmark-OCR（vLLM）<br>stockmark-read.py<br>文字列は文字層に使わない"]
 
   MARGIN --> CAND
   YOMI --> CAND
+  STOCK --> CAND
+  STOCK --> HIRA
   subgraph VOICING["パ／バ build-voicing-review.py"]
-    CAND["候補の組<br>本に両方の綴りがある／YomiTokuが別の綴り"] --> CROP["語を切り出し、3つの認識モデルで<br>2つの綴りの確率差を出す"]
+    CAND["候補の組（カタカナ語）<br>本に両方の綴りがある／<br>YomiTokuかStockmarkが別の綴り"] --> CROP["語を切り出し、3つの認識モデルで<br>2つの綴りの確率差を出す"]
+    MARGIN --> HIRA["ひらがな：Stockmarkが別の濁点・半濁点に<br>読んだ字を、前後2字ごと切り出して確率差を出す"]
+    HIRA -->|"強くStockmark側"| HFIX["直す（繰り返しの片割れも合わせる）"]
+    HIRA -->|"弱い"| LLMV
+    HFIX --> GLOSS
     MARGIN --> JOIN["行をまたぐ語：前後の行の切り出しを<br>つないで確率差を出し、片割れを直す"]
     JOIN --> GLOSS
     CROP -->|"強い箇所が片側だけ"| ONE["その綴りに決める"]
