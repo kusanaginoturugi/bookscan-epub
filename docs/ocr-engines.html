@@ -280,6 +280,16 @@ id="toc-所見と最終判断">所見と最終判断</a></li>
 </ul></li>
 <li><a href="#ocria-1llamaindexの試験2026-12-04"
 id="toc-ocria-1llamaindexの試験2026-12-04">OCRia-1（llamaindex）の試験（2026-12-04）</a></li>
+<li><a href="#stockmark-ocr-の試験2026-12-11"
+id="toc-stockmark-ocr-の試験2026-12-11">Stockmark-OCR
+の試験（2026-12-11）</a>
+<ul>
+<li><a href="#抜き取り検査の正解行での比較"
+id="toc-抜き取り検査の正解行での比較">抜き取り検査の正解行での比較</a></li>
+<li><a href="#パバ完成版の誤りが見つかった"
+id="toc-パバ完成版の誤りが見つかった">パ／バ：完成版の誤りが見つかった</a></li>
+<li><a href="#所見" id="toc-所見">所見</a></li>
+</ul></li>
 </ul></li>
 </ul>
 </nav>
@@ -672,6 +682,148 @@ OCRia-1
 <li>副産物：完成版の『プロテウス（下）』p.178 行10
 の「ヴィンスレイド」は、原本では「ウィンスレイド」（「ウ」の右上の印刷の汚れを濁点と読んだ）。OCRia-1
 は正しく読んでいた。</li>
+</ul>
+<h2 id="stockmark-ocr-の試験2026-12-11">Stockmark-OCR
+の試験（2026-12-11）</h2>
+<p><a
+href="https://huggingface.co/stockmark/Stockmark-OCR">stockmark/Stockmark-OCR</a>
+は、ページ画像を1枚ずつ受けて JSON
+のブロック（<code>class</code>・<code>bbox</code>・<code>contents</code>・<code>order</code>）を書く
+0.8B の視覚言語モデル（Qwen3.5-0.8B-Base
+から学習、Apache-2.0）。プロンプトは固定の
+<code>STMK OCR</code>。<code>bbox</code>
+は段落単位で<strong>行ごとの座標は出さない</strong>ので、そのままでは文字層に使えない。ルビは書かない。文字ごとの確率も出さない。</p>
+<p>公式の構成どおり vLLM（<code>vllm/vllm-openai:v0.26.0</code> の
+Docker）で立て、<code>bin/study/stockmark-ocr-pages.py</code>
+で読ませた。画像は 300dpi で描画し、公式クライアントと同じ
+<code>smart_resize</code>（2.5〜3.6MP、32の倍数、PNG）で縮めた。RTX 4070
+で voicevox と同居させたため
+<code>--gpu-memory-utilization 0.5</code>（約
+5.8GB）、<code>--max-num-seqs 8</code>。同時8件で1ページ約 0.8
+秒（791ページを11分）。出力は <code>work/stockmark-ocr/SLUG/</code>（Git
+管理外）。</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">docker</span> run <span class="at">-d</span> <span class="at">--rm</span> <span class="at">--name</span> stockmark-ocr <span class="at">--gpus</span> all <span class="at">--ipc</span><span class="op">=</span>host <span class="at">-p</span> 127.0.0.1:8000:8000 <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>  <span class="at">-v</span> <span class="va">$HOME</span>/.cache/huggingface:/root/.cache/huggingface vllm/vllm-openai:v0.26.0 <span class="dt">\</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>  stockmark/Stockmark-OCR <span class="at">--served-model-name</span> Stockmark-OCR <span class="at">--dtype</span> bfloat16 <span class="dt">\</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--max-model-len</span> 16384 <span class="at">--gpu-memory-utilization</span> 0.5 <span class="at">--max-num-seqs</span> 8 <span class="dt">\</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--limit-mm-per-prompt</span> <span class="st">&#39;{&quot;image&quot;: 1, &quot;video&quot;: 0}&#39;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/stockmark-ocr-pages.py input/bookscan-downloads/SOURCE <span class="dt">\</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>  work/searchable/SLUG work/stockmark-ocr/SLUG <span class="at">--diff</span> work/stockmark-ocr/SLUG-diff.tsv</span></code></pre></div>
+<h3 id="抜き取り検査の正解行での比較">抜き取り検査の正解行での比較</h3>
+<p>人が確定した正解行のある5冊（各200行、計1,000行・34,329字）。各正解行を、エンジンごとのページ全体の文字列のうち一番近い部分と比べて数えた（行の切り方の違いで損をしない）。正規化は
+<code>score-ocr-engines.py</code> と同じ。NDL の各段は
+<code>lines.tsv</code> の列。</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+</colgroup>
+<thead>
+<tr>
+<th>エンジン</th>
+<th>『星を継ぐもの』</th>
+<th>『プロテウス（上）』</th>
+<th>『プロテウス（下）』</th>
+<th>『E.G.コンバット2nd』</th>
+<th>『困ります、ファインマンさん』</th>
+<th>計（CER）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Stockmark-OCR</td>
+<td>20</td>
+<td>32</td>
+<td>15</td>
+<td>17</td>
+<td>9</td>
+<td><strong>93（0.271%）</strong></td>
+</tr>
+<tr>
+<td>YomiToku</td>
+<td>23</td>
+<td>37</td>
+<td>36</td>
+<td>95</td>
+<td>16</td>
+<td>207（0.603%）</td>
+</tr>
+<tr>
+<td>NDL 生の読み</td>
+<td>90</td>
+<td>71</td>
+<td>59</td>
+<td>32</td>
+<td>14</td>
+<td>266（0.775%）</td>
+</tr>
+<tr>
+<td>NDL 余白つき再認識</td>
+<td>17</td>
+<td>27</td>
+<td>39</td>
+<td>17</td>
+<td>14</td>
+<td>114（0.332%）</td>
+</tr>
+<tr>
+<td>判断モデルまで（引用符を組み直す前）</td>
+<td>6</td>
+<td>10</td>
+<td>12</td>
+<td>2</td>
+<td>0</td>
+<td>30（0.087%）</td>
+</tr>
+<tr>
+<td>完成</td>
+<td>0</td>
+<td>0</td>
+<td>2</td>
+<td>0</td>
+<td>0</td>
+<td>2（0.006%）</td>
+</tr>
+</tbody>
+</table>
+<p>単独のエンジンとしては一番よい。NDLOCR-Lite v2.0 の生の読み（2冊で
+33・33字）とも同じくらい。判断モデルの段の誤りは、すべて〝〟の組み直し前の引用符の違いだった。</p>
+<p>Stockmark-OCR の93字の内訳: -
+約物（〈〉→<code>&lt;&gt;</code>、〝〟→<code>""</code>、』→」）：約20字。<code>fix_brackets</code>／<code>fix_quotes</code>
+で直せる種類。 -
+旧字体を新字体に丸める：嚙→噛（2）、挾→挟、僞→偽、鉤→鈎。原本の字を残す方針と逆。
+-
+もっともらしく書き換える：情況→状況、素晴しい→素晴らしい、どちらとも→どちらも、なかっただろう→なかったろう、書いといて→書いていて、らしいですな→らしいですね、口早に→口早めに、降船隔室→降船隔壁室。原本の誤植も直す（ホワイド・ハウス→ホワイト・ハウス）。
+-
+名前の末尾の「ン」を落とす：『プロテウス（下）』でラムスン→ラムス（3）、アダムスン→アダムス（2）、ライアン→ライア、ウィンスレイド→ウィンスレド。
+- 行を落とす：『プロテウス（上）』p.10 の登場人物一覧で17字。</p>
+<h3
+id="パバ完成版の誤りが見つかった">パ／バ：完成版の誤りが見つかった</h3>
+<p>正解行のある791ページ全体で、完成版（<code>lines.tsv</code> の
+<code>final</code>）と Stockmark-OCR
+のパ行とバ行の取り違えを数えると46箇所あった（パ行・バ行の字は5,482字。NDL
+の生の読みと完成版の違いは82箇所）。46箇所すべてを画像で確かめた:</p>
+<ul>
+<li><strong>完成版が誤り（Stockmark-OCR
+が正しい）：33箇所</strong>。『星を継ぐもの』の「ぼつん」（→ぽつん）・「びたり」（→ぴたり）、『プロテウス（上）』の「ばらばら」（→ぱらぱら）・「チャーリー・パーネット」（→バーネット）・「パール」（→バール）・「ばちくり」・「ばちり」・「ばっと」・「びしゃり」・「ティルビッツ」・「ぼんと」、『プロテウス（下）』の「パター」（→バター）・「ぜんぷ」（→ぜんぶ）・「ぼつり」・「ロバピロン」（→バビロン）、『E.G.コンバット2nd』の「ブライド」（→プライド、青地の白抜き）・「あれっばかし」・「ぽたぼた」（→ぼたぼた）、『ファインマン』の「ぼしゃった」・「ボトリ」・「ブッツィ」（2）・「ボロボロ」（2、→ポロポロ）・「バルプ」（→バルブ）・「火ぷくれ」（→火ぶくれ）・「キングスピュリー」（→キングスビュリー）・「ボソポソ」（→ボソボソ）など。『プロテウス（下）』の「ザルツプルク」は画像の切り出しがずれて未確認だが、ザルツブルクが正しいはず。</li>
+<li><strong>完成版が正しい：13箇所</strong>（フリブール、ぴっちり、ハンブルク、ぼさぼさ、パブ、ポンコツ、ぷすっ、ぱくぱく（2）、ばっちり、ばんばん、ぐんぽう、ピッグ）。</li>
+</ul>
+<p>完成版のパ／バの誤りは、抜き取り検査の200行には入らなかったが、791ページで約33字（約0.7/1万字、検査の上限
+4.0/1万字の内側）残っている。多くは本の中に片方の綴りしか出てこない擬態語で、パ／バ段の候補（本に両方の綴りがある／YomiToku
+が別の綴り）に入らなかったものと見られる。</p>
+<h3 id="所見">所見</h3>
+<ul>
+<li>本線の OCR
+の代わりにはならない（行の座標がない、旧字体を丸める、表記を直す、名前の末尾を落とす）。</li>
+<li><strong>パ／バの候補を出す第3の読みとしては有望</strong>。NDL・YomiToku
+と系統が違い、パ／バの誤りが少ない（791ページで完成版と食い違った46箇所のうち33箇所が正しい）。Stockmark-OCR
+の読みが完成版と違う箇所をパ／バ段の候補に足せば、既存の画像の確率差とローカル
+LLM で確定できる。速く（1ページ約 0.8 秒）、VRAM も約 6GB で済む。</li>
 </ul>
 </body>
 </html>
