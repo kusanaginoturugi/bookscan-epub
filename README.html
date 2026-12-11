@@ -422,7 +422,8 @@ href="docs/ocr-engines.html">docs/ocr-engines.md</a>。</li>
 <ul>
 <li><code>bin/</code>：今の本作りで使うもの。検索可能PDFの入口は
 <code>build-searchable-book.sh</code> で、そこから
-<code>prepare-trial-pdf.py</code>、<code>margin-recognize.py</code>、<code>build-voicing-review.py</code>、<code>judge-ocr-disagreements.py</code>、<code>rebuild-text-layer.py</code>、<code>finalize-trial-pdf.py</code>、<code>build-proofread-sample.py</code>
+<code>prepare-trial-pdf.py</code>、<code>margin-recognize.py</code>、<code>stockmark-read.py</code>（サーバーは
+<code>stockmark-server.sh</code>）、<code>build-voicing-review.py</code>、<code>judge-ocr-disagreements.py</code>、<code>rebuild-text-layer.py</code>、<code>finalize-trial-pdf.py</code>、<code>build-proofread-sample.py</code>
 を呼ぶ。ePub化の入口は <code>build-epub.sh</code>
 で、<code>extract-ruby.py</code>、<code>build-aozora-text.py</code>
 を呼び、ルビの検算レビューには <code>audit-ruby.py</code>
@@ -447,9 +448,12 @@ href="docs/ocr-engines.html">docs/ocr-engines.md</a>。</li>
 <code>output/searchable/書名 - 著者.pdf</code>。<code>MAX_PAGES=8</code>
 を付けると、先頭8ページだけの試運転（作業ディレクトリは別名）になる。</p>
 <p>段の順は、閲覧用PDF（背景補正と傾き補正）→ NDLOCR-Lite →
-余白つき再認識 → YomiToku → パ／バ → 判断モデル → 文字層 → 書誌設定。 -
-<strong>パ／バ：</strong>
-語を切り出して、濁点と半濁点のどちらに見えるかを認識モデルの確率で比べ、差がはっきりした組を確定する。画像で決まらない組は、ローカルLLMが前後の文から箇所ごとに決める。残りは人がレビュー画面で確定する。
+余白つき再認識 → YomiToku → Stockmark-OCR → パ／バ → 判断モデル → 文字層
+→ 書誌設定。 - <strong>パ／バ：</strong>
+語を切り出して、濁点と半濁点のどちらに見えるかを認識モデルの確率で比べ、差がはっきりした組を確定する。Stockmark-OCR
+が別の綴りに読んだ語と、ひらがなの字（ぽつん、ぴたり）も候補にする（Stockmark-OCR
+の文字列そのものは使わない。<a
+href="docs/ocr-engines.html">OCRエンジンの比較</a>）。画像で決まらない組は、ローカルLLMが前後の文から箇所ごとに決める。残りは人がレビュー画面で確定する。
 - <strong>判断モデル：</strong>
 NDLとYomiTokuの残りの食い違いを、ローカルLLMが判断する。 -
 <strong>文字層：</strong>

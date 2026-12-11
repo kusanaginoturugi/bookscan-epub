@@ -45,7 +45,7 @@ NDLの生の読みの誤り83字のうち43字は、長い行の後半を丸ご�
 
 ### スクリプトの置き場所
 
-- `bin/`：今の本作りで使うもの。検索可能PDFの入口は `build-searchable-book.sh` で、そこから `prepare-trial-pdf.py`、`margin-recognize.py`、`build-voicing-review.py`、`judge-ocr-disagreements.py`、`rebuild-text-layer.py`、`finalize-trial-pdf.py`、`build-proofread-sample.py` を呼ぶ。ePub化の入口は `build-epub.sh` で、`extract-ruby.py`、`build-aozora-text.py` を呼び、ルビの検算レビューには `audit-ruby.py` を使う。`text_layer_utils.py`、`ocr-sensitivity.py`、`deskew-study.py`、`auto-variant-glossary.py` は、これらが読み込む部品（`deskew-study.py` は試験用でもある）。ほかに、閲覧用コピーを作る `prepare-books.py` と、文書をHTMLにする `build-docs-html.sh`（`md-links-to-html.lua`、`mermaid-svg.lua`）。
+- `bin/`：今の本作りで使うもの。検索可能PDFの入口は `build-searchable-book.sh` で、そこから `prepare-trial-pdf.py`、`margin-recognize.py`、`stockmark-read.py`（サーバーは `stockmark-server.sh`）、`build-voicing-review.py`、`judge-ocr-disagreements.py`、`rebuild-text-layer.py`、`finalize-trial-pdf.py`、`build-proofread-sample.py` を呼ぶ。ePub化の入口は `build-epub.sh` で、`extract-ruby.py`、`build-aozora-text.py` を呼び、ルビの検算レビューには `audit-ruby.py` を使う。`text_layer_utils.py`、`ocr-sensitivity.py`、`deskew-study.py`、`auto-variant-glossary.py` は、これらが読み込む部品（`deskew-study.py` は試験用でもある）。ほかに、閲覧用コピーを作る `prepare-books.py` と、文書をHTMLにする `build-docs-html.sh`（`md-links-to-html.lua`、`mermaid-svg.lua`）。
 - `bin/study/`：OCRエンジンや設定を比べた試験と評価のスクリプト（`ocr-sample-pages.py`、`score-ocr-engines.py`、`check-voicing-judges.py` など）。作業記録の数字を出し直すときに使う。
 - `bin/annotate/`：『夏への扉』の読書注釈の試作（`generate-summer-door-glossary.py`、`build-summer-door-annotated-pdf.py` など）。
 
@@ -53,8 +53,8 @@ NDLの生の読みの誤り83字のうち43字は、長い行の後半を丸ご�
 
 原本は `input/bookscan-downloads/`、Pythonは `.venv-ndl`、NDLOCR-Liteは `vendor/ndlocr-lite/src`、YomiTokuは `vendor/.venv-yomitoku/bin/yomitoku`。作業は `work/searchable/作業名/`、レビュー画面は `review/作業名-voicing/` と `review/作業名-judge/`、完成品は `output/searchable/書名 - 著者.pdf`。`MAX_PAGES=8` を付けると、先頭8ページだけの試運転（作業ディレクトリは別名）になる。
 
-段の順は、閲覧用PDF（背景補正と傾き補正）→ NDLOCR-Lite → 余白つき再認識 → YomiToku → パ／バ → 判断モデル → 文字層 → 書誌設定。
-- **パ／バ：** 語を切り出して、濁点と半濁点のどちらに見えるかを認識モデルの確率で比べ、差がはっきりした組を確定する。画像で決まらない組は、ローカルLLMが前後の文から箇所ごとに決める。残りは人がレビュー画面で確定する。
+段の順は、閲覧用PDF（背景補正と傾き補正）→ NDLOCR-Lite → 余白つき再認識 → YomiToku → Stockmark-OCR → パ／バ → 判断モデル → 文字層 → 書誌設定。
+- **パ／バ：** 語を切り出して、濁点と半濁点のどちらに見えるかを認識モデルの確率で比べ、差がはっきりした組を確定する。Stockmark-OCR が別の綴りに読んだ語と、ひらがなの字（ぽつん、ぴたり）も候補にする（Stockmark-OCR の文字列そのものは使わない。[OCRエンジンの比較](docs/ocr-engines.md)）。画像で決まらない組は、ローカルLLMが前後の文から箇所ごとに決める。残りは人がレビュー画面で確定する。
 - **判断モデル：** NDLとYomiTokuの残りの食い違いを、ローカルLLMが判断する。
 - **文字層：** パ／バの辞書、LLMと人の差分、`char-map.tsv` を当てる。
 

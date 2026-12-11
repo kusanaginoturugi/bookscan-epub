@@ -28,6 +28,7 @@
 | Python | `.venv-ndl/`（GPUなら `onnxruntime-gpu[cuda,cudnn]` に入れ替える） |
 | NDLOCR-Lite | `vendor/ndlocr-lite/src` |
 | YomiToku | `vendor/.venv-yomitoku/bin/yomitoku` |
+| Stockmark-OCR | パ／バの段の第3の読み。Docker と `vllm/vllm-openai:v0.26.0` イメージが要る。サーバーが動いていなければ `bin/stockmark-server.sh` で自動で立て、読み終えたら止める（約6GBのVRAMを使い、ローカルLLMと同時には載らないため） |
 | ローカルLLM | llama-server（OpenAI互換）を `http://127.0.0.1:8080/v1` で起動しておく。既定モデルは gemma-4-12B（`LLM_URL`・`LLM_MODEL` で変更可） |
 | AozoraEpub3 | `vendor/AozoraEpub3/AozoraEpub3.jar`。Java 21 以上が要る（`/usr/lib/jvm/java-21-openjdk` があれば自動で使う。`JAVA` で変更可） |
 | 文書のHTML化 | `pandoc`、図を描くなら `mmdc`（mermaid-cli） |
@@ -41,7 +42,7 @@ SOURCE=0101-20150604111029956_check.pdf
 NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 ```
 
-- 初回は OCR（NDLOCR-Lite）→ 余白つき再認識 → YomiToku → パ／バ → 判断モデル → 文字層 → 書誌設定 → 機械処理のみの版 → 抜き取り検査、の順に全部走る。
+- 初回は OCR（NDLOCR-Lite）→ 余白つき再認識 → YomiToku → Stockmark-OCR → パ／バ → 判断モデル → 文字層 → 書誌設定 → 機械処理のみの版 → 抜き取り検査、の順に全部走る。
 - 最後にレビュー画面の場所と、まだ人が見ていない箇所の数が出る。
 - 済んだ段は飛ばす。パ／バ・判断モデル・文字層は、入力の中身が変わったときだけ作り直す。
 - 1冊は最初と同じデバイス（`cpu`/`cuda`）で通す。違うと止まる。
@@ -54,6 +55,7 @@ NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 | `NDLOCR_DEVICE=cuda` | OCR・再認識・YomiToku・語の切り出しを GPU で動かす（既定 `cpu`） |
 | `VOCAB_FROM=前作のSLUG` | 同じシリーズの前作のカタカナ語を「本の中の語」の規則に足す（コンマ区切りで複数） |
 | `SKIP_YOMITOKU=1` / `SKIP_JUDGE=1` | その段を使わない（最初の実行で決まり、あとから変えられない） |
+| `SKIP_STOCKMARK=1` | パ／バの段に Stockmark-OCR を使わない（いつでも変えられる。変えるとパ／バの段から作り直す） |
 | `UPGRADE=1` | 古い作業ディレクトリに新しい段を通す |
 
 ### レビューして再実行する
@@ -170,6 +172,7 @@ bin/build-docs-html.sh
 |---|---|
 | `not in catalog: …` | `data/bookscan-catalog.tsv` の `source` 列と同じファイル名を渡す |
 | `no LLM server at …` | llama-server を起動するか、`LLM_URL` を合わせる。使わないなら `SKIP_JUDGE=1`（最初の実行のみ） |
+| `no Stockmark-OCR server at …` | Docker と NVIDIA Container Toolkit を確認する（`docker logs stockmark-ocr`）。VRAMが足りなければ `STOCKMARK_GPU_UTIL` を調整。使わないなら `SKIP_STOCKMARK=1` |
 | `OCR fell back to the CPU` | GPU が使えていない。`.venv-ndl` の `onnxruntime-gpu` と CUDA を確認する |
 | デバイスが違うと言われて止まる | 作業ディレクトリの `device` に記録したデバイスで実行する |
 | 判断モデルの段が止まる（どの差分にも当たらない人の判定） | パ／バの辞書が変わって前後の文字がずれた。判断モデルの画面を作り直して判定し直す |

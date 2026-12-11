@@ -1,9 +1,10 @@
 #!/bin/sh
 # Build one searchable PDF:
 # prepare (background cleanup + deskew, angles saved) -> NDLOCR-Lite on the
-# unrotated original -> margin re-recognition -> YomiToku -> バ/パ pairs settled
-# by word-crop margins, the local LLM for pairs the image leaves open, and the
-# human choices (review page) -> remaining
+# unrotated original -> margin re-recognition -> YomiToku -> Stockmark-OCR ->
+# バ/パ pairs settled by word-crop margins, the local LLM for pairs the image
+# leaves open, and the human choices (review page), plus the hiragana バ行/パ行
+# kana Stockmark-OCR reads otherwise, settled by image and LLM -> remaining
 # NDLOCR-Lite/YomiToku disagreements judged by a local LLM and the human
 # verdicts (review page) -> text layer rotated with each deskewed page
 # (margin30, --min-height 400, --fix-dashes, --fix-brackets, voicing glossary,
@@ -29,6 +30,10 @@
 #   YOMITOKU   yomitoku command (default: DATA_ROOT/vendor/.venv-yomitoku/bin/yomitoku)
 #   LLM_URL    OpenAI-compatible server (default http://127.0.0.1:8080/v1), LLM_MODEL,
 #              JUDGE_PROMPT (v1+v2 default: v1 decides, v2 with context can veto)
+#   STOCKMARK_URL  Stockmark-OCR server for the バ/パ step (default http://127.0.0.1:8000/v1).
+#              With none running, bin/stockmark-server.sh starts one (Docker, about 6GB of
+#              VRAM) and it is stopped once the pages are read, before the LLM needs the GPU
+#   SKIP_STOCKMARK=1  leave Stockmark-OCR out of the バ/パ step (any book, any time)
 #   SKIP_YOMITOKU=1, SKIP_JUDGE=1  turn those stages off on purpose; without them
 #              a missing YomiToku or LLM stops the build. YomiToku off also turns
 #              the judge off; judge off also keeps the LLM out of the バ/パ step. A book keeps the stages it was started with.
@@ -181,6 +186,29 @@ fi
 YOMI_ARGS=
 [ "$USE_YOMITOKU" = off ] || YOMI_ARGS="--yomitoku-dir $WORK/yomitoku"
 
+# Stockmark-OCR: a third reading whose バ/パ disagreements become candidates.
+# Its own text never goes in (it rewrites wording and modernizes old kanji).
+STOCKMARK_URL=${STOCKMARK_URL:-http://127.0.0.1:8000/v1}
+STOCK_ARGS=
+if [ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ]; then
+  if [ ! -e "$WORK/stockmark.done" ]; then
+    echo "[$(date +%T)] stockmark"
+    # With no server running, start one here and stop it after reading: it
+    # and the local LLM do not fit on a 12GB card together.
+    STARTED=
+    if ! curl -sf -m 10 "$STOCKMARK_URL/models" > /dev/null; then
+      "$BIN/stockmark-server.sh" > "$WORK/stockmark.log" 2>&1 ||
+        fail "no Stockmark-OCR server at $STOCKMARK_URL and bin/stockmark-server.sh failed (set STOCKMARK_URL, or SKIP_STOCKMARK=1)"
+      STARTED=1
+    fi
+    "$PY" "$BIN/stockmark-read.py" "$ORIGINAL" "$WORK/stockmark" --url "$STOCKMARK_URL/chat/completions" \
+      >> "$WORK/stockmark.log" 2>&1 || fail "Stockmark-OCR failed; see $WORK/stockmark.log"
+    [ -z "$STARTED" ] || "$BIN/stockmark-server.sh" stop
+    touch "$WORK/stockmark.done"
+  fi
+  STOCK_ARGS="--stockmark-dir $WORK/stockmark"
+fi
+
 # Back-matter catalogs are left out of both reviews (detected, plus WORK/skip-pages.txt).
 SKIP_ARGS=--skip-catalog
 [ ! -e "$WORK/skip-pages.txt" ] || SKIP_ARGS="$SKIP_ARGS --skip-pages $(tr -d ' \n' < "$WORK/skip-pages.txt")"
@@ -192,7 +220,7 @@ if [ -z "$GLOSSARY" ]; then
   VOICING_LLM=
   [ "$USE_JUDGE" = off ] ||
     VOICING_LLM="--llm-url $LLM_URL/chat/completions --llm-model $LLM_MODEL --llm-history $WORK/voicing-llm.tsv"
-  KEY=$(inputs_key "$WORK/voicing-human.tsv" "$WORK/margin.tsv" "$WORK/stages" "$WORK/skip-pages.txt")skip-catalog,line-joins,reread-all,fix-review,save-path,fix-group,save-cmd,chains,machine,margins,both-places,weak-sum,joined,joined-decided,joined-page,llm$VOICING_LLM
+  KEY=$(inputs_key "$WORK/voicing-human.tsv" "$WORK/margin.tsv" "$WORK/stages" "$WORK/skip-pages.txt")skip-catalog,line-joins,reread-all,fix-review,save-path,fix-group,save-cmd,chains,machine,margins,both-places,weak-sum,joined,joined-decided,joined-page,llm,stockmark-hira$STOCK_ARGS$VOICING_LLM
   if [ ! -e "$VOICING_GLOSSARY" ] || [ ! -e "$WORK/machine/voicing-glossary.tsv" ] ||
      [ "$(cat "$WORK/voicing.key" 2>/dev/null)" != "$KEY" ]; then
     echo "[$(date +%T)] voicing"
@@ -200,14 +228,14 @@ if [ -z "$GLOSSARY" ]; then
       fail "no LLM server at $LLM_URL (start llama-server, set LLM_URL, or SKIP_JUDGE=1)"
     # shellcheck disable=SC2086
     "$PY" "$BIN/build-voicing-review.py" "$ORIGINAL" "$WORK/ocr" "$REVIEW-voicing" --ocr-stem "$OCR_STEM" \
-      --recognized "$WORK/margin.tsv" $YOMI_ARGS $SKIP_ARGS --auto-crop --device "$DEVICE" $VOICING_LLM \
+      --recognized "$WORK/margin.tsv" $YOMI_ARGS $STOCK_ARGS $SKIP_ARGS --auto-crop --device "$DEVICE" $VOICING_LLM \
       --human "$WORK/voicing-human.tsv" --glossary-out "$VOICING_GLOSSARY" \
       --corrections-out "$WORK/voicing-corrections.tsv" --machine-out "$WORK/machine" \
       --title "$TITLE 濁点・半濁点レビュー" > "$WORK/voicing.log" 2>&1 ||
       fail "voicing step failed; see $WORK/voicing.log"
     echo "$KEY" > "$WORK/voicing.key"
   fi
-  grep -E '^[0-9]+組|^corrections:|^warning:' "$WORK/voicing.log" || true
+  grep -E '^[0-9]+組|^corrections:|^warning:|^Stockmark' "$WORK/voicing.log" || true
 fi
 
 if [ -n "${VOCAB_FROM:-}" ]; then

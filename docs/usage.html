@@ -333,6 +333,14 @@ href="progress.html">作業記録</a>
 <td><code>vendor/.venv-yomitoku/bin/yomitoku</code></td>
 </tr>
 <tr>
+<td>Stockmark-OCR</td>
+<td>パ／バの段の第3の読み。Docker と
+<code>vllm/vllm-openai:v0.26.0</code>
+イメージが要る。サーバーが動いていなければ
+<code>bin/stockmark-server.sh</code>
+で自動で立て、読み終えたら止める（約6GBのVRAMを使い、ローカルLLMと同時には載らないため）</td>
+</tr>
+<tr>
 <td>ローカルLLM</td>
 <td>llama-server（OpenAI互換）を <code>http://127.0.0.1:8080/v1</code>
 で起動しておく。既定モデルは
@@ -362,8 +370,8 @@ Git に入らない。人の判定 TSV など一部だけは <code>.gitignore</c
 <div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="va">SOURCE</span><span class="op">=</span>0101-20150604111029956_check.pdf</span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="va">NDLOCR_DEVICE</span><span class="op">=</span>cuda <span class="ex">bin/build-searchable-book.sh</span> <span class="st">&quot;</span><span class="va">$SOURCE</span><span class="st">&quot;</span> hoshi-wo-tsugu-mono</span></code></pre></div>
 <ul>
-<li>初回は OCR（NDLOCR-Lite）→ 余白つき再認識 → YomiToku → パ／バ →
-判断モデル → 文字層 → 書誌設定 → 機械処理のみの版 →
+<li>初回は OCR（NDLOCR-Lite）→ 余白つき再認識 → YomiToku → Stockmark-OCR
+→ パ／バ → 判断モデル → 文字層 → 書誌設定 → 機械処理のみの版 →
 抜き取り検査、の順に全部走る。</li>
 <li>最後にレビュー画面の場所と、まだ人が見ていない箇所の数が出る。</li>
 <li>済んだ段は飛ばす。パ／バ・判断モデル・文字層は、入力の中身が変わったときだけ作り直す。</li>
@@ -396,6 +404,11 @@ Git に入らない。人の判定 TSV など一部だけは <code>.gitignore</c
 <tr>
 <td><code>SKIP_YOMITOKU=1</code> / <code>SKIP_JUDGE=1</code></td>
 <td>その段を使わない（最初の実行で決まり、あとから変えられない）</td>
+</tr>
+<tr>
+<td><code>SKIP_STOCKMARK=1</code></td>
+<td>パ／バの段に Stockmark-OCR
+を使わない（いつでも変えられる。変えるとパ／バの段から作り直す）</td>
 </tr>
 <tr>
 <td><code>UPGRADE=1</code></td>
@@ -623,6 +636,13 @@ VLM（画像）と <code>margin.tsv</code> の別の読みで確かめる。結�
 <td>llama-server を起動するか、<code>LLM_URL</code>
 を合わせる。使わないなら
 <code>SKIP_JUDGE=1</code>（最初の実行のみ）</td>
+</tr>
+<tr>
+<td><code>no Stockmark-OCR server at …</code></td>
+<td>Docker と NVIDIA Container Toolkit
+を確認する（<code>docker logs stockmark-ocr</code>）。VRAMが足りなければ
+<code>STOCKMARK_GPU_UTIL</code> を調整。使わないなら
+<code>SKIP_STOCKMARK=1</code></td>
 </tr>
 <tr>
 <td><code>OCR fell back to the CPU</code></td>

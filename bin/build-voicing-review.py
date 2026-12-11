@@ -5,8 +5,9 @@ Run with .venv-ndl/bin/python. The NDLOCR-Lite text is what
 bin/build-searchable-book.sh places (margin30 for lines >= --min-height,
 --fix-dashes, --fix-brackets). A pair of katakana words that differ by one
 バ行/パ行 kana is a candidate when both forms occur in the book (as in
-bin/auto-variant-glossary.py), or when YomiToku (--yomitoku-dir) reads the
-other form on the same page.
+bin/auto-variant-glossary.py), or when YomiToku (--yomitoku-dir) or
+Stockmark-OCR (--stockmark-dir, bin/stockmark-read.py) reads the other form on
+the same page.
 
 --auto-crop re-reads every occurrence cropped from the page at full
 resolution with the NDLOCR-Lite recognizers (the line-wide read shrinks the
@@ -41,8 +42,23 @@ when it is a one-kana variant of a chosen term, so --fix-variants leaves it.
 An older --human file in glossary form (term, variants, note keep:a/b) is read
 as pair choices too.
 
+Hiragana (ぼつん/ぽつん, 火ぶくれ) are not words of pairs. With --stockmark-dir and
+--auto-crop, each hiragana バ行/パ行 kana that Stockmark-OCR reads with the
+other mark (aligned over the page) is scored on a crop of the kana with two
+characters on each side (stockmark_places): a margin of STRONG or more for
+Stockmark's mark fixes it ('stockmark-margin'), one as strong for NDL's keeps
+it, and with --llm-url a weaker one is asked as the pairs are ('stockmark-llm');
+a weak one whose twin in a repeated word (ばらばら) was fixed by image follows
+it ('stockmark-twin').
+On the 46 places of five reviewed books where Stockmark-OCR and the finished
+text differed, the image margin fixed 25 of the 32 the text had wrong and
+overruled none of the 13 it had right (docs/ocr-engines.md). Stockmark-OCR's
+own text never goes in: it rewrites wording and modernizes old kanji. Places
+left undecided keep NDL's read and are listed in the log.
+
 usage: bin/build-voicing-review.py PDF OCR_DIR OUT_DIR --ocr-stem STEM
-         [--recognized margin.tsv] [--yomitoku-dir DIR] [--auto-crop --device cuda]
+         [--recognized margin.tsv] [--yomitoku-dir DIR] [--stockmark-dir DIR]
+         [--auto-crop --device cuda]
          [--human pairs.tsv] [--glossary-out glossary.tsv] [--title NAME]
 """
 
@@ -66,8 +82,10 @@ from PIL import ImageDraw
 from text_layer_utils import catalog_pages, fix_brackets, fix_dashes, line_joins, margin_text, parse_pages
 
 TOKEN = re.compile(r"(?<![ァ-ヴー])(?![ァィゥェォッャュョヮヵヶー])[ァ-ヴ][ァ-ヴー]*")  # no ー or small kana first
-VOICED = set('バビブベボパピプペポ')
-VOICING = str.maketrans('バビブベボパピプペポ', 'パピプペポバビブベボ')
+HIRA_VOICED = set('ばびぶべぼぱぴぷぺぽ')
+VOICED = set('バビブベボパピプペポ') | HIRA_VOICED
+VOICING = str.maketrans('バビブベボパピプペポばびぶべぼぱぴぷぺぽ', 'パピプペポバビブベボぱぴぷぺぽばびぶべぼ')
+HIRAGANA = re.compile('[ぁ-ゖ]')
 WS = re.compile(r'\s+')
 
 
@@ -115,7 +133,16 @@ def load_yomitoku(directory):
     return pages
 
 
-def find_pairs(lines, yomitoku, min_length):
+def load_stockmark(directory):
+    """{page: text} from bin/stockmark-read.py (OUT/pNNNN.json), spaces removed."""
+    spec = importlib.util.spec_from_file_location('stockmark_read', Path(__file__).resolve().parent / 'stockmark-read.py')
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return {int(path.stem[1:]): WS.sub('', module.page_text(path.read_text()))
+            for path in directory.glob('p[0-9]*.json')}
+
+
+def find_pairs(lines, yomitoku, min_length, stockmark=None):
     occurrences = defaultdict(list)  # word -> [(line index, start, end)]
     for index, line in enumerate(lines):
         text = line['text']
@@ -133,11 +160,14 @@ def find_pairs(lines, yomitoku, min_length):
         for other in variants(word):
             key = tuple(sorted((word, other)))
             if other in occurrences and len(word) >= min_length:
-                pairs.setdefault(key, {'yomi': {}})
+                pairs.setdefault(key, {'yomi': {}, 'stock': {}})
             for index, start, end in places:
-                text = yomitoku.get(lines[index]['page'])
-                if text and word not in text and other in text:
-                    pairs.setdefault(key, {'yomi': {}})['yomi'][(index, start)] = other
+                for source, pages in (('yomi', yomitoku), ('stock', stockmark or {})):
+                    text = pages.get(lines[index]['page'])
+                    if text and word not in text and other in text:
+                        pairs.setdefault(key, {'yomi': {}, 'stock': {}})[source][(index, start)] = other
+    for info in pairs.values():
+        info.setdefault('stock', {})
     return occurrences, pairs
 
 
@@ -267,7 +297,7 @@ def margin_decide(key, occurrences, margins):
     return winner, note
 
 
-LLM_PROMPT = """次のA・Bは、小説をOCRで読み取った同じ箇所です。カタカナ語1語の濁点・半濁点だけが違います。
+LLM_PROMPT = """次のA・Bは、小説をOCRで読み取った同じ箇所です。{what}の濁点・半濁点だけが違います。
 OCRは「バ」と「パ」のような濁点・半濁点をよく読み違えます。日本語の文章として自然で正しい方を、AかBの1文字だけで答えてください。
 
 A: {a}
@@ -305,9 +335,9 @@ class LlmVoicing:
                                 for r in csv.DictReader(handle, delimiter='\t', quoting=csv.QUOTE_NONE)}
         self.asked = 0
 
-    def ask(self, first, second):
+    def ask(self, first, second, what='カタカナ語1語'):
         if (first, second) not in self.answers:
-            answer = self.module.ask(self.url, self.model, LLM_PROMPT.format(a=first, b=second))
+            answer = self.module.ask(self.url, self.model, LLM_PROMPT.format(what=what, a=first, b=second))
             self.answers[(first, second)] = answer
             self.asked += 1
             if self.history:
@@ -320,22 +350,22 @@ class LlmVoicing:
                     writer.writerow([first, second, answer])
         return self.answers[(first, second)]
 
-    def choose(self, lines, place, key):
+    def choose(self, lines, place, key, what='カタカナ語1語'):
         """The spelling the LLM picks in both orders, or None."""
         a, b = key
         text = passages(lines, place, key)
-        one = {'A': a, 'B': b}.get(self.ask(text[a], text[b]))
-        two = {'A': b, 'B': a}.get(self.ask(text[b], text[a]))
+        one = {'A': a, 'B': b}.get(self.ask(text[a], text[b], what))
+        two = {'A': b, 'B': a}.get(self.ask(text[b], text[a], what))
         return one if one and one == two else None
 
 
-def llm_place(key, place, word, margins, lines, llm):
+def llm_place(key, place, word, margins, lines, llm, what='カタカナ語1語'):
     """The spelling the LLM picks at place (NDL read word there), or None: both
     orders must agree and the weak image margin (LEAN or more) must not lean
     the other way."""
     a, b = key
     k = next(i for i in range(len(a)) if a[i] != b[i])
-    answer = llm.choose(lines, place, key)
+    answer = llm.choose(lines, place, key, what)
     m = margins.get(place, {}).get(k)
     if answer and m and abs(m) >= LEAN and answer != (word if m > 0 else (b if word == a else a)):
         return None
@@ -379,23 +409,149 @@ def place_fixes(key, occurrences, margins, lines, llm):
     return fixes
 
 
+def stockmark_places(lines, stockmark):
+    """{(line index, k): kana} for each hiragana バ行/パ行 kana k of the NDL text
+    that Stockmark-OCR reads with the other mark: the page's lines (spaces
+    removed, NFKC per character) aligned to its page text, one-for-one
+    replacements only."""
+    by_page = defaultdict(list)
+    for index, line in enumerate(lines):
+        by_page[line['page']].append(index)
+    out = {}
+    for page, indexes in by_page.items():
+        theirs = stockmark.get(page)
+        if not theirs:
+            continue
+        ours, owner = [], []
+        for index in indexes:
+            for k, ch in enumerate(lines[index]['text']):
+                if not ch.isspace():
+                    for c in unicodedata.normalize('NFKC', ch):
+                        ours.append(c)
+                        owner.append((index, k))
+        theirs = unicodedata.normalize('NFKC', theirs)
+        matcher = difflib.SequenceMatcher(None, ours, theirs, autojunk=False)
+        for op, i1, i2, j1, j2 in matcher.get_opcodes():
+            if op != 'replace' or i2 - i1 != j2 - j1:
+                continue
+            for i, j in zip(range(i1, i2), range(j1, j2)):
+                if ours[i] in HIRA_VOICED and ours[i].translate(VOICING) == theirs[j]:
+                    out[owner[i]] = theirs[j]
+    return out
+
+
+def hiragana_span(text, k):
+    """(start, end) around text[k]: the run of hiragana it is in, up to two
+    characters on each side, so a fix reads as a word (ぼつん→ぽつん)."""
+    start, end = k, k + 1
+    while start > k - 2 and start > 0 and HIRAGANA.match(text[start - 1]):
+        start -= 1
+    while end < k + 3 and end < len(text) and HIRAGANA.match(text[end]):
+        end += 1
+    return start, end
+
+
+def stockmark_fixes(lines, places, pdf, device, llm):
+    """({place: (spelling, source)}, notes) for the hiragana places Stockmark-OCR
+    reads with the other mark (stockmark_places). The kana with two characters
+    on each side is cut from the page and scored as in crop_readings (positive:
+    NDL's mark): STRONG or more against NDL fixes it ('stockmark-margin'),
+    STRONG or more for NDL keeps it, and a weaker one goes to the LLM as a pair
+    place does (llm_place, 'stockmark-llm'). A place still open whose twin in a
+    repeated word (ばらばら, ぺんぺん: the same kana two or three characters
+    away) was fixed by image to the same mark follows it ('stockmark-twin').
+    Fixes of one word, or closer than the four characters of context a
+    correction carries, are joined into one place. A place nothing settles keeps
+    NDL's read and is noted."""
+    sensitivity, models = recognizers(device)
+    by_page = defaultdict(list)
+    for (index, k), to in sorted(places.items()):
+        by_page[lines[index]['page']].append((index, k, to))
+    decided, margins, notes = {}, {}, []  # (index, k) -> (kana, source)
+    document = pypdfium2.PdfDocument(str(pdf))
+    for page, items in sorted(by_page.items()):
+        image = np.array(document[page - 1].render(scale=300 / 72).to_pil().convert('RGB'))
+        for index, k, to in items:
+            text = lines[index]['text']
+            lo, hi = max(0, k - 2), min(len(text), k + 3)
+            crop = word_crop(image, lines[index], lo, hi)
+            margins[(index, k)] = voicing_margins(models, crop, text[lo:hi]).get(k - lo) if crop.size else None
+    document.close()
+    open_places = []
+    for (index, k), to in sorted(places.items()):
+        m = margins[(index, k)]
+        if m is not None and m <= -STRONG:
+            decided[(index, k)] = (to, 'stockmark-margin')
+        elif m is None or m < STRONG:
+            open_places.append((index, k, to))
+    for index, k, to in open_places:
+        text = lines[index]['text']
+        m = margins[(index, k)]
+        twin = any(decided.get((index, k + d)) == (to, 'stockmark-margin') and text[k + d] == text[k]
+                   for d in (-3, -2, 2, 3) if 0 <= k + d < len(text))
+        if twin:
+            decided[(index, k)] = (to, 'stockmark-twin')
+            continue
+        start, end = hiragana_span(text, k)
+        word = text[start:end]
+        other = word[:k - start] + to + word[k - start + 1:]
+        if llm:
+            key = tuple(sorted((word, other)))
+            place = (index, start, end)
+            answer = llm_place(key, place, word, {place: {k - start: m}} if m is not None else {}, lines, llm,
+                               what='1文字')
+            if answer == other:
+                decided[(index, k)] = (to, 'stockmark-llm')
+                continue
+        notes.append(f'{lines[index]["page"]}:{lines[index]["line_id"]} {word}→{other} (margin {m})')
+    # One place per word: spans that overlap in a line are joined.
+    fixes = {}
+    by_line = defaultdict(list)
+    for (index, k), value in sorted(decided.items()):
+        by_line[index].append((k, value))
+    for index, items in by_line.items():
+        text = lines[index]['text']
+        groups = []
+        for k, (to, source) in items:
+            start, end = hiragana_span(text, k)
+            # Corrections carry four characters of context on each side, so
+            # fixes closer than that would break each other's context.
+            if groups and start < groups[-1][1] + 4:
+                groups[-1][1] = max(groups[-1][1], end)
+                groups[-1][2].append((k, to, source))
+            else:
+                groups.append([start, end, [(k, to, source)]])
+        for start, end, changes in groups:
+            word = list(text[start:end])
+            for k, to, _ in changes:
+                word[k - start] = to
+            sources = {source for _, _, source in changes}
+            source = 'stockmark-llm' if 'stockmark-llm' in sources else (
+                'stockmark-margin' if 'stockmark-margin' in sources else 'stockmark-twin')
+            fixes[(index, start, end)] = (''.join(word), source)
+    return fixes, notes
+
+
 def base(word):
     """The word with dakuten and handakuten removed (バルブ, パルプ -> ハルフ)."""
     return ''.join(unicodedata.normalize('NFD', ch)[0] for ch in word)
 
 
-def agreed_fixes(occurrences, readings, yomitoku, lines, settled):
-    """{place: spelling} where the word-crop re-read and YomiToku agree on another
-    spelling that differs from NDL's only in dakuten/handakuten. Places of
-    pairs already settled (auto or human) are left to the glossary."""
+def agreed_fixes(occurrences, readings, yomitoku, lines, settled, stockmark=None):
+    """{place: spelling} where the word-crop re-read and YomiToku (or
+    Stockmark-OCR) agree on another spelling that differs from NDL's only in
+    dakuten/handakuten. Places of pairs already settled (auto or human) are
+    left to the glossary."""
     fixes = {}
     for word, places in occurrences.items():
         for place in places:
             if place in settled:
                 continue
-            page_text = yomitoku.get(lines[place[0]]['page'], '')
+            page = lines[place[0]]['page']
+            witnesses = (yomitoku.get(page, ''), (stockmark or {}).get(page, ''))
             for token in TOKEN.findall(readings.get(place, '')):
-                if token != word and len(token) == len(word) and base(token) == base(word) and token in page_text:
+                if (token != word and len(token) == len(word) and base(token) == base(word)
+                        and any(token in text for text in witnesses)):
                     fixes[place] = token
                     break
     return fixes
@@ -560,7 +716,7 @@ def glossary_rows(decisions, sources, occurrences):
 
 def pick_examples(pair, info, occurrences, limit):
     chosen = [(index, start, end) for word in pair for index, start, end in occurrences.get(word, [])
-              if (index, start) in info['yomi']][:limit - 2]
+              if (index, start) in info['yomi'] or (index, start) in info['stock']][:limit - 2]
     pools = [[o for o in occurrences.get(word, []) if o not in chosen] for word in pair]
     while len(chosen) < limit and any(pools):
         for pool in pools:
@@ -721,6 +877,7 @@ def main():
     parser.add_argument('--column', default='margin30')
     parser.add_argument('--min-height', type=int, default=400)
     parser.add_argument('--yomitoku-dir', type=Path, help='yomitoku -f json output for the same PDF')
+    parser.add_argument('--stockmark-dir', type=Path, help='bin/stockmark-read.py output for the same PDF')
     parser.add_argument('--min-length', type=int, default=3,
                         help='shortest word for pairs found only inside the NDL text')
     parser.add_argument('--examples', type=int, default=6)
@@ -749,7 +906,8 @@ def main():
     if skip:
         print(f'pages left out: {",".join(map(str, sorted(skip)))}')
     yomitoku = load_yomitoku(args.yomitoku_dir) if args.yomitoku_dir else {}
-    occurrences, pairs = find_pairs(lines, yomitoku, args.min_length)
+    stockmark = load_stockmark(args.stockmark_dir) if args.stockmark_dir else {}
+    occurrences, pairs = find_pairs(lines, yomitoku, args.min_length, stockmark)
     human = load_human(args.human)
     fix_verdicts = {k[1]: human.pop(k) for k in [k for k in human if k[0] == 'fix:']}
     # Candidates only change with the code (e.g. words split over a line break
@@ -758,6 +916,7 @@ def main():
     for key in unknown:
         print(f'warning: human choice for a pair that is no longer a candidate: {"/".join(key)} -> {human.pop(key)}')
     auto, notes, fixes, both_fixes, auto_source = {}, {}, {}, {}, {}
+    hira_fixes = {}
     joins, join_margins = [], {}
     def fix_id(place, to):
         index, start, end = place
@@ -785,7 +944,14 @@ def main():
         agreed, fixes = {}, {}
         if args.auto_crop:
             agreed = {place: (to, 'auto-agree')
-                      for place, to in agreed_fixes(occurrences, readings, yomitoku, lines, settled).items()}
+                      for place, to in agreed_fixes(occurrences, readings, yomitoku, lines, settled,
+                                                    stockmark).items()}
+            # The same goes for a hiragana fix within four characters of another fix.
+            taken = defaultdict(list)
+            for index, start, end in agreed:
+                taken[index].append((start, end))
+            agreed.update({place: fix for place, fix in hira_fixes.items()
+                           if all(place[1] >= e + 4 or place[2] + 4 <= s for s, e in taken[place[0]])})
             for key, places in both_fixes.items():
                 if decisions.get(key) == 'both':  # a person's "both" too
                     agreed.update(places)
@@ -850,6 +1016,14 @@ def main():
         # are scored as one word instead.
         joins = joined_words(lines)
         join_margins = joined_margins(lines, joins, args.pdf, args.device)
+        if stockmark:
+            hira_places = stockmark_places(lines, stockmark)
+            hira_fixes, hira_notes = stockmark_fixes(lines, hira_places, args.pdf, args.device, llm)
+            print(f'Stockmark hiragana: {len(hira_places)} places read with the other mark, '
+                  f'{len(hira_fixes)} words fixed ({Counter(s for _, s in hira_fixes.values())}), '
+                  f'{len(hira_notes)} undecided')
+            for note in hira_notes:
+                print(f'stockmark undecided: {note}')
         if llm:
             print(f'LLM: {sum(1 for k in pairs if auto_source[k] == "llm")} pairs without a strong place, '
                   f'{sum(1 for k in pairs if auto_source[k] == "llm" and auto[k])} decided; {llm.asked} questions asked now')
@@ -864,6 +1038,7 @@ def main():
           f'{sources_count["auto-margin"]} at strong places of pairs that are both words, '
           f'{sources_count["llm"]} by the LLM in pairs that are both words, '
           f'{sources_count["joined"]} in words over a line break, '
+          f'{sources_count["stockmark-margin"] + sources_count["stockmark-twin"] + sources_count["stockmark-llm"]} hiragana words read otherwise by Stockmark-OCR, '
           f'{sources_count["human"]} from "both wrong" choices, {sources_count["chain"]} through chains of choices')
     if args.glossary_out:
         write_glossary(args.glossary_out, decisions, sources)
@@ -873,7 +1048,7 @@ def main():
         m_decisions, m_sources, _, _, m_fixes = choose({}, {})
         write_corrections(args.machine_out / 'voicing-corrections.tsv', m_fixes)
         write_glossary(args.machine_out / 'voicing-glossary.tsv', m_decisions, m_sources)
-    order = sorted(pairs, key=lambda k: (-len(pairs[k]['yomi']),
+    order = sorted(pairs, key=lambda k: (-len(pairs[k]['yomi']) - len(pairs[k]['stock']),
                                          -sum(len(occurrences.get(w, [])) for w in k), k))
     examples = {key: pick_examples(key, pairs[key], occurrences, args.examples) for key in order}
     # Automatic fixes are shown after the pairs, one item per word, to keep or reject.
@@ -919,8 +1094,12 @@ def main():
         pages = sorted({lines[index]['page'] for index, _, _ in places})
         sections.append(
             f'<section id="s{n}" class="fix"><h2>#{n + 1} 自動修正 {html.escape(word)} → {html.escape(to)}'
-            f'（{len(places)}か所）{"【LLM】" if "llm" in fix_sources[word_key] else ""}</h2><p>'
-            + ('両方の語が本に出る組で、LLMが前後の文からNDLと違う綴りを選んだので直した。'
+            f'（{len(places)}か所）{"【LLM】" if fix_sources[word_key] & {"llm", "stockmark-llm"} else ""}'
+            f'{"【Stockmark】" if fix_sources[word_key] & {"stockmark-margin", "stockmark-twin", "stockmark-llm"} else ""}</h2><p>'
+            + ('Stockmark-OCRが別の濁点・半濁点に読んだひらがな。前後2字ごと切り出した画像の差が'
+               'はっきりしているか、LLMが前後の文からその綴りを選んだので直した。'
+               if fix_sources[word_key] <= {'stockmark-margin', 'stockmark-twin', 'stockmark-llm'} else
+               '両方の語が本に出る組で、LLMが前後の文からNDLと違う綴りを選んだので直した。'
                if fix_sources[word_key] == {'llm'} else
                '行（ページ）をまたぐ語の片割れ。前後の行の切り出しをつないで読み直し、画像の差がはっきりしているか、'
                '組の判定か本の中に1語として出る綴りの向きに傾いたので直した。'
@@ -945,9 +1124,11 @@ def main():
             line = lines[index]
             word = line['text'][start:end]
             other = pairs[key]['yomi'].get((index, start))
+            theirs = pairs[key]['stock'].get((index, start))
             caption = (f'{line["page"]}ページ<br>NDL: {html.escape(word)}'
-                       + (f'<br>YomiToku: {html.escape(other)}' if other else ''))
-            figures.append(f'<figure class="{"disagree" if other else ""}">'
+                       + (f'<br>YomiToku: {html.escape(other)}' if other else '')
+                       + (f'<br>Stockmark: {html.escape(theirs)}' if theirs else ''))
+            figures.append(f'<figure class="{"disagree" if other or theirs else ""}">'
                            f'<img src="img/{n}-{k}-thumb.jpg"><img src="img/{n}-{k}-line.jpg">'
                            f'<img src="img/{n}-{k}-zoom.jpg"><figcaption>{caption}</figcaption></figure>')
         decided = auto.get(key)
@@ -963,15 +1144,16 @@ def main():
         else:
             rest_note = ''
         sections_pairs.append(f'<section id="s{n}"><h2>#{n + 1} {html.escape(a)}（{ca}）／{html.escape(b)}（{cb}）'
-                        f'{("【LLM】" if auto_source.get(key) == "llm" else "【自動】") if decided else ""}</h2><p>YomiTokuと割れた箇所: {len(pairs[key]["yomi"])}。{html.escape(notes.get(key, ""))}{rest_note}</p>'
+                        f'{("【LLM】" if auto_source.get(key) == "llm" else "【自動】") if decided else ""}</h2><p>YomiTokuと割れた箇所: {len(pairs[key]["yomi"])}、Stockmarkと割れた箇所: {len(pairs[key]["stock"])}。{html.escape(notes.get(key, ""))}{rest_note}</p>'
                         f'<div class="opts">{options} <a href="#" class="go" data-n="{n}">次の未確認へ ↓</a></div>'
                         f'<div class="ex">{"".join(figures)}</div></section>')
     data.extend(fix_data)
     auto_count = sum(1 for k in order if auto.get(k))
     llm_count = sum(1 for k in order if auto.get(k) and auto_source.get(k) == 'llm')
-    summary = (f'{len(order)}組。うちYomiTokuと割れた組 {sum(bool(pairs[k]["yomi"]) for k in order)}。'
+    summary = (f'{len(order)}組。うちYomiTokuと割れた組 {sum(bool(pairs[k]["yomi"]) for k in order)}、'
+               f'Stockmarkと割れた組 {sum(bool(pairs[k]["stock"]) for k in order)}。'
                f'自動判定 {auto_count}組（うちLLM {llm_count}組、両方 {sum(1 for k in order if auto.get(k) == "both")}組）、人の選択 {len(human)}組、どちらもない {sum(1 for k in order if not auto.get(k) and k not in human)}組。'
-               f'自動修正 {sum(len(p) for _, p in fix_items)}か所・{fix_count}語（最後に並ぶ）。本文の行 {len(lines)}、YomiTokuのページ {len(yomitoku)}。')
+               f'自動修正 {sum(len(p) for _, p in fix_items)}か所・{fix_count}語（最後に並ぶ）。本文の行 {len(lines)}、YomiTokuのページ {len(yomitoku)}、Stockmarkのページ {len(stockmark)}。')
     toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.output.resolve()), quote=True)
     (args.output / 'index.html').write_text(PAGE.format(
         title=html.escape(args.title), toc=toc, summary=summary, sections='\n'.join(sections_pairs + sections),

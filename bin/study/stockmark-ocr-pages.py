@@ -5,8 +5,7 @@ Stockmark-OCR (stockmark/Stockmark-OCR, 0.8B, Qwen3.5 base, Apache-2.0) takes
 one page image and the fixed prompt "STMK OCR" and writes JSON blocks
 ({"page": [{"class", "bbox", "contents", "order"}]}); a bbox is a block, not a
 line, so its text cannot go into the text layer as it is. Each page is sent to
-an OpenAI-compatible server (vLLM, see docs/ocr-engines.md), resized like the
-official stockmark_ocr_client.py (smart_resize, factor 32, 2.5-3.6 MP, PNG),
+an OpenAI-compatible server (bin/stockmark-server.sh) by bin/stockmark-read.py,
 and the reply is kept in OUT/pNNNN.json (copyrighted text: keep it under work/).
 
 Scoring: every proofread line (WORK/proofread-human.tsv) is matched against
@@ -25,21 +24,13 @@ usage: bin/study/stockmark-ocr-pages.py SOURCE.pdf WORK OUT [--diff out.tsv]
   Without --pages, the pages of the proofread lines are read.
 """
 import argparse
-import base64
 import csv
 import importlib.util
-import io
 import json
-import math
-import re
-import subprocess
 import sys
 import time
-import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-
-from PIL import Image
 
 HERE = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location('score_ocr_engines', HERE / 'score-ocr-engines.py')
@@ -47,56 +38,10 @@ score = importlib.util.module_from_spec(spec)
 sys.path.insert(0, str(HERE.parent))
 spec.loader.exec_module(score)
 
-MIN_PIXELS, MAX_PIXELS, FACTOR = 2_500_000, 3_600_000, 32
-PROMPT = 'STMK OCR'
-IM_END_ID = 248046
+spec = importlib.util.spec_from_file_location('stockmark_read', HERE.parent / 'stockmark-read.py')
+reader = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(reader)
 STAGES = ['raw', 'margin', 'judged', 'final']
-
-
-def smart_resize(h, w):
-    """As in the official client: the training-side Qwen smart_resize."""
-    hb, wb = round(h / FACTOR) * FACTOR, round(w / FACTOR) * FACTOR
-    if hb * wb > MAX_PIXELS:
-        beta = math.sqrt(h * w / MAX_PIXELS)
-        hb = max(FACTOR, math.floor(h / beta / FACTOR) * FACTOR)
-        wb = max(FACTOR, math.floor(w / beta / FACTOR) * FACTOR)
-    elif hb * wb < MIN_PIXELS:
-        beta = math.sqrt(MIN_PIXELS / (h * w))
-        hb = math.ceil(h * beta / FACTOR) * FACTOR
-        wb = math.ceil(w * beta / FACTOR) * FACTOR
-    return hb, wb
-
-
-def read_page(pdf, page, url, model, dpi, max_tokens):
-    png = subprocess.run(['pdftoppm', '-f', str(page), '-l', str(page), '-r', str(dpi), '-png', str(pdf)],
-                         capture_output=True, check=True).stdout
-    im = Image.open(io.BytesIO(png)).convert('RGB')
-    hb, wb = smart_resize(im.height, im.width)
-    buf = io.BytesIO()
-    im.resize((wb, hb), Image.LANCZOS).save(buf, 'PNG')
-    body = {
-        'model': model, 'max_tokens': max_tokens, 'temperature': 0.0, 'top_p': 1.0,
-        'repetition_penalty': 1.0, 'stop_token_ids': [IM_END_ID],
-        'chat_template_kwargs': {'enable_thinking': False},
-        'messages': [{'role': 'user', 'content': [
-            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + base64.b64encode(buf.getvalue()).decode()}},
-            {'type': 'text', 'text': PROMPT}]}],
-    }
-    request = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
-    with urllib.request.urlopen(request, timeout=1800) as response:
-        reply = json.load(response)
-    choice = reply['choices'][0]
-    return choice['message']['content'] or '', choice.get('finish_reason'), reply.get('usage', {})
-
-
-def stockmark_text(raw):
-    """Page text in reading order; a reply cut at max_tokens is salvaged by regex."""
-    try:
-        blocks = sorted(json.loads(raw)['page'], key=lambda b: b.get('order', 0))
-        parts = [b.get('contents', '') for b in blocks if b.get('class') != 'figure']
-    except (json.JSONDecodeError, KeyError, TypeError):
-        parts = [json.loads(f'"{m}"') for m in re.findall(r'"contents":\s*"((?:[^"\\]|\\.)*)"', raw)]
-    return re.sub(r'<[^>]+>', '', '\n'.join(parts))
 
 
 def yomitoku_text(work, source, page):
@@ -138,7 +83,7 @@ def main():
         if path.exists():
             return
         start = time.time()
-        raw, finish, usage = read_page(args.pdf, page, args.url, args.model, args.dpi, args.max_tokens)
+        raw, finish, usage = reader.read_page(args.pdf, page, args.url, args.model, args.dpi, args.max_tokens)
         path.write_text(raw)
         note = '' if finish == 'stop' else f' finish={finish}'
         print(f'p{page}: {time.time() - start:.1f}s, {usage.get("completion_tokens")} tokens{note}',
@@ -157,7 +102,7 @@ def main():
     engines = ['stockmark', 'yomitoku'] + STAGES
     texts = {}
     for page in pages:
-        texts[('stockmark', page)] = stockmark_text((args.out / f'p{page:04}.json').read_text())
+        texts[('stockmark', page)] = reader.page_text((args.out / f'p{page:04}.json').read_text())
         texts[('yomitoku', page)] = yomitoku_text(args.work, args.pdf.name, page)
         for stage in STAGES:
             texts[(stage, page)] = ''.join(stage_text.get((stage, page), []))
