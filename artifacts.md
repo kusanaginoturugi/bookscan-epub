@@ -2,6 +2,29 @@
 
 このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「成果物の保管」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
 
+## 一晩の一括処理で14冊（2026-12-13）
+
+`work/batch-20261213/run.sh` が `queue.tsv` の順に `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` を回し、12日23:52から13日7:36までに14冊を機械処理まで通した（1冊24〜46分、失敗0）。『アナンシ号の降下』は『ドリーム・パーク』、『プロテクター』は『時間外世界』、『インフィニティ・リミテッド（上）』は下巻の語を `VOCAB_FROM` で引き継いだ。『夏への扉』は今の手順での作り直し。人のレビューはまだで、完成品は人の判定なしの版。
+
+| 書名 | ページ | パ／バ（自動判定／組） | 判断モデルの割れ | ひらがな未決 | 完成品 | レビュー |
+|---|---|---|---|---|---|---|
+| インフィニティ・リミテッド（上） | 388 | 112／113 | 36 | 8 | [PDF](output/searchable/インフィニティ・リミテッド（上）%20-%20ジェイムズ・P・ホーガン.pdf) | [パ／バ](review/infinity-upper-voicing/index.html)・[判断モデル](review/infinity-upper-judge/index.html)・[抜き取り検査](review/infinity-upper-proofread/index.html) |
+| 量子宇宙干渉機 | 580 | 111／114 | 24 | 11 | [PDF](output/searchable/量子宇宙干渉機%20-%20ジェイムズ・P・ホーガン.pdf) | [パ／バ](review/ryoushi-uchuu-kanshouki-voicing/index.html)・[判断モデル](review/ryoushi-uchuu-kanshouki-judge/index.html)・[抜き取り検査](review/ryoushi-uchuu-kanshouki-proofread/index.html) |
+| ミラー・メイズ（下） | 388 | 116／118 | 37 | 1 | [PDF](output/searchable/ミラー・メイズ（下）%20-%20ジェイムズ・P・ホーガン.pdf) | [パ／バ](review/mirror-maze-ge-voicing/index.html)・[判断モデル](review/mirror-maze-ge-judge/index.html)・[抜き取り検査](review/mirror-maze-ge-proofread/index.html) |
+| 夏への扉 | 356 | 50／50 | 27 | 0 | [PDF](output/searchable/夏への扉%20-%20ロバート・A・ハインライン.pdf) | [パ／バ](review/natsu-e-no-tobira-voicing/index.html)・[判断モデル](review/natsu-e-no-tobira-judge/index.html)・[抜き取り検査](review/natsu-e-no-tobira-proofread/index.html) |
+| 共和国の戦士 | 548 | 106／108 | 43 | 0 | [PDF](output/searchable/共和国の戦士%20-%20スティーヴン・L・ケント.pdf) | [パ／バ](review/kyouwakoku-no-senshi-voicing/index.html)・[判断モデル](review/kyouwakoku-no-senshi-judge/index.html)・[抜き取り検査](review/kyouwakoku-no-senshi-proofread/index.html) |
+| 北壁の死闘 | 420 | 91／95 | 35 | 5 | [PDF](output/searchable/北壁の死闘%20-%20ボブ・ラングレー.pdf) | [パ／バ](review/hokuheki-no-shitou-voicing/index.html)・[判断モデル](review/hokuheki-no-shitou-judge/index.html)・[抜き取り検査](review/hokuheki-no-shitou-proofread/index.html) |
+| ドリーム・パーク | 534 | 109／112 | 55 | 19 | [PDF](output/searchable/ドリーム・パーク%20-%20ラリイ・ニーヴン、スティーヴン・バーンズ.pdf) | [パ／バ](review/dream-park-voicing/index.html)・[判断モデル](review/dream-park-judge/index.html)・[抜き取り検査](review/dream-park-proofread/index.html) |
+| アナンシ号の降下 | 308 | 51／52 | 26 | 3 | [PDF](output/searchable/アナンシ号の降下%20-%20ラリイ・ニーヴン、スティーヴン・バーンズ.pdf) | [パ／バ](review/anansi-gou-no-kouka-voicing/index.html)・[判断モデル](review/anansi-gou-no-kouka-judge/index.html)・[抜き取り検査](review/anansi-gou-no-kouka-proofread/index.html) |
+| 時間外世界 | 436 | 100／103 | 43 | 4 | [PDF](output/searchable/時間外世界%20-%20ラリイ・ニーヴン.pdf) | [パ／バ](review/jikangai-sekai-voicing/index.html)・[判断モデル](review/jikangai-sekai-judge/index.html)・[抜き取り検査](review/jikangai-sekai-proofread/index.html) |
+| プロテクター | 348 | 92／98 | 40 | 5 | [PDF](output/searchable/プロテクター%20-%20ラリイ・ニーヴン.pdf) | [パ／バ](review/protector-voicing/index.html)・[判断モデル](review/protector-judge/index.html)・[抜き取り検査](review/protector-proofread/index.html) |
+| ソラリスの陽のもとに | 324 | 44／44 | 26 | 3 | [PDF](output/searchable/ソラリスの陽のもとに%20-%20スタニスワフ・レム.pdf) | [パ／バ](review/solaris-voicing/index.html)・[判断モデル](review/solaris-judge/index.html)・[抜き取り検査](review/solaris-proofread/index.html) |
+| ハイペリオン（上） | 452 | 107／108 | 86 | 1 | [PDF](output/searchable/ハイペリオン（上）%20-%20ダン・シモンズ.pdf) | [パ／バ](review/hyperion-jo-voicing/index.html)・[判断モデル](review/hyperion-jo-judge/index.html)・[抜き取り検査](review/hyperion-jo-proofread/index.html) |
+| タイム・パトロール | 300 | 52／56 | 47 | 11 | [PDF](output/searchable/タイム・パトロール%20-%20ポール・アンダースン.pdf) | [パ／バ](review/time-patrol-voicing/index.html)・[判断モデル](review/time-patrol-judge/index.html)・[抜き取り検査](review/time-patrol-proofread/index.html) |
+| マイノリティ・リポート | 340 | 59／59 | 30 | 3 | [PDF](output/searchable/マイノリティ・リポート%20-%20フィリップ・K・ディック.pdf) | [パ／バ](review/minority-report-voicing/index.html)・[判断モデル](review/minority-report-judge/index.html)・[抜き取り検査](review/minority-report-proofread/index.html) |
+
+「ひらがな未決」は、Stockmark-OCR が別の濁点・半濁点に読んだひらがなで、画像でもLLMでも決まらなかった箇所（NDLの読みのまま）。作業ファイル（パ／バの辞書・自動修正・判断モデルの反映）は各 `work/searchable/作業名/` にある。
+
 ## 傾き補正込みの4冊（2026-11-10）
 
 `bin/build-searchable-book.sh` で作成。各冊とも、辞書補正なしの完成品と、ローカルLLMで作った濁点・半濁点の辞書で補正した版がある。辞書の判定と見送り理由は `work/searchable/作業名/variant-glossary.tsv`。

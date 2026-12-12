@@ -182,6 +182,8 @@
 <li><a href="#検索可能pdfとレビューの目次"
 id="toc-検索可能pdfとレビューの目次">検索可能PDFとレビューの目次</a>
 <ul>
+<li><a href="#一晩の一括処理で14冊2026-12-13"
+id="toc-一晩の一括処理で14冊2026-12-13">一晩の一括処理で14冊（2026-12-13）</a></li>
 <li><a href="#傾き補正込みの4冊2026-11-10"
 id="toc-傾き補正込みの4冊2026-11-10">傾き補正込みの4冊（2026-11-10）</a></li>
 <li><a href="#困りますファインマンさん2026-12-04"
@@ -246,6 +248,212 @@ href="README.html">README</a>の「成果物の保管」の手順で
 して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（<code>/PageLayout /TwoPageLeft</code>）で、1ページ目をページ全体に合わせて開く（<code>/OpenAction</code>
 の <code>/Fit</code>）設定を持つ。Firefoxでの効き方は<a
 href="docs/progress.html">作業記録</a>のPDFの初期表示設定を参照。</p>
+<h2
+id="一晩の一括処理で14冊2026-12-13">一晩の一括処理で14冊（2026-12-13）</h2>
+<p><code>work/batch-20261213/run.sh</code> が <code>queue.tsv</code>
+の順に <code>NDLOCR_DEVICE=cuda bin/build-searchable-book.sh</code>
+を回し、12日23:52から13日7:36までに14冊を機械処理まで通した（1冊24〜46分、失敗0）。『アナンシ号の降下』は『ドリーム・パーク』、『プロテクター』は『時間外世界』、『インフィニティ・リミテッド（上）』は下巻の語を
+<code>VOCAB_FROM</code>
+で引き継いだ。『夏への扉』は今の手順での作り直し。人のレビューはまだで、完成品は人の判定なしの版。</p>
+<table style="width:100%;">
+<colgroup>
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+<col style="width: 14%" />
+</colgroup>
+<thead>
+<tr>
+<th>書名</th>
+<th>ページ</th>
+<th>パ／バ（自動判定／組）</th>
+<th>判断モデルの割れ</th>
+<th>ひらがな未決</th>
+<th>完成品</th>
+<th>レビュー</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>インフィニティ・リミテッド（上）</td>
+<td>388</td>
+<td>112／113</td>
+<td>36</td>
+<td>8</td>
+<td><a
+href="output/searchable/インフィニティ・リミテッド（上）%20-%20ジェイムズ・P・ホーガン.pdf">PDF</a></td>
+<td><a href="review/infinity-upper-voicing/index.html">パ／バ</a>・<a
+href="review/infinity-upper-judge/index.html">判断モデル</a>・<a
+href="review/infinity-upper-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>量子宇宙干渉機</td>
+<td>580</td>
+<td>111／114</td>
+<td>24</td>
+<td>11</td>
+<td><a
+href="output/searchable/量子宇宙干渉機%20-%20ジェイムズ・P・ホーガン.pdf">PDF</a></td>
+<td><a
+href="review/ryoushi-uchuu-kanshouki-voicing/index.html">パ／バ</a>・<a
+href="review/ryoushi-uchuu-kanshouki-judge/index.html">判断モデル</a>・<a
+href="review/ryoushi-uchuu-kanshouki-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>ミラー・メイズ（下）</td>
+<td>388</td>
+<td>116／118</td>
+<td>37</td>
+<td>1</td>
+<td><a
+href="output/searchable/ミラー・メイズ（下）%20-%20ジェイムズ・P・ホーガン.pdf">PDF</a></td>
+<td><a href="review/mirror-maze-ge-voicing/index.html">パ／バ</a>・<a
+href="review/mirror-maze-ge-judge/index.html">判断モデル</a>・<a
+href="review/mirror-maze-ge-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>夏への扉</td>
+<td>356</td>
+<td>50／50</td>
+<td>27</td>
+<td>0</td>
+<td><a
+href="output/searchable/夏への扉%20-%20ロバート・A・ハインライン.pdf">PDF</a></td>
+<td><a href="review/natsu-e-no-tobira-voicing/index.html">パ／バ</a>・<a
+href="review/natsu-e-no-tobira-judge/index.html">判断モデル</a>・<a
+href="review/natsu-e-no-tobira-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>共和国の戦士</td>
+<td>548</td>
+<td>106／108</td>
+<td>43</td>
+<td>0</td>
+<td><a
+href="output/searchable/共和国の戦士%20-%20スティーヴン・L・ケント.pdf">PDF</a></td>
+<td><a
+href="review/kyouwakoku-no-senshi-voicing/index.html">パ／バ</a>・<a
+href="review/kyouwakoku-no-senshi-judge/index.html">判断モデル</a>・<a
+href="review/kyouwakoku-no-senshi-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>北壁の死闘</td>
+<td>420</td>
+<td>91／95</td>
+<td>35</td>
+<td>5</td>
+<td><a
+href="output/searchable/北壁の死闘%20-%20ボブ・ラングレー.pdf">PDF</a></td>
+<td><a
+href="review/hokuheki-no-shitou-voicing/index.html">パ／バ</a>・<a
+href="review/hokuheki-no-shitou-judge/index.html">判断モデル</a>・<a
+href="review/hokuheki-no-shitou-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>ドリーム・パーク</td>
+<td>534</td>
+<td>109／112</td>
+<td>55</td>
+<td>19</td>
+<td><a
+href="output/searchable/ドリーム・パーク%20-%20ラリイ・ニーヴン、スティーヴン・バーンズ.pdf">PDF</a></td>
+<td><a href="review/dream-park-voicing/index.html">パ／バ</a>・<a
+href="review/dream-park-judge/index.html">判断モデル</a>・<a
+href="review/dream-park-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>アナンシ号の降下</td>
+<td>308</td>
+<td>51／52</td>
+<td>26</td>
+<td>3</td>
+<td><a
+href="output/searchable/アナンシ号の降下%20-%20ラリイ・ニーヴン、スティーヴン・バーンズ.pdf">PDF</a></td>
+<td><a
+href="review/anansi-gou-no-kouka-voicing/index.html">パ／バ</a>・<a
+href="review/anansi-gou-no-kouka-judge/index.html">判断モデル</a>・<a
+href="review/anansi-gou-no-kouka-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>時間外世界</td>
+<td>436</td>
+<td>100／103</td>
+<td>43</td>
+<td>4</td>
+<td><a
+href="output/searchable/時間外世界%20-%20ラリイ・ニーヴン.pdf">PDF</a></td>
+<td><a href="review/jikangai-sekai-voicing/index.html">パ／バ</a>・<a
+href="review/jikangai-sekai-judge/index.html">判断モデル</a>・<a
+href="review/jikangai-sekai-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>プロテクター</td>
+<td>348</td>
+<td>92／98</td>
+<td>40</td>
+<td>5</td>
+<td><a
+href="output/searchable/プロテクター%20-%20ラリイ・ニーヴン.pdf">PDF</a></td>
+<td><a href="review/protector-voicing/index.html">パ／バ</a>・<a
+href="review/protector-judge/index.html">判断モデル</a>・<a
+href="review/protector-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>ソラリスの陽のもとに</td>
+<td>324</td>
+<td>44／44</td>
+<td>26</td>
+<td>3</td>
+<td><a
+href="output/searchable/ソラリスの陽のもとに%20-%20スタニスワフ・レム.pdf">PDF</a></td>
+<td><a href="review/solaris-voicing/index.html">パ／バ</a>・<a
+href="review/solaris-judge/index.html">判断モデル</a>・<a
+href="review/solaris-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>ハイペリオン（上）</td>
+<td>452</td>
+<td>107／108</td>
+<td>86</td>
+<td>1</td>
+<td><a
+href="output/searchable/ハイペリオン（上）%20-%20ダン・シモンズ.pdf">PDF</a></td>
+<td><a href="review/hyperion-jo-voicing/index.html">パ／バ</a>・<a
+href="review/hyperion-jo-judge/index.html">判断モデル</a>・<a
+href="review/hyperion-jo-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>タイム・パトロール</td>
+<td>300</td>
+<td>52／56</td>
+<td>47</td>
+<td>11</td>
+<td><a
+href="output/searchable/タイム・パトロール%20-%20ポール・アンダースン.pdf">PDF</a></td>
+<td><a href="review/time-patrol-voicing/index.html">パ／バ</a>・<a
+href="review/time-patrol-judge/index.html">判断モデル</a>・<a
+href="review/time-patrol-proofread/index.html">抜き取り検査</a></td>
+</tr>
+<tr>
+<td>マイノリティ・リポート</td>
+<td>340</td>
+<td>59／59</td>
+<td>30</td>
+<td>3</td>
+<td><a
+href="output/searchable/マイノリティ・リポート%20-%20フィリップ・K・ディック.pdf">PDF</a></td>
+<td><a href="review/minority-report-voicing/index.html">パ／バ</a>・<a
+href="review/minority-report-judge/index.html">判断モデル</a>・<a
+href="review/minority-report-proofread/index.html">抜き取り検査</a></td>
+</tr>
+</tbody>
+</table>
+<p>「ひらがな未決」は、Stockmark-OCR
+が別の濁点・半濁点に読んだひらがなで、画像でもLLMでも決まらなかった箇所（NDLの読みのまま）。作業ファイル（パ／バの辞書・自動修正・判断モデルの反映）は各
+<code>work/searchable/作業名/</code> にある。</p>
 <h2
 id="傾き補正込みの4冊2026-11-10">傾き補正込みの4冊（2026-11-10）</h2>
 <p><code>bin/build-searchable-book.sh</code>
