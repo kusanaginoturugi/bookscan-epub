@@ -8,6 +8,8 @@ term	occurrences	variants	verified	note
 プログラム	12	ブログラム(3):auto	yes	
 プロジェクト	1	ブロジェクト(1):auto	yes	
 パネル	16	バネル(1):auto	yes	
+プロット	0	ブロット(1):auto	yes	
+プログラマー	0	ブログラマー(1):auto	yes	
 ペンドレイ	2	ベンドレイ(3):auto	yes	
 プラス	3	ブラス(1):auto	yes	
 パターン	9	バターン(1):auto	yes	
@@ -21,7 +23,6 @@ term	occurrences	variants	verified	note
 バーナード	189	パーナード(37):auto	yes	
 ブースター	3	プースター(1):auto	yes	
 バランス	1	パランス(2):auto	yes	
-バン	10	パン(3):auto	yes	
 プレハブ	0	ブレハブ(1):llm	yes	
 シンボル	1	シンポル(1):auto	yes	
 ポロス	1	ボロス(0):auto	yes	
@@ -66,17 +67,21 @@ term	occurrences	variants	verified	note
 ブース	4	プース(0):auto	yes	
 ナプキン	3	ナブキン(2):auto	yes	
 パダウスキー	31	バダウスキー(7):auto	yes	
+プライベート	0	ブライベート(1):llm	yes	
 プリントアウト	1	ブリントアウト(0):auto	yes	
 ロビー	16	ロピー(6):auto	yes	
 ナンバー	1	ナンパー(1):auto	yes	
 プレス	1	ブレス(0):llm	yes	
 ベンチ	1	ペンチ(1):auto	yes	
+パステルカラー	0	バステルカラー(1):llm	yes	
 ベッド	8	ペッド(0):auto	yes	
+アダプター	0	アダブター(1):llm	yes	
 プラスティック	4	ブラスティック(0):auto	yes	
 プライバシー	0	プライパシー(1):auto	yes	
 バスルーム	4	パスルーム(1):auto	yes	
 プロセス	1	ブロセス(0):auto	yes	
 コンベア	0	コンペア(3):auto	yes	
+プティット	0	ブティット(1):llm	yes	
 バックパック	1	バックバック(1):auto	yes	
 チューブ	5	チュープ(1):auto	yes	
 スポーツ	1	スボーツ(1):auto	yes	
@@ -84,6 +89,7 @@ term	occurrences	variants	verified	note
 アブドゥル	2	アプドゥル(1):auto	yes	
 パラドックス	0	バラドックス(1):auto	yes	
 パニック	3	バニック(0):auto	yes	
+プルトニウム	0	ブルトニウム(1):llm	yes	
 ポリネシア	1	ボリネシア(0):auto	yes	
 ベージュ	0	ページュ(1):llm	yes	
 ツーピース	1	ツービース(0):auto	yes	
@@ -103,6 +109,7 @@ term	occurrences	variants	verified	note
 パッド	2	バッド(1):llm	yes	
 ランプ	20	ランブ(2):auto	yes	
 ロープ	0	ローブ(1):auto	yes	
+ポット	0	ボット(1):auto	yes	
 ベイカー	0	ペイカー(1):auto	yes	
 ガンベルト	0	ガンペルト(1):auto	yes	
 バッジ	0	パッジ(1):llm	yes	

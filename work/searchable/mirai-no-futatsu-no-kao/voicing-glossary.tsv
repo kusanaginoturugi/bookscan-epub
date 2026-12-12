@@ -4,6 +4,7 @@ term	occurrences	variants	verified	note
 ベティー	42	ペティー(6):auto	yes	
 プログラミング	24	ブログラミング(0):auto	yes	
 パスコー	48	バスコー(8):auto	yes	
+ゴールポスト	0	ゴールボスト(1):auto	yes	
 キャビン	5	キャピン(1):auto	yes	
 ボス	4	ポス(1):auto	yes	
 ショーブリエ	16	ショープリエ(2):auto	yes	
@@ -33,11 +34,14 @@ term	occurrences	variants	verified	note
 テンポ	1	テンボ(0):auto	yes	
 ソープオペラ	0	ソーブオペラ(1):auto	yes	
 サスペンス	0	サスベンス(1):auto	yes	
+パッケージ	0	バッケージ(1):llm	yes	
+ティーポット	0	ティーボット(1):auto	yes	
 ズボン	3	ズポン(1):auto	yes	
 ストーブ	2	ストープ(1):auto	yes	
 フライパン	4	フライバン(1):auto	yes	
 バリトン	1	パリトン(1):auto	yes	
 タッチボード	4	タッチポード(1):auto	yes	
+プラント	0	ブラント(1):auto	yes	
 ボルト	7	ポルト(3):auto	yes	
 プリンストン	7	ブリンストン(1):auto	yes	
 リバー	1	リパー(0):auto	yes	
@@ -48,6 +52,7 @@ term	occurrences	variants	verified	note
 サピエンス	1	サビエンス(1):auto	yes	
 ペット	2	ベット(0):auto	yes	
 ビール	6	ピール(1):auto	yes	
+パーティー	0	バーティー(1):auto	yes	
 ネパール	0	ネバール(1):auto	yes	
 ピート	5	ビート(0):auto	yes	
 ベッド	5	ペッド(0):auto	yes	
@@ -77,10 +82,11 @@ term	occurrences	variants	verified	note
 ロペス	1	ロベス(0):auto	yes	
 オペレーター	12	オベレーター(1):auto	yes	
 エントロピー	2	エントロビー(0):auto	yes	
-スパルタクス	308	スバルタクス(5):auto	yes	
+スパルタクス	309	スバルタクス(5):auto	yes	
 ハブ	149	ハプ(3):auto	yes	
 ベルフォード	17	ペルフォード(2):auto	yes	
 サブステーション	20	サプステーション(0):auto	yes	
+テレビパッド	0	テレビバッド(1):auto	yes	
 ペテン	2	ベテン(1):auto	yes	
 バレー	0	パレー(1):auto	yes	
 デイブ	1	デイプ(0):auto	yes	
@@ -92,6 +98,7 @@ term	occurrences	variants	verified	note
 スペクトル	1	スベクトル(1):auto	yes	
 ピタリ	2	ビタリ(0):auto	yes	
 プライバシー	1	ブライバシー(0):llm	yes	
+ポカン	0	ボカン(1):auto	yes	
 ベバトロン	0	ベパトロン(1):auto	yes	
 ロープ	0	ローブ(1):auto	yes	
 ドライブ	0	ドライプ(1):auto	yes	

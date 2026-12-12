@@ -1135,9 +1135,21 @@ def main():
     # e.g. after a new voicing glossary) would be dropped silently; stop instead.
     overridden_keys = ({(int(r['page']), int(r['line_id'])) for r in read_tsv(args.overrides)}
                        if args.overrides else set())
+    # A verdict whose result is already in the line (an earlier step, such as the
+    # Stockmark-OCR バ/パ step, made the same fix) is settled, not lost.
+    # The context to the right may itself have been fixed by that step (ただ[ぺ→べ]んぺんと
+    # after ぺんぺん→べんべん), so it is compared without voicing marks.
+    line_text = {(line['page'], line['line_id']): line['text'].replace(' ', '') for line in lines}
+    bare = lambda s: ''.join(c for c in unicodedata.normalize('NFD', s) if c not in '゙゚')
+    def settled(v):
+        text, head = line_text.get((int(v['page']), int(v['line_id'])), ''), (v['left'] + v['to']).replace(' ', '')
+        right = bare(v['right'].replace(' ', ''))
+        return any(bare(text[i + len(head):i + len(head) + len(right)]) == right
+                   for i in range(len(text)) if text.startswith(head, i))
     orphans = sorted(hid for hid in (set(human) - {item['id'] for item in items})
                      if hid not in tcy_replaced_ids
-                     and (int(human[hid]['page']), int(human[hid]['line_id'])) not in overridden_keys)
+                     and (int(human[hid]['page']), int(human[hid]['line_id'])) not in overridden_keys
+                     and not settled(human[hid]))
     # The same name or phrase recurs (フォーサイス＝スコット): a verdict on one hunk
     # applies to unreviewed hunks with the same readings and the same 4 characters
     # on each side, unless verdicts on such hunks disagree.

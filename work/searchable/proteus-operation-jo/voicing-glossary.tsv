@@ -21,6 +21,7 @@ term	occurrences	variants	verified	note
 フリーパス	0	フリーバス(1):auto	yes	
 フロントパネル	0	フロントバネル(2):auto	yes	
 バンド	6	パンド(0):auto	yes	
+バーネット	0	パーネット(1):auto	yes	
 ポンプ	3	ボンプ(1):auto	yes	
 チェコスロバキア	11	チェコスロパキア(1):auto	yes	
 アビシニア	2	アピシニア(1):auto	yes	
@@ -43,6 +44,7 @@ term	occurrences	variants	verified	note
 スタンホープ	0	スタンホーブ(1):auto	yes	
 バー	8	パー(0):auto	yes	
 アペリチフ	0	アベリチフ(1):auto	yes	
+フリブール	1	フリプール(0):auto	yes	
 ポートワイン	0	ボートワイン(1):auto	yes	
 クーパー	6	クーバー(4):auto	yes	
 ボーア	6	ポーア(3):auto	yes	
@@ -57,6 +59,7 @@ term	occurrences	variants	verified	note
 ペンキ	1	ベンキ(1):auto	yes	
 パール	18	バール(3):auto	yes	
 アパート	8	アバート(1):auto	yes	
+ブロードウェイ	0	プロードウェイ(1):auto	yes	
 バーナー	1	パーナー(0):auto	yes	
 バスルーム	5	パスルーム(1):auto	yes	
 バートン	0	パートン(1):auto	yes	
@@ -70,6 +73,7 @@ term	occurrences	variants	verified	note
 ペグラム	6	ベグラム(5):auto	yes	
 ピストル	1	ビストル(0):auto	yes	
 ペラム	3	ベラム(1):auto	yes	
+ピウス	0	ビウス(1):auto	yes	
 コンパートメント	1	コンバートメント(1):auto	yes	
 ナンバーズ	8	ナンパーズ(1):auto	yes	
 ピストン	1	ビストン(0):auto	yes	

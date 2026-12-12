@@ -44,14 +44,16 @@ term	occurrences	variants	verified	note
 ビール	8	ピール(3):auto	yes	
 バイパス	1	バイバス(1):auto パイパス(1):auto	yes	
 ポンド	2	ボンド(1):auto	yes	
+ペンス	0	ベンス(1):auto	yes	
 パメラ	5	バメラ(0):auto	yes	
+ポルカ	0	ボルカ(1):auto	yes	
 ポット	0	ボット(1):auto	yes	
 パトカー	1	バトカー(0):auto	yes	
 ボトル	1	ポトル(1):auto	yes	
 ペレット	17	ベレット(1):auto	yes	
 プライド	0	ブライド(1):auto	yes	
 コンビナート	0	コンピナート(1):auto	yes	
-パイブライン	1	バイブライン(0):auto	yes	
+パイプライン	0	パイブライン(1):auto	yes	
 チェンバー	9	チェンパー(2):auto	yes	
 ロビー	4	ロピー(0):auto	yes	
 バギー	0	パギー(1):llm	yes	
@@ -60,9 +62,11 @@ term	occurrences	variants	verified	note
 ボルト	3	ポルト(1):auto	yes	
 レベル	19	レペル(1):auto	yes	
 メガボルト	1	メガポルト(1):auto	yes	
+プルトニウム	0	ブルトニウム(1):llm	yes	
 プログラミング	1	ブログラミング(0):auto	yes	
 プレート	2	ブレート(0):auto	yes	
 ベクトル	1	ペクトル(1):auto	yes	
+ポータブル	0	ボータブル(1):auto	yes	
 コンピューダ	1	コンビューダ(0):auto	yes	
 ナプキン	1	ナブキン(1):auto	yes	
 アパート	5	アバート(0):auto	yes	
@@ -79,6 +83,7 @@ term	occurrences	variants	verified	note
 プライベート	1	プライペート(1):auto	yes	
 ペギイ	1	ベギイ(0):auto	yes	
 ベルト	0	ペルト(1):auto	yes	
+プリンター	0	ブリンター(1):auto	yes	
 バーテン	1	パーテン(0):auto	yes	
 バー	9	パー(1):auto	yes	
 ペイン	11	ベイン(1):auto	yes	

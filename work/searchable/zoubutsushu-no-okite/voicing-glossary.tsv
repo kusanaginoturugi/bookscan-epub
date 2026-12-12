@@ -23,6 +23,7 @@ term	occurrences	variants	verified	note
 ボクサー	1	ポクサー(0):auto	yes	
 ケープ	2	ケーブ(0):auto	yes	
 コンパクト	1	コンバクト(0):human	yes	
+メイプル	0	メイブル(1):auto	yes	
 ブラディ	15	プラディ(10):auto	yes	
 パーセント	7	バーセント(0):auto	yes	
 プロ	3	ブロ(0):auto	yes	
@@ -65,6 +66,7 @@ term	occurrences	variants	verified	note
 ガスボンベ	0	ガスポンベ(1):auto	yes	
 プラグ	3	ブラグ(0):auto	yes	
 ボイジャー	1	ポイジャー(0):auto	yes	
+ブーツ	0	プーツ(1):auto	yes	
 パネル	7	バネル(2):auto	yes	
 パルス	7	バルス(2):auto	yes	
 サンプル	1	サンブル(1):auto	yes	
@@ -79,6 +81,7 @@ term	occurrences	variants	verified	note
 シンボル	0	シンポル(1):auto	yes	
 ロビア	11	ロピア(3):auto	yes	
 タイタンガスベテノタロイドノ	1	タイタンガスペテノタロイドノ(0):auto	yes	
+ガスベテノタロイドノ	0	ガスペテノタロイドノ(1):auto	yes	
 ワーンプクプク	1	ワーンプクブク(0):auto	yes	
 キャビン	11	キャピン(1):auto	yes	
 ポット	1	ボット(0):human	yes	
@@ -95,8 +98,10 @@ term	occurrences	variants	verified	note
 ケレスベイン	2	ケレスペイン(4):auto	yes	
 パシッ	1	バシッ(0):auto	yes	
 アブラハム	2	アプラハム(1):auto	yes	
+ヒューフーブクブク	1	ヒューフープクブク(0):auto	yes	
 バンク	1	パンク(0):auto	yes	
 ボブ	3	ポブ(2):auto	yes	
+ペトラコフ	0	ベトラコフ(2):auto	yes	
 ペーパーバック	0	ベーパーバック(1):llm	yes	
 サイボーグ	0	サイポーグ(1):auto	yes	
 リプセット	1	リブセット(0):auto	yes	
