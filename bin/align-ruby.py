@@ -27,7 +27,7 @@ import importlib.util
 import re
 import sys
 import xml.etree.ElementTree as ET
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 
@@ -576,6 +576,58 @@ def main():
                     char_pos=str(a), tail=str(b), method='span-cross-line')
         first.update(base='', ruby='', merged_into=last['id'], tail='', method='merged')
         counts['span-cross-line'] = counts.get('span-cross-line', 0) + 1
+
+    # Ruby spread thin over a long word, one kana every few characters
+    # (尊いスケープゴート《ア・マ・ル・ス》): three or more short katakana blocks of a line read
+    # again as one column, over the characters from the first to the last.
+    by_line_rows = defaultdict(list)
+    for r in rows:
+        if r.get('method') not in ('duplicate', 'merged'):
+            by_line_rows[(int(r['page']), int(r['line_id']))].append(r)
+    by_pos = {(ln['page'], ln['line_id']): ln for ln in lines}
+    for pl, rs in by_line_rows.items():
+        ln = by_pos.get(pl)
+        if not ln or not ln['text']:
+            continue
+        text = ln['text']
+        single = sorted((r for r in rs if r['method'] not in ('dict', 'dict-voicing', 'latin')
+                         and re.fullmatch(r'[ァ-ヺー・]{1,2}', re.sub(r'[^ァ-ヺー・]', '', r['raw_ruby']))
+                         and int(r['y1']) - int(r['y0']) < 40), key=lambda r: int(r['y0']))
+        groups, cur = [], []
+        for r in single:
+            if cur and span(r, ln)[0] - span(cur[-1], ln)[1] > 6:
+                groups.append(cur)
+                cur = []
+            cur.append(r)
+        groups.append(cur)
+        for g in groups:
+            if len(g) < 3:
+                continue
+            c0, c1 = span(g[0], ln)[0], span(g[-1], ln)[1]
+            if c1 - c0 < 3:
+                continue
+            y0, y1 = int(g[0]['y0']), int(g[-1]['y1'])
+            ruby = reread.read(ln, y0, y1) if reread else ''
+            ruby = re.sub(r'[^ァ-ヺー・]', '', ruby or '').strip('・')
+            joined = ''.join(re.sub(r'[^ァ-ヺー・]', '', r['raw_ruby']) for r in g).strip('・')
+            if len(ruby) < len(joined):
+                ruby = joined
+            a, b = max(0, int(c0)), min(len(text), int(c1 + 0.99))
+            # stop at another ruby's base (冥福《めいふく》) and at the kana after the word
+            others = [int(r['char_pos']) for r in rs if r not in g and r.get('base')
+                      and r['method'] not in ('duplicate', 'merged')]
+            b = min([b] + [x for x in others if a < x < b])
+            while b > a + 1 and not re.match(r'[一-鿿々〆ァ-ヺーA-Za-z0-9]', text[b - 1]):
+                b -= 1
+            while a < b - 1 and not re.match(r'[一-鿿々〆ァ-ヺーA-Za-z0-9]', text[a]):
+                a += 1
+            if b - a < 3:
+                continue
+            owner = g[0]
+            owner.update(base=text[a:b], ruby=normalize_ruby(ruby), char_pos=str(a), tail='0', method='spread')
+            counts['spread'] = counts.get('spread', 0) + 1
+            for r in g[1:]:
+                r.update(base='', ruby='', merged_into=owner['id'], tail='', method='merged')
 
     # Rows left with the local LLM's answer.
     by_pos = {(ln['page'], ln['line_id']): ln for ln in lines}
