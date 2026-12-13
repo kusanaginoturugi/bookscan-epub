@@ -16,6 +16,7 @@ import csv
 import html
 import json
 import os
+import re
 import shlex
 import sys
 from collections import Counter, defaultdict
@@ -127,8 +128,13 @@ function parse(s) {{
   const m = s.match(/^([^《》]+)《([^》]+)》$/);
   return m ? {{base: m[1], ruby: m[2]}} : null;
 }}
+// Choices are kept by group (base《ruby》); pages before that kept them by number.
+const LEGACY = {legacy};
 let saved = {{}};
 try {{ saved = JSON.parse(localStorage.getItem(KEY) || '{{}}'); }} catch (e) {{}}
+for (const k of Object.keys(saved)) {{
+  if (/^\d+$/.test(k)) {{ if (LEGACY[+k] && !(LEGACY[+k] in saved)) saved[LEGACY[+k]] = saved[k]; delete saved[k]; }}
+}}
 const $ = id => document.getElementById(id);
 
 function choice(g) {{
@@ -143,11 +149,11 @@ function render() {{
   GROUPS.forEach((G, g) => {{
     const v = choice(g);
     const fix = $('f' + g).value;
-    store[g] = {{v, fix, own: {{}}}};
+    const st = store[G.key] = {{v, fix, own: {{}}}};
     let all = !!v;
     G.places.forEach((P, k) => {{
       const own = $('o' + g + '_' + k).value.trim();
-      if (own) store[g].own[P.id] = own;
+      if (own) st.own[P.id] = own;
       $('p' + g + '_' + k).classList.toggle('own', !!own);
       let row = null;
       const o = own ? parse(own) : null;
@@ -183,7 +189,7 @@ function load(g) {{
   document.querySelectorAll('#g' + g + ' img[data-src]').forEach(i => {{ i.src = i.dataset.src; i.removeAttribute('data-src'); }});
 }}
 GROUPS.forEach((G, g) => {{
-  const s = saved[g];
+  const s = saved[G.key];
   if (!s) return;
   const el = document.querySelector('input[name="c' + g + '"][value="' + s.v + '"]');
   if (el) el.checked = true;
@@ -365,11 +371,18 @@ def main():
   <input type="text" id="f{g}" placeholder="親文字《ルビ》" value="{esc(b, quote=True)}《{esc(r, quote=True)}》"><label><input type="radio" name="c{g}" value="drop">ルビではない</label></div>
   <div class="places">{''.join(cells)}</div>
 </div>""")
-        data.append({'sus': sus, 'checked': all(p['checked'] for p in ps),
+        data.append({'key': f'{b}《{r}》', 'sus': sus, 'checked': all(p['checked'] for p in ps),
                      'places': [{k: p[k] for k in ('id', 'page', 'line_id', 'base', 'ruby', 'tail')} for p in ps]})
 
     args.review_dir.mkdir(parents=True, exist_ok=True)
     out = args.review_dir / 'index.html'
+    # Group numbers of the page being replaced, for choices a browser kept by number.
+    legacy = []
+    if out.exists():
+        old = re.search(r'^const GROUPS = (.*);$', out.read_text(encoding='utf-8'), re.M)
+        if old:
+            legacy = [g.get('key') or (g['places'][0]['base'] + '《' + g['places'][0]['ruby'] + '》')
+                      for g in json.loads(old.group(1))]
     toc = esc(os.path.relpath(ROOT / 'artifacts.html', args.review_dir.resolve()), quote=True)
     keep = [{c: r.get(c, '') for c in HUMAN_COLS} for r in human_rows]
     out.write_text(PAGE.format(
@@ -377,7 +390,7 @@ def main():
         n_sus=sum(1 for e in entries if e[4]), human=esc(str(human_path.resolve())),
         save_path=json.dumps(shlex.quote(str(human_path.resolve()))),
         groups='\n'.join(html_groups), data=json.dumps(data, ensure_ascii=False),
-        keep=json.dumps(keep, ensure_ascii=False), header='\\t'.join(HUMAN_COLS),
+        keep=json.dumps(keep, ensure_ascii=False), legacy=json.dumps(legacy, ensure_ascii=False), header='\\t'.join(HUMAN_COLS),
     ), encoding='utf-8')
     flags = Counter(f for e in entries if e[4] for f in e[3])
     print(f'{len(pl)} rubies in {len(entries)} groups; {sum(1 for e in entries if e[4])} groups to check '
