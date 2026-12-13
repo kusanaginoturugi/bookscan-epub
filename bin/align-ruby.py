@@ -629,6 +629,21 @@ def main():
             for r in g[1:]:
                 r.update(base='', ruby='', merged_into=owner['id'], tail='', method='merged')
 
+    # The rest of a split block (よし → 酔《よ》 + 払《し》) on a base another block's ruby
+    # covers (払《ぱら》): a stray mark read as kana, not ruby.
+    for x in extra.values():
+        by_line_rows[(int(x['page']), int(x['line_id']))].append(x)
+    for pl, rs in by_line_rows.items():
+        for r in rs:
+            if r['method'] != 'dict-split-rest' or not r.get('base'):
+                continue
+            a = int(r['char_pos'])
+            b = a + len(r['base'])
+            if any(o is not r and o.get('base') and o['method'] not in ('duplicate', 'merged', 'dict-split-rest')
+                   and int(o['char_pos']) < b and a < int(o['char_pos']) + len(o['base']) for o in rs):
+                r.update(base='', ruby='', method='dropped')
+                counts['dropped'] = counts.get('dropped', 0) + 1
+
     # Rows left with the local LLM's answer.
     by_pos = {(ln['page'], ln['line_id']): ln for ln in lines}
     for r in rows:
