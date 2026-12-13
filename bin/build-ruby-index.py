@@ -92,7 +92,7 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 <p><a href="{toc}">← 目次</a></p>
 <h1>{title}</h1>
 <p>ePub に出るルビを（親文字, ルビ）の組でまとめ、親文字の順に並べた。全{n_places}か所・{n_groups}組、うち確かめたい組 {n_sus}。
-1〜3か所の組は、各箇所の原本（赤い枠がルビの塊）と行の本文を最初から開いてある。ほかは組の行をクリックすると開く。組で選ぶと全部の箇所に当たる。1か所だけ違うときは、その箇所の欄に書く（「親文字《ルビ》」、出さないなら「-」）。
+1〜3か所の組は、各箇所の原本（赤い枠がルビの塊）と行の本文を最初から開いてある。ほかは組の行をクリックすると開く。組で選ぶと全部の箇所に当たる。「正しくは」の欄には今の親文字《ルビ》が入っているので、そこを直す。1か所だけ違うときは、その箇所の欄をクリックすると今の値が入るので直す（出さないなら「-」。直さずに離れれば空に戻る）。
 直すときは送り仮名を親文字に入れず、ルビの小書き仮名は大きい仮名にそろえる（自動）。キー: <b>n</b> 次の未確認 / <b>p</b> 前。
 保存すると <code>{human}</code> に書く（前の判定は残る）。そのあと <code>SKIP_RUBY=1 bin/build-epub.sh</code> で作り直す。</p>
 <p><label><input type="radio" name="view" value="sus" checked>確かめたい組だけ</label>
@@ -220,7 +220,23 @@ document.addEventListener('input', e => {{
   if (m) {{ const el = document.querySelector('input[name="c' + m[1] + '"][value="fix"]'); if (el) el.checked = true; }}
 }});
 document.addEventListener('compositionend', e => {{ if (e.target.type === 'text') {{ e.target.value = norm(e.target.value); render(); }} }});
-document.addEventListener('focusout', e => {{ if (e.target.type === 'text') {{ e.target.value = norm(e.target.value); render(); }} }});
+// A place's own field starts from what the ePub prints there; left unchanged, it stays empty.
+function current_of(el) {{
+  const m = el.id.match(/^o(\d+)_(\d+)$/);
+  if (!m) return null;
+  const P = GROUPS[+m[1]].places[+m[2]];
+  return P.base + '《' + P.ruby + '》';
+}}
+document.addEventListener('focusin', e => {{
+  const cur = e.target.type === 'text' && current_of(e.target);
+  if (cur && !e.target.value) e.target.value = cur;
+}});
+document.addEventListener('focusout', e => {{
+  if (e.target.type !== 'text') return;
+  e.target.value = norm(e.target.value);
+  if (e.target.value === current_of(e.target)) e.target.value = '';
+  render();
+}});
 document.addEventListener('keydown', e => {{
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') {{
     if (e.key === 'Enter' && !e.isComposing) {{ e.target.value = norm(e.target.value); render(); const m = e.target.id.match(/^[fo](\\d+)/); if (m) jump(+m[1], 1); }}
@@ -343,7 +359,7 @@ def main():
   <div class="head"><span class="pair" data-g="{g}">{esc(b)}《{esc(r)}》 <span class="n">×{len(ps)}</span></span>{chips}
   <span class="opts"><label><input type="radio" name="c{g}" value="ok">合っている</label>
   <label><input type="radio" name="c{g}" value="fix">正しくは</label>
-  <input type="text" id="f{g}" placeholder="親文字《ルビ》"><label><input type="radio" name="c{g}" value="drop">ルビではない</label></span></div>
+  <input type="text" id="f{g}" placeholder="親文字《ルビ》" value="{esc(b, quote=True)}《{esc(r, quote=True)}》"><label><input type="radio" name="c{g}" value="drop">ルビではない</label></span></div>
   <div class="places">{''.join(cells)}</div>
 </div>""")
         data.append({'sus': sus, 'checked': all(p['checked'] for p in ps),
