@@ -259,7 +259,8 @@ def main():
     answers = {r['id']: r for r in load_tsv(answers_path)} if answers_path.exists() else {}
 
     tasks = []
-    for p in places:
+    # --vote only puts saved answers together; places stage 1 filtered out are not asked again.
+    for p in ([] if args.vote else places):
         if p['id'] in answers:
             continue
         r = rows[p['id']]

@@ -45,7 +45,7 @@ KANA = re.compile(r'[^ぁ-ゖァ-ヺー・]')
 LATIN = re.compile(r'[A-Za-z0-9０-９][A-Za-z0-9０-９]*(?:[-‐―—─ー][A-Za-z0-9０-９]+)*')
 MAX_RUN = 4        # blocks joined into one ruby
 MAX_BASE = 6       # kanji in one base
-MAX_READINGS = 60
+MAX_READINGS = 400
 RUBY_KANA_PX = 15  # height of one ruby kana at 300 dpi
 SLACK = 1.5        # characters a block may sit off its base
 VOICED = str.maketrans('がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゔ',
@@ -77,9 +77,11 @@ def unvoiced(s):
 @lru_cache(maxsize=None)
 def lookup(surface):
     try:
-        return frozenset(key(m.reading_form()) for m in DICT.lookup(surface))
+        # sorted: set order changes with the hash seed, and readings() keeps only the first
+        # MAX_READINGS combinations, so an unordered set made the output differ run to run.
+        return tuple(sorted({key(m.reading_form()) for m in DICT.lookup(surface)}))
     except Exception:
-        return frozenset()
+        return ()
 
 
 @lru_cache(maxsize=None)
