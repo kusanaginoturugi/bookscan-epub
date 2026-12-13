@@ -93,3 +93,9 @@ Opus が 5時間制限（18:50 リセット）で止まったあとに、Gemini 
 # 多数決を ruby-claude.tsv へ出力
 .venv-ndl/bin/python bin/claude-ruby-index.py SLUG --model sonnet --vote sonnet,gemini-4-hydrogen-medium,opus --write
 ```
+
+## ルビの重ね方の見直し（2026-12-13 夜）
+
+- 人とモデルのルビの決定を本文の場所に結び付けて重ねる形にした（`bin/import-ruby-decisions.py`、`build-aozora-text.py --ruby-decisions`）。仕組みと確かめた結果は [docs/epub-plan.md](epub-plan.md) の「ルビの重ね方の見直し」。全15冊の ePub をこの形で作り直した。
+- 人が見る一覧は各本の `work/epub/SLUG/ruby-disputes.tsv`。EG2 は11件（p.52・350・352 の `格納《ドツ》` 対 `格納庫《ドツク》`、p.256 の `激《げき》` 対 `超過激《ちようかげき》`、p.278 の `熱《カ》` 対 `熱破砕弾《カツター》` など）。
+- 残り：`bin/build-ruby-sample.py` の採点を `ruby-final.tsv` に合わせる。レビュー画面から直接 `ruby-decisions.tsv` を書く形にするかは未定。

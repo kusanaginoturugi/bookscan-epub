@@ -36,7 +36,6 @@ mkdir -p "$EPUB_WORK" "$OUT"
 TXT=$EPUB_WORK/$TITLE.txt
 COVER=$EPUB_WORK/cover.jpg
 RUBY=$EPUB_WORK/ruby.tsv
-RUBY_HUMAN=$EPUB_WORK/ruby-human.tsv
 # SKIP_RUBY=1 keeps the ruby.tsv already extracted (rebuilding only the text).
 if [ -z "${SKIP_RUBY:-}" ]; then
   echo "[$(date +%T)] extract ruby: $TITLE"
@@ -47,11 +46,9 @@ if [ -e "$RUBY" ]; then
   "$PY" -W ignore "$BIN/align-ruby.py" "$WORK" "$RUBY" "$EPUB_WORK/ruby-aligned.tsv" --source "$SOURCE" \
     --device "$(cat "$WORK/device" 2>/dev/null || echo cpu)"
   RUBY=$EPUB_WORK/ruby-aligned.tsv
-  if [ -e "$RUBY_HUMAN" ]; then
-    set -- --ruby "$RUBY" --ruby-human "$RUBY_HUMAN" "$@"
-  else
-    set -- --ruby "$RUBY" "$@"
-  fi
+  # Tie a person's (ruby-human.tsv) and the models' (ruby-claude.tsv) rubies to their places.
+  "$PY" "$BIN/import-ruby-decisions.py" "$EPUB_WORK"
+  set -- --ruby "$RUBY" --ruby-decisions "$EPUB_WORK/ruby-decisions.tsv" "$@"
 fi
 
 echo "[$(date +%T)] build aozora text: $TITLE"
