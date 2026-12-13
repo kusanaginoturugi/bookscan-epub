@@ -520,6 +520,8 @@ def main():
         with args.ruby.open(newline='') as handle:
             for r in csv.DictReader(handle, delimiter='\t'):
                 h = ruby_human.get(r.get('id', ''))
+                if h and h['choice'] == 'ok':        # checked and left as it is (build-ruby-index.py)
+                    h = None
                 if h:
                     if h['choice'] == 'drop':
                         continue
@@ -528,7 +530,7 @@ def main():
                     base, ruby, is_human = r.get('base', ''), ruby_script(r.get('raw_ruby', ''), r.get('ruby', '')), False
                 if base and ruby:
                     # tail: the base goes on at the head of the next line (align-ruby.py)
-                    tail = 0 if is_human else int(r.get('tail') or 0)
+                    tail = int((h.get('tail') if h else r.get('tail')) or 0)
                     ruby_by_line.setdefault((int(r['page']), int(r['line_id'])), []).append(
                         (int(r['char_pos']), base, ruby, is_human, r.get('id', ''), tail))
 

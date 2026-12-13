@@ -77,7 +77,7 @@ class Output:
 
     def pairs(self, rid, depth=0):
         h = self.human.get(rid)
-        if h:
+        if h and h['choice'] != 'ok':
             return [] if h['choice'] == 'drop' else [trim_pair(h['base'], h['ruby'])]
         r = self.rows.get(rid)
         if r is None:
