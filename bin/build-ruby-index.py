@@ -64,7 +64,7 @@ def places(rows, human, start, end):
         out.append({'id': r['id'], 'page': int(r['page']), 'line_id': int(r['line_id']),
                     'y0': int(r['y0']), 'y1': int(r['y1']), 'base': base, 'ruby': ruby,
                     'tail': tail, 'method': method, 'raw': normalize_ruby(r.get('raw_ruby', '')),
-                    'checked': bool(h and h['choice'] == 'ok')})
+                    'checked': bool(h and h['choice'] in ('ok', 'fix', 'drop'))})
     return out
 
 
@@ -116,7 +116,7 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 const GROUPS = {data};
 const KEEP = {keep};
 const SAVE_PATH = {save_path};
-const KEY = 'ruby-index:' + document.title;
+const KEY = 'ruby-index2:' + document.title;   // 2: choices before 2026-12-13 14:00 were shifted; start from ruby-human.tsv
 const SMALL_FROM = 'ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎゕゖ';
 const SMALL_TO   = 'アイウエオツヤユヨワカケあいうえおつやゆよわかけ';
 function norm(s) {{
