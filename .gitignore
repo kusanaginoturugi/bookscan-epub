@@ -19,6 +19,8 @@
 !/work/searchable/*/headings.tsv
 !/work/searchable/*/judge/tcy-markers.tsv
 !/work/epub/*/ruby-human.tsv
+!/work/epub/*/ruby-sample.tsv
+!/work/epub/*/ruby-sample-human.tsv
 !/work/eval/*-glossary.tsv
 !/work/eval/*-glossary-candidates.tsv
 !/work/eval/*-voicing-glossary.tsv

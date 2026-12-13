@@ -99,7 +99,9 @@ bin/build-epub.sh "$SOURCE" hoshi-wo-tsugu-mono
 bin/build-epub.sh 0101-20150604091458299_check.pdf kyojin-tachi-no-hoshi --end-page 471
 ```
 
-- 中では、ルビの抽出（`extract-ruby.py`）→ 青空文庫形式のテキスト（`build-aozora-text.py`）→ AozoraEpub3 の順に動く。
+- 中では、ルビの抽出（`extract-ruby.py`）→ ルビの並べ直し（`align-ruby.py`）→ 青空文庫形式のテキスト（`build-aozora-text.py`）→ AozoraEpub3 の順に動く。
+- ルビの並べ直し（`align-ruby.py`）は、`ruby.tsv` のルビの塊を辞書（SudachiPy。`.venv-ndl` に `uv pip install sudachipy sudachidict-core`）で親文字に合わせ直し、`ruby-aligned.tsv` に書く。隣り合う塊（次の行の頭の塊も）をつないだ読みが、近くの漢字の並びの読み（文の中での読み、辞書にある別の読み、字ごとの読みの組み合わせ）と合えば、その並びを親文字にする。1語のルビが割れた塊（状況：じよう＋きよう）はつなぎ、行をまたぐ語（今｜日）は `｜今` と `日《きよう》` に書き分ける（段落で行をつなぐと ｜今日《きよう》 になる）。1つの塊に2語分あれば分ける（天井《てんじよう》を仰《あお》）。英字の語に1字ずつ付いたルビ（OEDIPA：エ・ディ・イ・パ）は、語の高さのルビの列を3つの認識モデルで読み直して1つのルビにし、本の中で読みをそろえ、親文字を全角にする（｜ＯＥＤＩＰＡ《エデイパ》）。辞書で決まらない塊は `ruby.tsv` のLLMの答えを使う。数秒で終わり、`build-epub.sh` が毎回通す（`SKIP_RUBY=1` でも）。
+- ルビの抜き取り検査：`bin/build-ruby-sample.py work/searchable/SLUG work/epub/SLUG/ruby-aligned.tsv work/epub/SLUG/ruby-sample.tsv review/SLUG-ruby-sample/index.html --source $SOURCE --start-page N --end-page M` で、本文の範囲から無作為に200の塊を選び、原本の切り出しと今の ePub のルビを並べた画面を作る。正しい「親文字《ルビ》」を選ぶか書いて保存する（`ruby-sample-human.tsv`）。`--score 名前=ルビのTSV`（繰り返せる）で、その答えに対する正解率と外れを出す。
 - AozoraEpub3 の XHTML テンプレートは `xml:lang="ja"` しか出さないので、`build-epub.sh` が実行のたびに `vendor/AozoraEpub3/template/item/xhtml/*.vm` へ `lang="ja"` を足す。`lang` しか見ないリーダーでも中国語の字形にならないようにするため。
 - 完成品は `output/epub/書名 - 著者.epub`、途中のテキストは `work/epub/SLUG/書名 - 著者.txt`、表紙は原本1ページ目から `cover.jpg` を作る。
 - 3番目以降の引数は `build-aozora-text.py` に渡る。`--start-page`・`--end-page` で本文に入れるページを絞る。奥付や出版社の広告目録が入ると、括弧不一致が大量に出る（『巨人たちの星』は 226件 → 471ページまでに絞って6件）。

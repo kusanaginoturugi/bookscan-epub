@@ -43,6 +43,10 @@ if [ -z "${SKIP_RUBY:-}" ]; then
   "$PY" "$BIN/extract-ruby.py" "$WORK" "$RUBY" --source "$SOURCE"
 fi
 if [ -e "$RUBY" ]; then
+  # Join split ruby blocks and fix their bases on the dictionary's readings.
+  "$PY" -W ignore "$BIN/align-ruby.py" "$WORK" "$RUBY" "$EPUB_WORK/ruby-aligned.tsv" --source "$SOURCE" \
+    --device "$(cat "$WORK/device" 2>/dev/null || echo cpu)"
+  RUBY=$EPUB_WORK/ruby-aligned.tsv
   if [ -e "$RUBY_HUMAN" ]; then
     set -- --ruby "$RUBY" --ruby-human "$RUBY_HUMAN" "$@"
   else

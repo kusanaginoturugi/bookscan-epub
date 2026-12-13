@@ -504,8 +504,22 @@ id="作業ディレクトリに置く補正ファイル">作業ディレクト�
 <span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">bin/build-epub.sh</span> 0101-20150604091458299_check.pdf kyojin-tachi-no-hoshi <span class="at">--end-page</span> 471</span></code></pre></div>
 <ul>
 <li>中では、ルビの抽出（<code>extract-ruby.py</code>）→
+ルビの並べ直し（<code>align-ruby.py</code>）→
 青空文庫形式のテキスト（<code>build-aozora-text.py</code>）→ AozoraEpub3
 の順に動く。</li>
+<li>ルビの並べ直し（<code>align-ruby.py</code>）は、<code>ruby.tsv</code>
+のルビの塊を辞書（SudachiPy。<code>.venv-ndl</code> に
+<code>uv pip install sudachipy sudachidict-core</code>）で親文字に合わせ直し、<code>ruby-aligned.tsv</code>
+に書く。隣り合う塊（次の行の頭の塊も）をつないだ読みが、近くの漢字の並びの読み（文の中での読み、辞書にある別の読み、字ごとの読みの組み合わせ）と合えば、その並びを親文字にする。1語のルビが割れた塊（状況：じよう＋きよう）はつなぎ、行をまたぐ語（今｜日）は
+<code>｜今</code> と <code>日《きよう》</code>
+に書き分ける（段落で行をつなぐと ｜今日《きよう》
+になる）。1つの塊に2語分あれば分ける（天井《てんじよう》を仰《あお》）。英字の語に1字ずつ付いたルビ（OEDIPA：エ・ディ・イ・パ）は、語の高さのルビの列を3つの認識モデルで読み直して1つのルビにし、本の中で読みをそろえ、親文字を全角にする（｜ＯＥＤＩＰＡ《エデイパ》）。辞書で決まらない塊は
+<code>ruby.tsv</code>
+のLLMの答えを使う。数秒で終わり、<code>build-epub.sh</code>
+が毎回通す（<code>SKIP_RUBY=1</code> でも）。</li>
+<li>ルビの抜き取り検査：<code>bin/build-ruby-sample.py work/searchable/SLUG work/epub/SLUG/ruby-aligned.tsv work/epub/SLUG/ruby-sample.tsv review/SLUG-ruby-sample/index.html --source $SOURCE --start-page N --end-page M</code>
+で、本文の範囲から無作為に200の塊を選び、原本の切り出しと今の ePub
+のルビを並べた画面を作る。正しい「親文字《ルビ》」を選ぶか書いて保存する（<code>ruby-sample-human.tsv</code>）。<code>--score 名前=ルビのTSV</code>（繰り返せる）で、その答えに対する正解率と外れを出す。</li>
 <li>AozoraEpub3 の XHTML テンプレートは <code>xml:lang="ja"</code>
 しか出さないので、<code>build-epub.sh</code> が実行のたびに
 <code>vendor/AozoraEpub3/template/item/xhtml/*.vm</code> へ

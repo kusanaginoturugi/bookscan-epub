@@ -406,6 +406,11 @@ def extract_cover(pdf_path, out_jpg):
     doc.close()
 
 
+FULL_WIDTH_LATIN = str.maketrans(
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-',
+    'ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ０１２３４５６７８９\u2014')
+
+
 def apply_ruby(text, entries, missed_human=None):
     """Insert Aozora ruby ｜base《ruby》 at the occurrence closest to each entry's char_pos,
     and escape literal Aozora delimiters outside inserted ruby tags."""
@@ -413,9 +418,23 @@ def apply_ruby(text, entries, missed_human=None):
         return escape_aozora(text)
     placements = []
     used = [False] * len(text)
-    for entry in sorted(entries, key=lambda e: e[0]):
+    # The rest of a base from the line before goes first: the line before has opened it.
+    for entry in sorted(entries, key=lambda e: (not (len(e) > 5 and e[5] < 0), e[0])):
         char_pos, base, ruby, is_human = entry[:4]
         entry_id = entry[4] if len(entry) > 4 else ''
+        tail = entry[5] if len(entry) > 5 else 0
+        if tail > 0:        # opens at the line end: ｜今 (日《きよう》 on the next line)
+            head = base[:-tail]
+            i0 = len(text) - len(head)
+            if not any(used[i0:]):
+                used[i0:] = [True] * len(head)
+                placements.append((i0, len(text), head, None))
+            continue
+        if tail < 0:        # the rest of a base from the line before: 日《きよう》
+            if not any(used[:len(base)]):
+                used[:len(base)] = [True] * len(base)
+                placements.append((0, len(base), base, ('close', ruby)))
+            continue
         if not is_human:
             # Trim leading hiragana on pure-hiragana ruby (e.g. てて屯/たむろ -> 屯/たむろ)
             if re.fullmatch(r'[ぁ-ゖー]+', ruby):
@@ -459,7 +478,15 @@ def apply_ruby(text, entries, missed_human=None):
     pos = 0
     for i0, i1, base, ruby in sorted(placements, key=lambda p: p[0]):
         out.append(escape_aozora(text[pos:i0]))
-        out.append(f'｜{escape_aozora(base)}《{ruby}》')
+        if re.fullmatch(r'[A-Za-z0-9\-]+', base):
+            # Latin letters under ruby stand upright, one to a ruby piece, as printed (ＯＥＤＩＰＡ《エデイパ》).
+            base = base.translate(FULL_WIDTH_LATIN)
+        if ruby is None:
+            out.append(f'｜{escape_aozora(base)}')
+        elif isinstance(ruby, tuple):
+            out.append(f'{escape_aozora(base)}《{ruby[1]}》')
+        else:
+            out.append(f'｜{escape_aozora(base)}《{ruby}》')
         pos = i1
     out.append(escape_aozora(text[pos:]))
     return ''.join(out)
@@ -498,8 +525,10 @@ def main():
                 else:
                     base, ruby, is_human = r.get('base', ''), ruby_script(r.get('raw_ruby', ''), r.get('ruby', '')), False
                 if base and ruby:
+                    # tail: the base goes on at the head of the next line (align-ruby.py)
+                    tail = 0 if is_human else int(r.get('tail') or 0)
                     ruby_by_line.setdefault((int(r['page']), int(r['line_id'])), []).append(
-                        (int(r['char_pos']), base, ruby, is_human, r.get('id', '')))
+                        (int(r['char_pos']), base, ruby, is_human, r.get('id', ''), tail))
 
     meta = load_catalog(args.source)
     title = meta.get('title') or args.work_dir.name
@@ -520,9 +549,26 @@ def main():
     by_page = {}
     ruby_applied = 0
     ruby_human_missed = []
-    for (p, lid, vertical, box_str, _), raw_text in zip(raw_rows, fixed_raws):
+    carried = None      # (tail text, ruby) of a base that ran over the line break
+    for k, ((p, lid, vertical, box_str, _), raw_text) in enumerate(zip(raw_rows, fixed_raws)):
         x0, y0, x1, y1 = (float(v) for v in box_str.split(','))
-        entries = ruby_by_line.get((p, lid))
+        entries = list(ruby_by_line.get((p, lid), []))
+        if carried and raw_text.startswith(carried[0]):
+            entries.append((0, carried[0], carried[1], False, '', -1))
+        carried = None
+        next_text = fixed_raws[k + 1] if k + 1 < len(fixed_raws) else ''
+        # A base running over the break opens here (｜今) and closes on the next line
+        # (日《きよう》); the lines of a paragraph are joined as they are.
+        kept = []
+        for e in entries:
+            tail = e[5] if len(e) > 5 else 0
+            if tail > 0:
+                head, rest = e[1][:-tail], e[1][-tail:]
+                if not (head and raw_text.endswith(head) and next_text.startswith(rest)) or carried:
+                    continue
+                carried = (rest, e[2])
+            kept.append(e)
+        entries = kept
         if entries:
             line_missed = []
             text = apply_ruby(raw_text, entries, missed_human=line_missed)
