@@ -270,6 +270,74 @@ def fallback(line, r, c0, c1):
     return None
 
 
+def distance(a, b):
+    """Edit distance."""
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def consistent(rows, lines, counts):
+    """The same word keeps its ruby through the book (造物主の選択: 探索船《サーチヤー》 27
+    times). A katakana ruby put on part of its usual base, or on more (探索《サーチヤー》,
+    共謀体内外《コニヴアンス》), moves to that base where the line has it; a ruby a kana or
+    two off the usual one of its base (スーパーヴイザ) takes it. Voicing marks are left
+    alone: the majority can be the misread one (陽期《プライト》 17 to ブライト 2)."""
+    text = {(ln['page'], ln['line_id']): ln['text'] for ln in lines}
+    order = {(ln['page'], ln['line_id']): k for k, ln in enumerate(lines)}
+    live = [r for r in rows if r.get('base') and r.get('ruby') and not r['id'].endswith('+1')]
+    by_ruby, by_base = {}, {}
+    for r in live:
+        by_ruby.setdefault(r['ruby'], Counter())[r['base']] += 1
+        by_base.setdefault(r['base'], Counter())[r['ruby']] += 1
+
+    def usual(counter):
+        top, n = counter.most_common(1)[0]
+        return top if n >= 2 and n >= 0.6 * sum(counter.values()) else None
+
+    for r in live:
+        if HIRA.search(r['ruby']) or r['method'] == 'latin':
+            continue
+        b = usual(by_ruby[r['ruby']])
+        if not b or b == r['base'] or not (b in r['base'] or r['base'] in b or len(set(b) & set(r['base'])) >= 2):
+            continue
+        key_ = (int(r['page']), int(r['line_id']))
+        k = order.get(key_)
+        line = text.get(key_, '')
+        nxt = lines[k + 1]['text'] if k is not None and k + 1 < len(lines) else ''
+        full = line + nxt
+        p0, p1 = int(r['char_pos']), int(r['char_pos']) + len(r['base'])
+        best = None
+        start = full.find(b)
+        while start >= 0:
+            if start < len(line) and min(p1, start + len(b)) - max(p0, start) > 0:
+                d = abs(start - p0)
+                if best is None or d < best[0]:
+                    best = (d, start)
+            start = full.find(b, start + 1)
+        if best:
+            a = best[1]
+            r.update(base=b, char_pos=str(a), tail=str(max(0, a + len(b) - len(line))))
+            counts['same-base'] = counts.get('same-base', 0) + 1
+
+    for r in live:
+        top = usual(by_base[r['base']])
+        if not top or top == r['ruby'] or HIRA.search(top) != HIRA.search(r['ruby']):
+            continue
+        if unvoiced(hira(top)) == unvoiced(hira(r['ruby'])):
+            continue                         # only voicing marks differ
+        if distance(top, r['ruby']) > max(1, len(top) // 4):
+            continue
+        if HIRA.search(r['ruby']) and key(r['ruby']) in readings(r['base']):
+            continue                         # another reading of the word (騙《かた》る)
+        r['ruby'] = top
+        counts['same-ruby'] = counts.get('same-ruby', 0) + 1
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work_dir', type=Path, help='work/searchable/SLUG')
@@ -439,6 +507,8 @@ def main():
         first.update(base='', ruby='', merged_into=last['id'], tail='', method='merged')
         counts['span-cross-line'] = counts.get('span-cross-line', 0) + 1
 
+    consistent(rows, lines, counts)
+
     # The same Latin word has the same ruby throughout the book: a reading that is the
     # commonest one cut short or with another voicing mark (OEDIPA: エデイ, エデイバ) takes it.
     latin = {}
@@ -466,7 +536,7 @@ def main():
           f'{counts["cross-line"]} over a line break, {dup} duplicates dropped; '
           f'LLM answer kept {sum(1 for r in rows if r["method"] == "llm")} -> {args.output_tsv}')
     print('fallbacks: ' + ', '.join(f'{k} {counts.get(k, 0)}' for k in
-                                    ('dict-split-rest', 'dict-fit', 'dict-fuzzy', 'span', 'span-cross-line')))
+                                    ('dict-split-rest', 'dict-fit', 'dict-fuzzy', 'span', 'span-cross-line', 'same-base', 'same-ruby')))
 
 
 if __name__ == '__main__':
