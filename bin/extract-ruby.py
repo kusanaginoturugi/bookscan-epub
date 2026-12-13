@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Extract ruby annotations from NDLOCR-Lite XML blocks, split multi-ruby blocks by
-vertical ink gaps, recognize with PARSeq 30-char model, and align base/ruby text
+"""Extract ruby annotations from NDLOCR-Lite XML blocks, cut each block into rubies by
+the vertical ink gaps (see split_ruby_crop), recognize with PARSeq 30-char model, and align base/ruby text
 with a local LLM.
 
-Writes work/epub/SLUG/ruby.tsv (cached by block id so reruns skip already-asked items).
+Writes work/epub/SLUG/ruby.tsv (cached by segment id so reruns skip already-asked items;
+rows of segments no longer found are dropped).
 """
 
 import argparse
@@ -73,31 +74,71 @@ def ask_llm(url, model, snippet, raw_ruby, marked=True):
     return text.splitlines()[0].strip() if text else 'NONE'
 
 
-def split_ruby_crop(crop, min_gap=24):
-    """Split a tall ruby block vertically wherever a white gap >= min_gap px separates rubies."""
+def split_ruby_crop(crop, min_gap=24, spread_ratio=2.5, max_spread=6):
+    """Cut a ruby block into rubies: [(y0, y1, single)], single = the piece is one glyph.
+
+    The block is cut at white gaps of min_gap px or more. Glyphs inside one ruby sit
+    closer (katakana up to ~13 px apart at 300 dpi). Cutting closer than that splits long
+    rubies (側方銃手《ライトガンナー》 -> ライトガ + ン), so two rubies that touch
+    (唇《くちびる》噛《か》) stay one piece here and align-ruby.py splits them on the
+    dictionary. A ruby spread over its base (格納庫《ドツク》, one kana per kanji) leaves
+    gaps wider than min_gap between single glyphs, so a run of 2 to max_spread single-glyph
+    pieces with even gaps under spread_ratio x the glyph width is joined again."""
     gray = crop.mean(axis=2) if crop.ndim == 3 else crop
-    has_ink = (gray < 185).any(axis=1)
-    segs = []
-    in_seg = False
-    start = gap = 0
-    for y, ink in enumerate(has_ink):
-        if ink:
-            if not in_seg:
-                start = y
-                in_seg = True
-            gap = 0
-        elif in_seg:
-            gap += 1
-            if gap >= min_gap:
-                end = y - gap + 1
-                if end - start >= 8:
-                    segs.append((start, end))
-                in_seg = False
-    if in_seg:
-        end = len(has_ink) - gap
-        if end - start >= 8:
-            segs.append((start, end))
-    return segs
+    ink = gray < 185
+    cols = np.flatnonzero(ink.any(axis=0))
+    width = int(np.clip(cols[-1] - cols[0] + 1 if cols.size else crop.shape[1], 12, 40))
+    pieces, start, last = [], None, None
+    for y, has in enumerate(ink.any(axis=1)):
+        if not has:
+            continue
+        if start is not None and y - last - 1 >= min_gap:
+            pieces.append([start, last + 1])
+            start = None
+        if start is None:
+            start = y
+        last = y
+    if start is not None:
+        pieces.append([start, last + 1])
+    pieces = [p for p in pieces if p[1] - p[0] >= 8]
+    single = [p[1] - p[0] <= 1.4 * width for p in pieces]
+    gap = lambda i: pieces[i][0] - pieces[i - 1][1]
+    joins = [i > 0 and single[i] and single[i - 1] and gap(i) <= spread_ratio * width
+             for i in range(len(pieces))]
+    rubies, i = [], 0
+    while i < len(pieces):
+        j = i + 1          # a run of joinable pieces with even gaps
+        while j < len(pieces) and joins[j] and abs(gap(j) - gap(i + 1)) <= max(6, 0.3 * gap(i + 1)):
+            j += 1
+        if 2 <= j - i <= max_spread:
+            rubies.append((pieces[i][0], pieces[j - 1][1], False))
+        else:
+            j = i + 1
+            rubies.append((pieces[i][0], pieces[i][1], single[i]))
+        i = j
+    return rubies
+
+
+def read_single(model, crop, segs, i):
+    """PARSeq misreads a lone glyph (し -> '))'): read it together with the ruby next to it
+    and take away that ruby's own reading. None when that does not work out."""
+    y0, y1, _ = segs[i]
+    for j in (i + 1, i - 1):
+        if not 0 <= j < len(segs):
+            continue
+        n0, n1, _ = segs[j]
+        if min(abs(n0 - y1), abs(y0 - n1)) > 3 * (y1 - y0) + 30:
+            continue
+        cut = lambda a, b: crop[max(0, a - 2):min(crop.shape[0], b + 2), :]
+        both = model.read(cut(min(y0, n0), max(y1, n1))).strip()
+        other = model.read(cut(n0, n1)).strip()
+        if not other:
+            continue
+        if j > i and both.endswith(other) and 1 <= len(both) - len(other) <= 2:
+            return both[:-len(other)]
+        if j < i and both.startswith(other) and 1 <= len(both) - len(other) <= 2:
+            return both[len(other):]
+    return None
 
 
 def clean_pair(ans, snippet, raw_ruby=''):
@@ -204,7 +245,8 @@ def main():
             full_crop = sensitivity.crop(pimg, rx, ry, rw, rh)
             if not full_crop.size:
                 continue
-            for s_idx, (sy0, sy1) in enumerate(split_ruby_crop(full_crop)):
+            segs = split_ruby_crop(full_crop)
+            for s_idx, (sy0, sy1, single) in enumerate(segs):
                 sub_y0, sub_y1 = ry + sy0, ry + sy1
                 best_l, best_dist = None, 9999
                 for lid, ln in enumerate(lines):
@@ -230,7 +272,7 @@ def main():
                 if models is None:
                     models = sensitivity.recognizers(args.device)
                 sub_crop = full_crop[max(0, sy0 - 2):min(full_crop.shape[0], sy1 + 2), :]
-                raw_rb = models[0].read(sub_crop).strip()
+                raw_rb = (single and read_single(models[0], full_crop, segs, s_idx)) or models[0].read(sub_crop).strip()
                 if not raw_rb or not re.search(r'[ぁ-ゖァ-ヺ]', raw_rb):
                     continue
                 per = ln['h'] / max(len(ftext), 1)
@@ -249,18 +291,19 @@ def main():
                 })
     doc.close()
 
-    # Pass 2: ask LLM for uncached segments and append incrementally
+    # Pass 2: rewrite the file with the segments found now (rows of an earlier cut go),
+    # then ask the LLM for the new ones and append them as they come
     args.output_tsv.parent.mkdir(parents=True, exist_ok=True)
-    write_header = not args.output_tsv.exists()
     asked = valid = 0
-    with args.output_tsv.open('a', newline='') as handle:
+    with args.output_tsv.open('w', newline='') as handle:
         writer = csv.DictWriter(handle, RUBY_COLS, delimiter='\t', lineterminator='\n', extrasaction='ignore')
-        if write_header:
-            writer.writeheader()
+        writer.writeheader()
         for seg in segments:
             if seg['base'] is not None:
-                if seg['base']:
-                    valid += 1
+                writer.writerow(seg)
+                valid += bool(seg['base'])
+        for seg in segments:
+            if seg['base'] is not None:
                 continue
             ans = ask_llm(args.url, args.model, seg['marked_snippet'], seg['raw_ruby'],
                           marked=seg['marked_snippet'] != seg['snippet'])
