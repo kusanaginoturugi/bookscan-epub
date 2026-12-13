@@ -449,8 +449,10 @@ def apply_ruby(text, entries, missed_human=None):
                 trimmed_tail = True
             while len(base) >= 2 and ('\u3041' <= base[-1] <= '\u3096') and not ruby.endswith(base[-1]):
                 base = base[:-1]
-            # Skip likely misaligned rubies whose base has no kanji or Latin letter
-            if not any(('\u4e00' <= c <= '\u9fff') or c in '々〆ヶ' or ('A' <= c <= 'Z') or ('a' <= c <= 'z') for c in base):
+            # Skip likely misaligned rubies whose base has no kanji or Latin letter, except
+            # katakana ruby over a hiragana word (さよなら《グツドバイ》)
+            if not any(('\u4e00' <= c <= '\u9fff') or c in '々〆ヶ' or ('A' <= c <= 'Z') or ('a' <= c <= 'z') for c in base) \
+                    and not (re.fullmatch(r'[ぁ-ゖ]{2,}', base) and re.fullmatch(r'[ァ-ヺー・Ａ-Ｚａ-ｚ]{3,}', ruby)):
                 continue
         ruby = normalize_ruby(ruby)
         best_idx, best_dist = None, 10**9

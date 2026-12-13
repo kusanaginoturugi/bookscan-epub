@@ -214,7 +214,7 @@ def fallback(line, r, c0, c1):
         return None
     # One block over two words' ruby (天井を仰: てんじようあお); the second word may have
     # no reading in the dictionary (鼠の齧: ねずみ + かじ): it takes the rest.
-    if len(raw) < 0.7 * len(r['raw_ruby']):       # mostly not kana: ふつうなんには……
+    if len(raw) + len(re.findall(r'[A-Za-z]', r['raw_ruby'])) < 0.7 * len(r['raw_ruby']):  # ふつうなんには……
         return None
     for s in range(len(reading) - 1, 0, -1):
         cut = c0 + (c1 - c0) * s / len(reading)
@@ -266,8 +266,31 @@ def fallback(line, r, c0, c1):
             if overlap > 0 and (best is None or overlap > best[0]):
                 best = (overlap, a, b)
         if best:
-            return [(best[1], best[2], raw, 'span')]
+            full = normalize_ruby(re.sub(r'[^ァ-ヺー・A-Za-z]', '', r['raw_ruby'])).strip('・')
+            return [(best[1], best[2], full.translate(FULL_WIDTH), 'span')]
     return None
+
+
+FULL_WIDTH = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',
+                           'ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ')
+
+
+def run_under(text, c0, c1, chars):
+    """(a, b) of the run of chars overlapping characters c0..c1 the most, or None."""
+    best = None
+    a = 0
+    while a < len(text):
+        if not chars.match(text[a]):
+            a += 1
+            continue
+        b = a
+        while b < len(text) and chars.match(text[b]):
+            b += 1
+        overlap = min(b, c1 + 0.5) - max(a, c0 - 0.5)
+        if overlap > 0 and (best is None or overlap > best[0]):
+            best = (overlap, a, b)
+        a = b
+    return best[1:] if best else None
 
 
 def distance(a, b):
@@ -506,6 +529,45 @@ def main():
                     char_pos=str(a), tail=str(b), method='span-cross-line')
         first.update(base='', ruby='', merged_into=last['id'], tail='', method='merged')
         counts['span-cross-line'] = counts.get('span-cross-line', 0) + 1
+
+    # Rows left with the local LLM's answer.
+    by_pos = {(ln['page'], ln['line_id']): ln for ln in lines}
+    for r in rows:
+        if r['method'] != 'llm':
+            continue
+        ln = by_pos.get((int(r['page']), int(r['line_id'])))
+        if not ln or not ln['text']:
+            continue
+        text = ln['text']
+        c0, c1 = span(r, ln)
+        h = int(r['y1']) - int(r['y0'])
+        raw = re.sub(r'[^ぁ-ゖァ-ヺー・A-Za-z]', '', r['raw_ruby'])
+        katakana = bool(raw) and not HIRA.search(raw)
+        base = r.get('base', '')
+        if katakana:
+            # The LLM shortens katakana ruby (スーパーヴアイザー → スーパーヴイザ): keep the
+            # OCR's reading, with Latin letters full-width (ＥＶスーツ); take only its base.
+            r['ruby'] = normalize_ruby(raw).strip('・').translate(FULL_WIDTH)
+            # A base away from the block (遭《スーパーノヴア》 for 超新星) or none (さよなら《グツドバイ》):
+            # the run of kanji, or of hiragana, under the block.
+            p0 = text.find(base) if base else -1
+            if p0 >= 0:
+                near = [m.start() for m in re.finditer(re.escape(base), text)]
+                p0 = min(near, key=lambda x: abs(x - c0))
+            under = run_under(text, c0, c1, KANJI) or (len(raw) >= 3 and run_under(text, c0, c1, HIRA))
+            if under and (p0 < 0 or min(p0 + len(base), c1 + 0.5) - max(p0, c0 - 0.5) <= 0):
+                a, b = under
+                if not KANJI.match(text[a]):      # hiragana: the word the block covers most
+                    words = [(m.begin(), m.end()) for m in TOKENIZER.tokenize(text, SplitMode.A)
+                             if a <= m.begin() and m.end() <= b]
+                    if words:
+                        a, b = max(words, key=lambda w: min(w[1], c1 + 0.5) - max(w[0], c0 - 0.5))
+                r.update(base=text[a:b], char_pos=str(a), tail='0', method='span')
+                counts['span'] = counts.get('span', 0) + 1
+                continue
+        elif h < 20 and len(raw) == 2 and raw[0] == raw[1] and len(base) == 1:
+            r['ruby'] = raw[0]                # one kana read twice (詭《きき》)
+            counts['dict-fit'] = counts.get('dict-fit', 0) + 1
 
     consistent(rows, lines, counts)
 
