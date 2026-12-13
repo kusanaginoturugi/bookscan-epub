@@ -15,6 +15,8 @@ ruby-human.tsv (build-aozora-text.py reads it under ruby-human.tsv), and lists t
 places for a person.
 
 usage: claude-ruby-index.py SLUG [--runner claude|agy] [--model sonnet] [--parts 4] [--limit N] [--eval] [--write]
+       claude-ruby-index.py SLUG --model opus --split-of sonnet,gemini-4-hydrogen-medium   (third opinion)
+       claude-ruby-index.py SLUG --vote sonnet,gemini-4-hydrogen-medium,opus --write       (two agreeing win)
 """
 
 import argparse
@@ -24,6 +26,7 @@ import random
 import re
 import subprocess
 import sys
+import time
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -84,6 +87,10 @@ def same_form(a, b):
     return half(a[0]) == half(b[0]) and half(a[1]) == half(b[1])
 
 
+def dir_name(model):
+    return re.sub(r'[^A-Za-z0-9.]+', '-', model).strip('-').lower()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('slug')
@@ -96,6 +103,9 @@ def main():
     parser.add_argument('--batch', type=int, default=40, help='places per claude run')
     parser.add_argument('--eval', action='store_true')
     parser.add_argument('--write', action='store_true')
+    parser.add_argument('--vote', help='models whose answers to put together, e.g. sonnet,gemini-4-hydrogen-medium,opus: '
+                        'with --write, an answer two of them give is taken; the rest go to a person')
+    parser.add_argument('--split-of', help='two models (as in --vote): ask only the places where they differ or one is UNSURE')
     args = parser.parse_args()
 
     epub = ROOT / 'work/epub' / args.slug
@@ -113,6 +123,14 @@ def main():
             by_base[p[0]][p[1]] += 1
     places = [p for g in groups if g['sus'] for p in g['places']]
     places = [p for p in places if p['id'] in rows and (review / 'crops' / (p['id'].replace(':', '_').replace('+', 'p') + '.jpg')).exists()]
+    def model_answers(name):
+        path = ROOT / 'work/judge' / f'{args.slug}-index-{name}' / 'answers.tsv'
+        return {r['id']: parse(r['answer']) for r in load_tsv(path)} if path.exists() else {}
+
+    if args.split_of:
+        a, b = (model_answers(m) for m in args.split_of.split(','))
+        places = [p for p in places if p['id'] in a and p['id'] in b
+                  and ('UNSURE' in (a[p['id']], b[p['id']]) or not same_form(a[p['id']], b[p['id']]))]
     if args.limit:
         random.Random(1).shuffle(places)
         if args.eval:
@@ -128,7 +146,7 @@ def main():
         else:
             places = places[:args.limit]
 
-    work = ROOT / ('work/judge/' + args.slug + '-index-' + re.sub(r'[^A-Za-z0-9.]+', '-', args.model).strip('-').lower())
+    work = ROOT / ('work/judge/' + args.slug + '-index-' + dir_name(args.model))
     work.mkdir(parents=True, exist_ok=True)
     answers_path = work / 'answers.tsv'
     answers = {r['id']: r for r in load_tsv(answers_path)} if answers_path.exists() else {}
@@ -172,8 +190,28 @@ def main():
                     run.stdin.write(prompt)
                     run.stdin.close()
                 running.append((n, chunk, run))
-            n, chunk, run = running.pop(0)
-            run.wait()
+            # A batch is done when its run ends or its answers are all written: agy can sit
+            # for minutes after writing them.
+            while True:
+                finished = None
+                for item in running:
+                    n, chunk, run = item
+                    out = work / f'answers{n}.tsv'
+                    try:
+                        full = out.exists() and {a['qid'] for a in load_tsv(out)} >= {t['qid'] for t in chunk}
+                    except (csv.Error, KeyError, UnicodeDecodeError):
+                        full = False
+                    if run.poll() is not None or full:
+                        finished = item
+                        break
+                if finished:
+                    break
+                time.sleep(5)
+            running.remove(finished)
+            n, chunk, run = finished
+            if run.poll() is None:
+                time.sleep(3)              # let the file be closed
+                run.terminate()
             out = work / f'answers{n}.tsv'
             got = {a['qid']: a for a in load_tsv(out)} if out.exists() else {}
             for t in chunk:
@@ -216,8 +254,20 @@ def main():
 
     if args.write:
         out_rows, unsure = [], []
+        if args.vote:
+            votes = [model_answers(m) for m in args.vote.split(',')]
+            asked = [p['id'] for p in places if any(p['id'] in v for v in votes)]
         for pid in asked:
-            got = parse(answers[pid]['answer'])
+            if args.vote:
+                got = None
+                said = [v[pid] for v in votes if pid in v and v[pid] not in (None, 'UNSURE')]
+                for x in said:
+                    if sum(same_form(x, y) for y in said) >= 2:
+                        got = x
+                        break
+                got = got or 'UNSURE'
+            else:
+                got = parse(answers[pid]['answer'])
             r = rows[pid]
             if got == 'UNSURE' or got is None:
                 unsure.append(pid)

@@ -514,6 +514,15 @@ def main():
         with args.ruby_human.open(newline='') as handle:
             for r in csv.DictReader(handle, delimiter='\t'):
                 ruby_human[r['id']] = r
+    # Models' checks (bin/claude-ruby-index.py) under a person's: they replace a person's
+    # "ok" (left as the machine had it) but not a person's own fix or drop.
+    ruby_claude = args.ruby_human.parent / 'ruby-claude.tsv' if args.ruby_human else None
+    if ruby_claude and ruby_claude.exists():
+        with ruby_claude.open(newline='') as handle:
+            for r in csv.DictReader(handle, delimiter='\t'):
+                h = ruby_human.get(r['id'])
+                if not h or h['choice'] in ('ok', 'keep'):
+                    ruby_human[r['id']] = r
 
     ruby_by_line = {}
     if args.ruby and args.ruby.exists():

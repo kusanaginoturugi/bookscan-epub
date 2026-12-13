@@ -74,6 +74,12 @@ class Output:
             self.rows.setdefault(r['id'], r)
         hp = path.parent / 'ruby-human.tsv'
         self.human = {r['id']: r for r in load_tsv(hp)} if use_human and hp.exists() else {}
+        cp = path.parent / 'ruby-claude.tsv'       # models' checks, under a person's own fixes
+        if use_human and cp.exists():
+            for r in load_tsv(cp):
+                h = self.human.get(r['id'])
+                if not h or h['choice'] in ('ok', 'keep'):
+                    self.human[r['id']] = r
 
     def pairs(self, rid, depth=0):
         h = self.human.get(rid)
