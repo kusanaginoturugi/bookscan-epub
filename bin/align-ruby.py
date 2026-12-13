@@ -42,7 +42,7 @@ OUT_COLS = ['id', 'page', 'line_id', 'y0', 'y1', 'char_pos', 'raw_ruby', 'snippe
 KANJI = re.compile(r'[一-鿿々〆]')
 HIRA = re.compile(r'[ぁ-ゖ]')
 KANA = re.compile(r'[^ぁ-ゖァ-ヺー・]')
-LATIN = re.compile(r'[A-Za-z][A-Za-z0-9]*(?:[-‐―—─ー][A-Za-z0-9]+)*')
+LATIN = re.compile(r'[A-Za-z0-9０-９][A-Za-z0-9０-９]*(?:[-‐―—─ー][A-Za-z0-9０-９]+)*')
 MAX_RUN = 4        # blocks joined into one ruby
 MAX_BASE = 6       # kanji in one base
 MAX_READINGS = 60
@@ -275,6 +275,11 @@ FULL_WIDTH = str.maketrans('ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz
                            'ＡＢＣＤＥＦＧＨＩＪＫＬＭＮＯＰＱＲＳＴＵＶＷＸＹＺａｂｃｄｅｆｇｈｉｊｋｌｍｎｏｐｑｒｓｔｕｖｗｘｙｚ')
 
 
+def numeral(text, a, b):
+    """Digits that count a kanji word (33型汎用《Ｄシエル》): its ruby is the word's."""
+    return text[a:b].isdigit() and b < len(text) and bool(KANJI.match(text[b]))
+
+
 def run_under(text, c0, c1, chars):
     """(a, b) of the run of chars overlapping characters c0..c1 the most, or None."""
     best = None
@@ -423,11 +428,11 @@ def main():
         # one ruby over the whole word, read again as one column.
         for m in LATIN.finditer(ln['text']):
             a, b = m.span()
-            if b - a < 2:
-                continue
             over = [r for r in segs if r['id'] not in done and r['kana']
                     and a - 0.5 < sum(span(r, ln)) / 2 < b + 0.5]
             if not over:
+                continue
+            if b - a < 2 or numeral(ln['text'], a, b):   # single characters: below
                 continue
             per = (ln['y1'] - ln['y0']) / len(ln['text'])
             y0 = min(min(int(r['y0']) for r in over), int(ln['y0'] + a * per))
@@ -441,6 +446,48 @@ def main():
                 r.update(base='', ruby='', merged_into=owner['id'], tail='', method='merged')
                 counts['merged'] += 1
                 done.add(r['id'])
+        # Katakana ruby on single digits or letters (5が2に: 5《アマルス》, names put on
+        # digits) drifts off them when the line has half-width characters (1に、1が4に:
+        # チヤーミー on the second 1 reads as が): match the blocks with no kanji under
+        # them to the lone characters in order, nearest overall, within 2.5 characters.
+        lone = [m.start() for m in LATIN.finditer(ln['text'])
+                if m.end() - m.start() == 1 and not numeral(ln['text'], *m.span())]
+        blocks = []
+        for r in segs:
+            if r['id'] in done or len(r['kana']) < 2 or HIRA.search(r['kana']):
+                continue
+            c0, c1 = span(r, ln)
+            under = KANJI.search(ln['text'][max(0, round(c0)):round(c1) + 1])
+            blocks.append((r, (c0 + c1) / 2, 1.2 if under else 0))   # a kanji's gikun costs more
+        if lone and blocks:
+            SKIP, FAR = 2.5, 2.5
+            nb, nc = len(blocks), len(lone)
+            cost = [[0.0] * (nc + 1) for _ in range(nb + 1)]
+            move = [[None] * (nc + 1) for _ in range(nb + 1)]
+            for i in range(nb + 1):
+                for j in range(nc + 1):
+                    if i == 0 and j == 0:
+                        continue
+                    opts = []
+                    if i:
+                        opts.append((cost[i - 1][j] + SKIP, 'b'))
+                    if j:
+                        opts.append((cost[i][j - 1], 'c'))
+                    if i and j:
+                        d = abs(lone[j - 1] + 0.5 - blocks[i - 1][1]) + blocks[i - 1][2]
+                        if d <= FAR:
+                            opts.append((cost[i - 1][j - 1] + d, 'm'))
+                    cost[i][j], move[i][j] = min(opts)
+            i, j = nb, nc
+            while i or j:
+                mv = move[i][j]
+                if mv == 'm':
+                    r, a = blocks[i - 1][0], lone[j - 1]
+                    r.update(base=ln['text'][a], ruby=normalize_ruby(r['kana']), char_pos=str(a),
+                             tail='0', method='latin')
+                    counts['latin'] += 1
+                    done.add(r['id'])
+                i, j = (i - 1, j - 1) if mv == 'm' else (i - 1, j) if mv == 'b' else (i, j - 1)
         segs = [r for r in segs if r['id'] not in done]
         if not segs:
             continue

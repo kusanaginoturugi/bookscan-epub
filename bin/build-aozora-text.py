@@ -451,7 +451,7 @@ def apply_ruby(text, entries, missed_human=None):
                 base = base[:-1]
             # Skip likely misaligned rubies whose base has no kanji or Latin letter, except
             # katakana ruby over a hiragana word (さよなら《グツドバイ》)
-            if not any(('\u4e00' <= c <= '\u9fff') or c in '々〆ヶ' or ('A' <= c <= 'Z') or ('a' <= c <= 'z') for c in base) \
+            if not any(('\u4e00' <= c <= '\u9fff') or c in '々〆ヶ' or ('A' <= c <= 'Z') or ('a' <= c <= 'z') or c.isdigit() for c in base) \
                     and not (re.fullmatch(r'[ぁ-ゖ]{2,}', base) and re.fullmatch(r'[ァ-ヺー・Ａ-Ｚａ-ｚ]{3,}', ruby)):
                 continue
         ruby = normalize_ruby(ruby)
@@ -480,7 +480,7 @@ def apply_ruby(text, entries, missed_human=None):
     pos = 0
     for i0, i1, base, ruby in sorted(placements, key=lambda p: p[0]):
         out.append(escape_aozora(text[pos:i0]))
-        if re.fullmatch(r'[A-Za-z0-9\-]+', base):
+        if re.fullmatch(r'[A-Za-z0-9０-９\-]+', base):
             # Latin letters under ruby stand upright, one to a ruby piece, as printed (ＯＥＤＩＰＡ《エデイパ》).
             base = base.translate(FULL_WIDTH_LATIN)
         if ruby is None:

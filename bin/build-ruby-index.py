@@ -82,6 +82,7 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 .places{{display:none;flex-wrap:wrap;gap:10px;margin:.4em 0 .4em 1em}}
 .g.open .places{{display:flex}}
 .pl{{font-size:.85em;border:1px solid #ddd;padding:4px;width:200px}}
+.line{{color:#444;font-size:.95em;word-break:break-all}}
 .pl img{{display:block;max-width:190px;max-height:330px}}
 .pl input[type=text]{{width:180px;font-size:13px}}
 .pl.own{{border-color:#b91c1c}}
@@ -91,7 +92,7 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 <p><a href="{toc}">← 目次</a></p>
 <h1>{title}</h1>
 <p>ePub に出るルビを（親文字, ルビ）の組でまとめ、親文字の順に並べた。全{n_places}か所・{n_groups}組、うち確かめたい組 {n_sus}。
-組の行をクリックすると各箇所の原本（赤い枠がルビの塊）が開く。組で選ぶと全部の箇所に当たる。1か所だけ違うときは、その箇所の欄に書く（「親文字《ルビ》」、出さないなら「-」）。
+1〜3か所の組は、各箇所の原本（赤い枠がルビの塊）と行の本文を最初から開いてある。ほかは組の行をクリックすると開く。組で選ぶと全部の箇所に当たる。1か所だけ違うときは、その箇所の欄に書く（「親文字《ルビ》」、出さないなら「-」）。
 直すときは送り仮名を親文字に入れず、ルビの小書き仮名は大きい仮名にそろえる（自動）。キー: <b>n</b> 次の未確認 / <b>p</b> 前。
 保存すると <code>{human}</code> に書く（前の判定は残る）。そのあと <code>SKIP_RUBY=1 bin/build-epub.sh</code> で作り直す。</p>
 <p><label><input type="radio" name="view" value="sus" checked>確かめたい組だけ</label>
@@ -299,9 +300,10 @@ def main():
         entries.append((b, r, ps, flags, sus))
     entries.sort(key=lambda e: (e[0], e[1]))
 
-    lines = {}
+    lines, line_text = {}, {}
     for r in load_tsv(args.work_dir / 'lines.tsv'):
         lines[(int(r['page']), int(r['line_id']))] = tuple(float(v) for v in r['box'].split(','))
+        line_text[(int(r['page']), int(r['line_id']))] = r['final']
     crop_dir = args.review_dir / 'crops'
     crop_dir.mkdir(parents=True, exist_ok=True)
     doc = pypdfium2.PdfDocument(str(ROOT / 'input/bookscan-downloads' / args.source))
@@ -331,11 +333,13 @@ def main():
         cells = []
         for k, p in enumerate(ps):
             src = 'crops/' + p['id'].replace(':', '_').replace('+', 'p') + '.jpg'
-            img = f'<img data-src="{src}">' if sus else ''
+            img = f'<img loading="lazy" src="{src}">' if sus else ''
             cells.append(f'<div class="pl" id="p{g}_{k}">{img}p.{p["page"]}:{p["line_id"]} '
-                         f'<span class="n">OCR {esc(p["raw"])}・{esc(p["method"])}</span><br>'
+                         f'<span class="n">OCR {esc(p["raw"])}・{esc(p["method"])}</span>'
+                         f'<div class="line">{esc(line_text.get((p["page"], p["line_id"]), ""))}</div>'
                          f'<input type="text" id="o{g}_{k}" placeholder="ここだけ: 親文字《ルビ》／-"></div>')
-        html_groups.append(f"""<div class="g" id="g{g}">
+        opened = ' open' if sus and len(ps) <= 3 else ''
+        html_groups.append(f"""<div class="g{opened}" id="g{g}">
   <div class="head"><span class="pair" data-g="{g}">{esc(b)}《{esc(r)}》 <span class="n">×{len(ps)}</span></span>{chips}
   <span class="opts"><label><input type="radio" name="c{g}" value="ok">合っている</label>
   <label><input type="radio" name="c{g}" value="fix">正しくは</label>
