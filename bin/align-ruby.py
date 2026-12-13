@@ -50,6 +50,8 @@ RUBY_KANA_PX = 15  # height of one ruby kana at 300 dpi
 SLACK = 1.5        # characters a block may sit off its base
 VOICED = str.maketrans('がぎぐげござじずぜぞだぢづでどばびぶべぼぱぴぷぺぽゔ',
                        'かきくけこさしすせそたちつてとはひふへほはひふへほう')
+# Single katakana easily confused with hiragana/kanji by OCR when matched to a dictionary reading.
+_AMBIG_KATA_1 = set('カヘベペニロ')
 
 DICT = Dictionary()
 TOKENIZER = DICT.create()
@@ -414,6 +416,8 @@ def main():
         return (offset + (int(r['y0']) - ln['y0']) / per, offset + (int(r['y1']) - ln['y0']) / per)
 
     def ruby_text(raw, rd, exact):
+        if len(rd) == 1 and raw in _AMBIG_KATA_1:
+            return normalize_ruby(rd)
         if exact:
             return normalize_ruby(raw)
         return normalize_ruby(rd if HIRA.search(raw) else kata(rd))

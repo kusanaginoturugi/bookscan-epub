@@ -51,3 +51,43 @@
 - **挿絵入り EPUB**：今の `build-epub.sh` は表紙しか入れない。挿絵のページは SR 済みの画像（`work/600dpi/SLUG/sr_x2_c0/`）を使い、`build-aozora-text.py` でそのページの OCR の文字を捨てて `［＃挿絵（…）入る］` を差し込む。『E.G.コンバット 2nd』で試す。その前に 2nd のパ／バと判断モデルのレビューが残っている（Sonnet か Gemini に任せられる見込み）。
 - **判断モデルの画像ベンチマーク**：『プロテウス（下）』60問で Sonnet 98.3%・Gemini 96.7%（常に NDL で 86.7%）。問題を増やすには、古い6冊のレビュー画面（`review/SLUG-judge/`）を gallsk で作り直して Google Drive 経由で持ってくる。GPU が空いたら `bin/judge-bench-run.py` でローカル gemma（画像つき）も測る。
 - このマシン（13400F）の Claude CLI のログインが 2026-12-05〜08 に切れる。`claude auth login` をやり直す。
+
+## EG2 ルビ検算のバグ修正・効率化と Opus 向け引き継ぎ（2026-12-13）
+
+Opus が 5時間制限（18:50 リセット）で止まったあとに、Gemini 側で原因調査・修正・効率化を実施済み。再開時は以下を前提に進めてください。
+
+### 何が変わったか
+1. **汚染バグ修正（`bin/claude-ruby-index.py`）**：バッチ開始前に古い `answers{n}.tsv` を消すように修正（`out.unlink(missing_ok=True)`）。Hydrogen の 1回目の `answers0..7.tsv` が再開時に誤読されて 248件が別問題の答えで汚染されていたのが、284件不一致の正体だった。
+2. **Hydrogen 248件のやり直し完了**：汚染した 248件を `work/judge/eg-combat-2nd-index-gemini-4-hydrogen-medium/answers.tsv` から除去（バックアップは `answers.tsv.bak-corrupted`）し、コンタクトシート方式で再実行済み（1267/1267 完答）。
+   - Sonnet vs Hydrogen の不一致は 284件 → **50件（3.9%）** に減少。
+   - Opus はそのうち 16件回答済みのため、**残り 34件のみ**。
+   - 現時点の `--vote` 出力（115件変更・46件未決）は `work/epub/eg-combat-2nd/ruby-claude.tsv` に更新済み。
+3. **効率化4点を反映済み**：
+   - `bin/claude-ruby-index.py`：
+     - 既定で辞書確定の高頻度グループ（4回以上、1文字親文字＋次が漢字を除く）を除外（`--all-sus` で従来の全 `sus`）。EG2 で 1267 → 633件。
+     - 2段構え `--confirm-of MODEL` を追加（Stage 1 が機械と一致した辞書確定箇所を Stage 2 でスキップ、`--vote` も対応）。EG2 で Sonnet 対象 1267 → 367件。
+     - コンタクトシート `--sheet 10` を既定ON（最大10問を1枚に横並び＋`qid` ラベル、`--sheet 0` で従来の1枚ずつ）。
+   - `bin/align-ruby.py`：辞書一致した1文字ルビが `カ/ヘ/ベ/ペ/ニ/ロ` のときひらがなに寄せる（`ruby_text`）。
+
+### 18:50 リセット後の EG2 残り手順
+1. Opus で残り 34件だけ実行（1〜2バッチで完了）：
+   ```sh
+   .venv-ndl/bin/python bin/claude-ruby-index.py eg-combat-2nd --runner claude --model opus --split-of sonnet,gemini-4-hydrogen-medium --batch 31 --parts 4
+   ```
+2. 多数決を取り直して `work/epub/eg-combat-2nd/ruby-claude.tsv` を更新：
+   ```sh
+   .venv-ndl/bin/python bin/claude-ruby-index.py eg-combat-2nd --model sonnet --vote sonnet,gemini-4-hydrogen-medium,opus --write
+   ```
+3. `SKIP_RUBY=1 bin/build-epub.sh ...` で EG2 の ePub を作り直し、標本の点・壊れたルビ数・3モデルとも割れた残り箇所（人向け一覧）を確認。
+
+### 2冊目以降の新しい標準フロー（省枠版）
+```sh
+# Stage 1: Hydrogen（既定フィルタ＋コンタクトシート）
+.venv-ndl/bin/python bin/claude-ruby-index.py SLUG --runner agy --model "Gemini 4 Hydrogen (Medium)" --batch 31 --parts 6
+# Stage 2: Sonnet（Hydrogen と機械の差分＋辞書未確認のみ）
+.venv-ndl/bin/python bin/claude-ruby-index.py SLUG --runner claude --model sonnet --confirm-of gemini-4-hydrogen-medium --batch 31 --parts 4
+# Stage 3: Opus（Stage 1・2 の不一致のみ）
+.venv-ndl/bin/python bin/claude-ruby-index.py SLUG --runner claude --model opus --split-of sonnet,gemini-4-hydrogen-medium --batch 31 --parts 4
+# 多数決を ruby-claude.tsv へ出力
+.venv-ndl/bin/python bin/claude-ruby-index.py SLUG --model sonnet --vote sonnet,gemini-4-hydrogen-medium,opus --write
+```
