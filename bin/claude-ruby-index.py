@@ -1,0 +1,238 @@
+#!/usr/bin/env python3
+"""Check the rubies of a ruby index page (bin/build-ruby-index.py) with Claude instead of
+a person: every place of the groups worth a look, one crop each.
+
+Asks `claude -p` (several runs in parallel) for the printed base and ruby of each place,
+given its crop (review/SLUG-ruby-index/crops/), the line, the ruby the ePub prints now
+and the rubies the book gives the same base elsewhere. Claude answers the pair, DROP (no
+ruby there) or UNSURE. Answers go to work/judge/SLUG-index-MODEL/answers.tsv; places
+already answered are not asked again.
+
+--eval scores the answers on the places a person has settled in ruby-human.tsv (ok, fix,
+drop), split into places where the person kept the machine's ruby and places where they
+changed it. --write puts the answers that change the ruby into ruby-claude.tsv next to
+ruby-human.tsv (build-aozora-text.py reads it under ruby-human.tsv), and lists the UNSURE
+places for a person.
+
+usage: claude-ruby-index.py SLUG [--runner claude|agy] [--model sonnet] [--parts 4] [--limit N] [--eval] [--write]
+"""
+
+import argparse
+import csv
+import json
+import random
+import re
+import subprocess
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / 'bin'))
+from text_layer_utils import normalize_ruby, ruby_script  # noqa: E402
+
+PROMPT = """日本語の縦書きの本をスキャンして、OCRと辞書でルビ（振り仮名）を付けた。その検算をしてほしい。
+{tasks} の各行（1問）について、image（ルビのあたりの切り抜き。赤い枠が調べるルビの塊）を必ず Read で開いて見て、印刷されているとおりの「親文字」と「ルビ」を答えて。
+
+列の意味：
+- line：その行の本文（OCRなので、まれに誤りがある）
+- now：今 ePub に出しているルビ（親文字《ルビ》）。正しいとは限らない
+- raw_ocr：赤い枠の中をOCRで読んだ生の文字（参考。ゴミが混じることがある）
+- same_base：この本で同じ親文字に付いているほかのルビと回数（参考）
+
+決まり：
+- ルビは印刷どおりに書く。辞書の読みに直さない（当て字・熟字訓・表外訓もそのまま）。ひらがなとカタカナも印刷どおり。
+- 小書きの仮名（ゃゅょっ、ャュョッ、ィ など）は使わず、大きい仮名で書く（きょう→きよう、ディ→デイ）。
+- 濁点と半濁点（ば／ぱ、ブ／プ など）は拡大して丸か点かを確かめる。
+- 親文字は、ルビが掛かっている字だけ。送り仮名や隣の助詞は含めない（「瞬き」に「まばた」なら 瞬 / まばた）。熟語全体に掛かるルビなら熟語全体。1〜2字ずつ間をあけて長い語に振ったルビ（尊いスケープゴート にア・マ・ル・ス）は、その語全体が親文字。
+- 親文字は line の中の連続した文字列から選ぶ（line にない字は使えない）。
+- 赤い枠の中身がルビの一部だけなら、そのルビ全体を答える。
+- 赤い枠の中がルビではない（汚れ、傍点、記号、隣の行の字）、または空なら DROP。
+- 印刷されたルビ自体が誤植に見えても、印刷どおりに答え、note に「誤植？」と書く。
+- 画像が読めない・判断できないときは UNSURE。迷ったら当て推量より UNSURE。
+
+答えは {out} に、ヘッダー行 qid<TAB>answer<TAB>note のTSVで全問ぶん書く。answer は「親文字《ルビ》」か DROP か UNSURE。note は短い理由（任意）。
+"""
+COLS = ['qid', 'image', 'line', 'now', 'raw_ocr', 'same_base']
+PAIR = re.compile(r'^([^《》]+)《([^《》]+)》$')
+
+
+def load_tsv(path):
+    with path.open(newline='') as f:
+        return list(csv.DictReader(f, delimiter='\t'))
+
+
+def machine_pair(r):
+    if not r.get('base') or not r.get('ruby') or r.get('merged_into'):
+        return None
+    return r['base'], normalize_ruby(ruby_script(r.get('raw_ruby', ''), r.get('ruby', '')))
+
+
+def parse(answer):
+    answer = (answer or '').strip()
+    if answer in ('DROP', 'UNSURE'):
+        return answer
+    m = PAIR.match(answer)
+    return (m.group(1), normalize_ruby(m.group(2))) if m else None
+
+
+def same_form(a, b):
+    """Pairs equal up to full-width Latin letters and digits."""
+    if a is None or b is None or isinstance(a, str) or isinstance(b, str):
+        return a == b
+    half = lambda s: ''.join(chr(ord(c) - 0xFEE0) if 'Ａ' <= c <= 'ｚ' or '０' <= c <= '９' else c for c in s)
+    return half(a[0]) == half(b[0]) and half(a[1]) == half(b[1])
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('slug')
+    parser.add_argument('--parts', type=int, default=4)
+    parser.add_argument('--model', default='sonnet',
+                        help='claude: sonnet / opus; agy: e.g. "Gemini 4 Neon (Medium)", "Gemini 4 Hydrogen (Medium)"')
+    parser.add_argument('--runner', choices=('claude', 'agy'), default='claude',
+                        help='claude -p, or agy -p (Antigravity CLI, its own tool permissions)')
+    parser.add_argument('--limit', type=int, help='ask at most N places (a seeded sample)')
+    parser.add_argument('--batch', type=int, default=40, help='places per claude run')
+    parser.add_argument('--eval', action='store_true')
+    parser.add_argument('--write', action='store_true')
+    args = parser.parse_args()
+
+    epub = ROOT / 'work/epub' / args.slug
+    review = ROOT / f'review/{args.slug}-ruby-index'
+    groups = json.loads(re.search(r'^const GROUPS = (.*);$', (review / 'index.html').read_text(), re.M).group(1))
+    rows = {r['id']: r for r in load_tsv(epub / 'ruby-aligned.tsv')}
+    lines = {(r['page'], r['line_id']): r['final'] for r in load_tsv(ROOT / f'work/searchable/{args.slug}/lines.tsv')}
+    human_path = epub / 'ruby-human.tsv'
+    human = {r['id']: r for r in load_tsv(human_path)} if human_path.exists() else {}
+
+    by_base = defaultdict(Counter)
+    for r in rows.values():
+        p = machine_pair(r)
+        if p:
+            by_base[p[0]][p[1]] += 1
+    places = [p for g in groups if g['sus'] for p in g['places']]
+    places = [p for p in places if p['id'] in rows and (review / 'crops' / (p['id'].replace(':', '_').replace('+', 'p') + '.jpg')).exists()]
+    if args.limit:
+        random.Random(1).shuffle(places)
+        if args.eval:
+            # half places a person changed, half they kept, so both get measured
+            def changed(p):
+                h = human.get(p['id'])
+                if not h or h['choice'] not in ('fix', 'drop'):
+                    return False
+                return h['choice'] == 'drop' or not same_form((h['base'], normalize_ruby(h['ruby'])), machine_pair(rows[p['id']]))
+            ch = [p for p in places if changed(p)][:args.limit // 2]
+            kept = [p for p in places if human.get(p['id'], {}).get('choice') == 'ok'][:args.limit - len(ch)]
+            places = ch + kept
+        else:
+            places = places[:args.limit]
+
+    work = ROOT / ('work/judge/' + args.slug + '-index-' + re.sub(r'[^A-Za-z0-9.]+', '-', args.model).strip('-').lower())
+    work.mkdir(parents=True, exist_ok=True)
+    answers_path = work / 'answers.tsv'
+    answers = {r['id']: r for r in load_tsv(answers_path)} if answers_path.exists() else {}
+
+    tasks = []
+    for p in places:
+        if p['id'] in answers:
+            continue
+        r = rows[p['id']]
+        pair = machine_pair(r)
+        base = pair[0] if pair else ''
+        others = ', '.join(f'{base}《{k}》×{n}' for k, n in by_base[base].most_common(4)) if base else ''
+        tasks.append({'qid': f'q{len(tasks) + 1:04d}', 'id': p['id'],
+                      'image': str(review / 'crops' / (p['id'].replace(':', '_').replace('+', 'p') + '.jpg')),
+                      'line': lines.get((r['page'], r['line_id']), ''),
+                      'now': f'{pair[0]}《{pair[1]}》' if pair else '（なし）',
+                      'raw_ocr': r.get('raw_ruby', ''), 'same_base': others})
+    print(f'{args.slug}: {len(places)} places, {len(tasks)} to ask ({args.model})', flush=True)
+
+    if tasks:
+        batches = [tasks[i:i + args.batch] for i in range(0, len(tasks), args.batch)]
+        pending = list(enumerate(batches))
+        running = []
+        while pending or running:
+            while pending and len(running) < args.parts:
+                n, chunk = pending.pop(0)
+                part, out = work / f'part{n}.tsv', work / f'answers{n}.tsv'
+                with part.open('w', newline='') as handle:
+                    w = csv.DictWriter(handle, COLS, delimiter='\t', lineterminator='\n', extrasaction='ignore')
+                    w.writeheader()
+                    for t in chunk:
+                        w.writerow({k: str(v).replace('\t', ' ') for k, v in t.items()})
+                log = (work / f'run{n}.log').open('w')
+                prompt = PROMPT.format(tasks=part, out=out)
+                if args.runner == 'agy':
+                    run = subprocess.Popen(['agy', '--model', args.model, '-p', prompt], cwd=ROOT,
+                                           stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, text=True)
+                else:
+                    run = subprocess.Popen(['claude', '-p', '--model', args.model, '--allowedTools', 'Read,Write'],
+                                           stdin=subprocess.PIPE, stdout=log, stderr=subprocess.STDOUT, text=True)
+                    run.stdin.write(prompt)
+                    run.stdin.close()
+                running.append((n, chunk, run))
+            n, chunk, run = running.pop(0)
+            run.wait()
+            out = work / f'answers{n}.tsv'
+            got = {a['qid']: a for a in load_tsv(out)} if out.exists() else {}
+            for t in chunk:
+                a = got.get(t['qid'])
+                if a:
+                    answers[t['id']] = {'id': t['id'], 'answer': (a.get('answer') or '').strip(), 'note': a.get('note') or ''}
+            with answers_path.open('w', newline='') as handle:
+                w = csv.DictWriter(handle, ['id', 'answer', 'note'], delimiter='\t', lineterminator='\n')
+                w.writeheader()
+                w.writerows(answers.values())
+            print(f'  batch {n}: {sum(t["qid"] in got for t in chunk)}/{len(chunk)} answered', flush=True)
+
+    asked = [p['id'] for p in places if p['id'] in answers]
+    print(f'{len(asked)} of {len(places)} answered -> {answers_path}')
+
+    if args.eval:
+        score = Counter()
+        wrong = []
+        for pid in asked:
+            h = human.get(pid)
+            if not h or h['choice'] not in ('ok', 'fix', 'drop'):
+                continue
+            mine = machine_pair(rows[pid])
+            truth = 'DROP' if h['choice'] == 'drop' else (mine if h['choice'] == 'ok' else (h['base'], normalize_ruby(h['ruby'])))
+            kind = 'kept' if same_form(truth, mine) else 'changed'
+            got = parse(answers[pid]['answer'])
+            if got == 'UNSURE':
+                score[kind, 'unsure'] += 1
+            elif same_form(got, truth):
+                score[kind, 'right'] += 1
+            else:
+                score[kind, 'wrong'] += 1
+                show = lambda x: x if isinstance(x, str) or x is None else f'{x[0]}《{x[1]}》'
+                wrong.append(f'  {kind:7} {pid}\tnow {show(mine)}\tperson {show(truth)}\tclaude {answers[pid]["answer"]}\t{answers[pid]["note"][:40]}')
+        for kind in ('kept', 'changed'):
+            n = sum(score[kind, k] for k in ('right', 'wrong', 'unsure'))
+            if n:
+                print(f'{kind}: {n} places, right {score[kind, "right"]}, wrong {score[kind, "wrong"]}, unsure {score[kind, "unsure"]}')
+        print('\n'.join(wrong))
+
+    if args.write:
+        out_rows, unsure = [], []
+        for pid in asked:
+            got = parse(answers[pid]['answer'])
+            r = rows[pid]
+            if got == 'UNSURE' or got is None:
+                unsure.append(pid)
+            elif got == 'DROP':
+                out_rows.append({'id': pid, 'page': r['page'], 'line_id': r['line_id'], 'choice': 'drop', 'base': '', 'ruby': '', 'tail': '0'})
+            elif not same_form(got, machine_pair(r)):
+                out_rows.append({'id': pid, 'page': r['page'], 'line_id': r['line_id'], 'choice': 'fix',
+                                 'base': got[0], 'ruby': got[1], 'tail': '0'})
+        path = epub / 'ruby-claude.tsv'
+        with path.open('w', newline='') as handle:
+            w = csv.DictWriter(handle, ['id', 'page', 'line_id', 'choice', 'base', 'ruby', 'tail'], delimiter='\t', lineterminator='\n')
+            w.writeheader()
+            w.writerows(out_rows)
+        print(f'{len(out_rows)} changes -> {path}; {len(unsure)} UNSURE for a person: {" ".join(unsure)}')
+
+
+if __name__ == '__main__':
+    main()
