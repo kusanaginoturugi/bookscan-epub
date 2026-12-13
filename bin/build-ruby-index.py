@@ -97,8 +97,8 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 1〜3か所の組は、各箇所の原本（赤い枠がルビの塊）と行の本文を最初から開いてある。ほかは組の行をクリックすると開く。組で選ぶと全部の箇所に当たる。「正しくは」の欄には今の親文字《ルビ》が入っているので、そこを直す。1か所だけ違うときは、その箇所の欄をクリックすると今の値が入るので直す（出さないなら「-」。直さずに離れれば空に戻る）。
 直すときは送り仮名を親文字に入れず、ルビの小書き仮名は大きい仮名にそろえる（自動）。「合っている」「ルビではない」を選ぶか「正しくは」で Enter を押すと、次の未確認の組が上に来る（「選んだら次へ」で切り替え）。キー: <b>n</b> 次の未確認 / <b>p</b> 前。
 保存すると <code>{human}</code> に書く（前の判定は残る）。そのあと <code>SKIP_RUBY=1 bin/build-epub.sh</code> で作り直す。</p>
-<p><label><input type="radio" name="view" value="sus" checked>確かめたい組だけ</label>
-<label><input type="radio" name="view" value="all">全部</label>
+<p><label><input type="radio" autocomplete="off" name="view" value="sus" checked>確かめたい組だけ</label>
+<label><input type="radio" autocomplete="off" name="view" value="all">全部</label>
 <label><input type="checkbox" id="hidedone">確定した組を隠す</label>
 <label><input type="checkbox" id="advance" checked>選んだら次へ</label></p>
 {groups}
@@ -191,10 +191,22 @@ function load(g) {{
 GROUPS.forEach((G, g) => {{
   const s = saved[G.key];
   if (!s) return;
-  const el = document.querySelector('input[name="c' + g + '"][value="' + s.v + '"]');
-  if (el) el.checked = true;
-  if (s.fix) $('f' + g).value = s.fix;
-  G.places.forEach((P, k) => {{ if (s.own && s.own[P.id]) $('o' + g + '_' + k).value = s.own[P.id]; }});
+  // A browser may have put another group's value here (form values restored by position):
+  // keep a written ruby only if its base is in the line it is for.
+  const fits = (txt, k) => {{
+    const r = parse(txt);
+    if (!r) return false;
+    if (r.drop) return true;
+    const line = document.querySelector('#p' + g + '_' + k + ' .line');
+    return !line || line.textContent.includes(r.base);
+  }};
+  const fixOk = !s.fix || G.places.some((P, k) => fits(s.fix, k));
+  if (s.v !== 'fix' || fixOk) {{
+    const el = document.querySelector('input[name="c' + g + '"][value="' + s.v + '"]');
+    if (el) el.checked = true;
+  }}
+  if (s.fix && fixOk) $('f' + g).value = s.fix;
+  G.places.forEach((P, k) => {{ if (s.own && s.own[P.id] && fits(s.own[P.id], k)) $('o' + g + '_' + k).value = s.own[P.id]; }});
 }});
 function visible(g) {{ return !$('g' + g).classList.contains('hidden'); }}
 function open_(g) {{ return !$('g' + g).classList.contains('done'); }}
@@ -362,13 +374,13 @@ def main():
             cells.append(f'<div class="pl" id="p{g}_{k}">{img}p.{p["page"]}:{p["line_id"]} '
                          f'<span class="n">OCR {esc(p["raw"])}・{esc(p["method"])}</span>'
                          f'<div class="line">{esc(line_text.get((p["page"], p["line_id"]), ""))}</div>'
-                         f'<input type="text" id="o{g}_{k}" placeholder="ここだけ: 親文字《ルビ》／-"></div>')
+                         f'<input type="text" autocomplete="off" id="o{g}_{k}" placeholder="ここだけ: 親文字《ルビ》／-"></div>')
         opened = ' open' if sus and len(ps) <= 3 else ''
         html_groups.append(f"""<div class="g{opened}" id="g{g}">
   <div class="head"><span class="pair" data-g="{g}">{esc(b)}《{esc(r)}》 <span class="n">×{len(ps)}</span></span>{chips}</div>
-  <div class="opts"><label><input type="radio" name="c{g}" value="ok">合っている</label>
-  <label><input type="radio" name="c{g}" value="fix">正しくは</label>
-  <input type="text" id="f{g}" placeholder="親文字《ルビ》" value="{esc(b, quote=True)}《{esc(r, quote=True)}》"><label><input type="radio" name="c{g}" value="drop">ルビではない</label></div>
+  <div class="opts"><label><input type="radio" autocomplete="off" name="c{g}" value="ok">合っている</label>
+  <label><input type="radio" autocomplete="off" name="c{g}" value="fix">正しくは</label>
+  <input type="text" autocomplete="off" id="f{g}" placeholder="親文字《ルビ》" value="{esc(b, quote=True)}《{esc(r, quote=True)}》"><label><input type="radio" autocomplete="off" name="c{g}" value="drop">ルビではない</label></div>
   <div class="places">{''.join(cells)}</div>
 </div>""")
         data.append({'key': f'{b}《{r}》', 'sus': sus, 'checked': all(p['checked'] for p in ps),
