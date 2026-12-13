@@ -77,6 +77,7 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 .pair{{font-size:1.2em;min-width:14em}} .n{{color:#666}}
 .flag{{font-size:.8em;padding:0 .4em;border-radius:3px;background:#fde68a}}
 .flag.unconfirmed{{background:#fecaca}} .flag.once{{background:#e5e7eb}} .flag.human{{background:#bbf7d0}}
+.opts{{display:flex;gap:.5em;align-items:center;margin:.15em 0 0 1em}}
 .opts label{{cursor:pointer;padding:1px 5px;border:1px solid #ddd;border-radius:4px;background:#f9f9f9}}
 .opts input[type=text]{{font-size:15px;width:16em}}
 .places{{display:none;flex-wrap:wrap;gap:10px;margin:.4em 0 .4em 1em}}
@@ -358,10 +359,10 @@ def main():
                          f'<input type="text" id="o{g}_{k}" placeholder="ここだけ: 親文字《ルビ》／-"></div>')
         opened = ' open' if sus and len(ps) <= 3 else ''
         html_groups.append(f"""<div class="g{opened}" id="g{g}">
-  <div class="head"><span class="pair" data-g="{g}">{esc(b)}《{esc(r)}》 <span class="n">×{len(ps)}</span></span>{chips}
-  <span class="opts"><label><input type="radio" name="c{g}" value="ok">合っている</label>
+  <div class="head"><span class="pair" data-g="{g}">{esc(b)}《{esc(r)}》 <span class="n">×{len(ps)}</span></span>{chips}</div>
+  <div class="opts"><label><input type="radio" name="c{g}" value="ok">合っている</label>
   <label><input type="radio" name="c{g}" value="fix">正しくは</label>
-  <input type="text" id="f{g}" placeholder="親文字《ルビ》" value="{esc(b, quote=True)}《{esc(r, quote=True)}》"><label><input type="radio" name="c{g}" value="drop">ルビではない</label></span></div>
+  <input type="text" id="f{g}" placeholder="親文字《ルビ》" value="{esc(b, quote=True)}《{esc(r, quote=True)}》"><label><input type="radio" name="c{g}" value="drop">ルビではない</label></div>
   <div class="places">{''.join(cells)}</div>
 </div>""")
         data.append({'sus': sus, 'checked': all(p['checked'] for p in ps),
