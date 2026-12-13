@@ -93,11 +93,12 @@ body{{font:15px/1.5 sans-serif;max-width:1100px;margin:1.5em auto;padding:0 1em 
 <h1>{title}</h1>
 <p>ePub に出るルビを（親文字, ルビ）の組でまとめ、親文字の順に並べた。全{n_places}か所・{n_groups}組、うち確かめたい組 {n_sus}。
 1〜3か所の組は、各箇所の原本（赤い枠がルビの塊）と行の本文を最初から開いてある。ほかは組の行をクリックすると開く。組で選ぶと全部の箇所に当たる。「正しくは」の欄には今の親文字《ルビ》が入っているので、そこを直す。1か所だけ違うときは、その箇所の欄をクリックすると今の値が入るので直す（出さないなら「-」。直さずに離れれば空に戻る）。
-直すときは送り仮名を親文字に入れず、ルビの小書き仮名は大きい仮名にそろえる（自動）。キー: <b>n</b> 次の未確認 / <b>p</b> 前。
+直すときは送り仮名を親文字に入れず、ルビの小書き仮名は大きい仮名にそろえる（自動）。「合っている」「ルビではない」を選ぶか「正しくは」で Enter を押すと、次の未確認の組が上に来る（「選んだら次へ」で切り替え）。キー: <b>n</b> 次の未確認 / <b>p</b> 前。
 保存すると <code>{human}</code> に書く（前の判定は残る）。そのあと <code>SKIP_RUBY=1 bin/build-epub.sh</code> で作り直す。</p>
 <p><label><input type="radio" name="view" value="sus" checked>確かめたい組だけ</label>
 <label><input type="radio" name="view" value="all">全部</label>
-<label><input type="checkbox" id="hidedone">確定した組を隠す</label></p>
+<label><input type="checkbox" id="hidedone">確定した組を隠す</label>
+<label><input type="checkbox" id="advance" checked>選んだら次へ</label></p>
 {groups}
 <div id="bar">
   <a href="{toc}">目次</a>
@@ -192,7 +193,7 @@ function visible(g) {{ return !$('g' + g).classList.contains('hidden'); }}
 function open_(g) {{ return !$('g' + g).classList.contains('done'); }}
 function jump(from, dir) {{
   for (let g = from + dir; g >= 0 && g < GROUPS.length; g += dir) {{
-    if (visible(g) && open_(g)) {{ $('g' + g).scrollIntoView({{behavior: 'smooth', block: 'center'}}); return g; }}
+    if (visible(g) && open_(g)) {{ $('g' + g).scrollIntoView({{behavior: 'smooth', block: 'start'}}); return g; }}
   }}
   $('status').textContent += (dir > 0 ? '（この先に未確認なし）' : '（この前に未確認なし）');
   return -1;
@@ -201,7 +202,7 @@ function current() {{
   let at = -1;
   for (let g = 0; g < GROUPS.length; g++) {{
     if (!visible(g)) continue;
-    if ($('g' + g).getBoundingClientRect().top <= window.innerHeight / 2) at = g; else break;
+    if ($('g' + g).getBoundingClientRect().top <= 16) at = g; else break;
   }}
   return at;
 }}
@@ -214,6 +215,7 @@ document.addEventListener('change', e => {{
   const m = e.target.name && e.target.name.match(/^c(\\d+)$/);
   if (m && e.target.value === 'fix') {{ const g = +m[1]; $('g' + g).classList.add('open'); load(g); $('f' + g).focus(); }}
   render();
+  if (m && e.target.value !== 'fix' && $('advance').checked) setTimeout(() => jump(+m[1], 1), 120);
 }});
 document.addEventListener('input', e => {{
   const m = e.target.id && e.target.id.match(/^f(\\d+)$/);
@@ -239,7 +241,7 @@ document.addEventListener('focusout', e => {{
 }});
 document.addEventListener('keydown', e => {{
   if (e.target.tagName === 'INPUT' && e.target.type === 'text') {{
-    if (e.key === 'Enter' && !e.isComposing) {{ e.target.value = norm(e.target.value); render(); const m = e.target.id.match(/^[fo](\\d+)/); if (m) jump(+m[1], 1); }}
+    if (e.key === 'Enter' && !e.isComposing) {{ e.target.value = norm(e.target.value); render(); const m = e.target.id.match(/^[fo](\\d+)/); if (m && $('advance').checked) jump(+m[1], 1); }}
     return;
   }}
   if (e.key === 'n') jump(current(), 1);
