@@ -270,6 +270,35 @@ id="toc-関連ドキュメント">関連ドキュメント</a></li>
 <strong>検索可能PDF</strong>
 と、縦書き・ルビ・見出し・字下げ・挿絵に対応した <strong>ePub 3</strong>
 を生成するパイプライン。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th style="text-align: center;">1. スキャン画像<br>（原本）</th>
+<th style="text-align: center;">2.
+背景・傾き補正済<br>（検索可能PDF）</th>
+<th style="text-align: center;">3. ePub 3<br>（縦書き・ルビ・挿絵）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: center;"><img src="docs/images/demo-scan.png"
+alt="スキャン画像" /></td>
+<td style="text-align: center;"><img src="docs/images/demo-deskewed.png"
+alt="背景・傾き補正済画像" /></td>
+<td style="text-align: center;"><img src="docs/images/demo-epub.png"
+alt="ePub 3 表示例" /></td>
+</tr>
+</tbody>
+</table>
+<p><sub>出典：柳家小さん（3代目）口演『二人癖』（『小さん落語会』明治41年、国立国会図書館デジタルコレクション
+pid 891273、保護期間満了）37ページ。背景・傾き補正は
+<code>bin/prepare-trial-pdf.py</code>（1.25°回転）、ePub 3 は
+AozoraEpub3 出力のレンダリング例。</sub></p>
 <p>詳しい運用手順や補正ファイルの書式は <a
 href="docs/usage.html">使用の手引き</a>、作成済みの成果物一覧は <a
 href="artifacts.html">成果物の目次</a> を参照。</p>
