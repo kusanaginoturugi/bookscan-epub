@@ -32,7 +32,7 @@ from text_layer_utils import catalog_pages, fix_bracket_ocr_quirks, fix_brackets
 OPEN_BRACKETS = set('「『（〝〈《【〔')
 END_PUNCT = set('。！？?!」』）〟〉》】〕…―')
 HEADING_WORDS = {'プロローグ', 'エピローグ', 'まえがき', '解説', 'あとがき', '訳者あとがき', '読者あとがき',
-                 'テクニカル・ノート', '登場人物', '序章', '終章'}
+                 '文庫版訳者あとがき', '文庫版あとがき', 'テクニカル・ノート', '登場人物', '序章', '終章'}
 # Part title such as 第一部理性を重視する心霊術師 (the contents page lists them too, with leaders)
 PART_RE = re.compile(r'(第[一二三四五六七八九十]+部)\s*(.*)')
 # Chapter prefix such as 第一章 or 第一章ラマー or 第1章 旅立ち
@@ -136,23 +136,11 @@ def format_vertical_text(text):
     return ''.join(part if i % 2 else _format_vertical_segment(part) for i, part in enumerate(parts))
 
 
-def repair_chapter_numbers(texts):
-    """Repair misread numeric chapter headings without overwriting valid ones when headings are missed.
-
-    Finds the longest anchor subsequence of parsed numbers where
-    j - i <= val[j] - val[i] <= j - i + 3 (allowing up to 3 skipped chapters between anchors),
-    keeps every anchor's value (normalizing format like '3.' -> '3'), fills strictly between
-    anchors only when the gap matches the index distance uniquely, and handles slices before
-    the first / after the last anchor recursively if they form their own valid anchor chain
-    (e.g. a part-reset '1,22,3,4' or a large skip '8,9,10').
-    """
+def _repair_chapter_chain(texts, parsed):
+    """Core anchor-chain repair on a pre-parsed integer list."""
     n = len(texts)
     if n < 2:
         return list(texts), []
-    parsed = []
-    for t in texts:
-        m = re.fullmatch(r'([0-9０-９]+)[.・]?', t)
-        parsed.append(int(m.group(1)) if m else None)
     # Longest valid anchor chain: j - i <= val[j] - val[i] <= j - i + 3
     dp = [1 if v is not None else 0 for v in parsed]
     prev = [-1] * n
@@ -180,7 +168,6 @@ def repair_chapter_numbers(texts):
     def _has_chain(sub):
         sub_out, _ = repair_chapter_numbers(sub)
         sub_parsed = [int(m.group(1)) if (m := re.fullmatch(r'([0-9０-９]+)[.・]?', s)) else None for s in sub]
-        # True when the slice itself contains a valid >=2 anchor chain
         for j in range(len(sub_parsed)):
             if sub_parsed[j] is None:
                 continue
@@ -222,7 +209,6 @@ def repair_chapter_numbers(texts):
             for pos in range(last + 1, n):
                 v = parsed[pos]
                 expected = parsed[last] + (pos - last)
-                # Preserve a plausible monotonic skip (e.g. 1..5, 10); fix non-monotonic or spike misreads
                 if v is not None and parsed[last] < v <= expected + 10:
                     out[pos] = str(v)
                 else:
@@ -230,6 +216,42 @@ def repair_chapter_numbers(texts):
 
     repaired = [(pos, texts[pos], out[pos]) for pos in range(n) if out[pos] != texts[pos]]
     return out, repaired
+
+
+def repair_chapter_numbers(texts):
+    """Repair misread numeric chapter headings without overwriting valid ones when headings are missed.
+
+    Also handles doubled-digit OCR misreads on early single-digit chapters (e.g. '11','22','33' -> 1,2,3)
+    by comparing the raw anchor chain against one where doubled digits in positions 0..8 map to 1..9.
+    """
+    n = len(texts)
+    if n < 2:
+        return list(texts), []
+    raw_parsed = []
+    dedup_parsed = []
+    for idx, t in enumerate(texts):
+        m = re.fullmatch(r'([0-9０-９]+)[.・]?', t)
+        v = int(m.group(1)) if m else None
+        raw_parsed.append(v)
+        # In the first 9 chapters, a doubled digit (11..99) matching idx+1 (within +-2) is a classic OCR quirk.
+        if v is not None and idx < 9 and 11 <= v <= 99 and (v // 10 == v % 10) and abs((v % 10) - (idx + 1)) <= 2:
+            dedup_parsed.append(v % 10)
+        else:
+            dedup_parsed.append(v)
+
+    def _chain_len(p):
+        dp = [1 if v is not None else 0 for v in p]
+        for j in range(n):
+            if p[j] is None:
+                continue
+            for i in range(j):
+                if p[i] is not None and (j - i) <= p[j] - p[i] <= (j - i) + 3 and dp[i] + 1 > dp[j]:
+                    dp[j] = dp[i] + 1
+        return max(dp)
+
+    if dedup_parsed != raw_parsed and _chain_len(dedup_parsed) >= _chain_len(raw_parsed):
+        return _repair_chapter_chain(texts, dedup_parsed)
+    return _repair_chapter_chain(texts, raw_parsed)
 
 
 BRACKET_PAIRS = {'「': '」', '『': '』', '（': '）', '【': '】', '〖': '〗', '〈': '〉', '〔': '〕', '〝': '〟'}
@@ -302,7 +324,8 @@ def is_chapter_heading(line, med_y0, med_dx, dx_before, dx_after, is_first_on_pa
     has_after_gap = is_last_on_page or dx_after >= 1.5 * med_dx
     has_before_gap = is_first_on_page or dx_before >= 1.7 * med_dx
     # A known word opening the page needs no indent (訳者あとがき can sit near the top).
-    if len(plain) <= 12 and t in HEADING_WORDS and (indented_down or (is_first_on_page and has_after_gap)) and (has_after_gap or is_first_on_page):
+    norm_word = re.sub(r'[←→/／\s　]+', '', plain)
+    if len(plain) <= 14 and norm_word in HEADING_WORDS and (indented_down or (is_first_on_page and has_after_gap)) and (has_after_gap or is_first_on_page):
         return True
     # Chapter number (often misread as '11', '22', '3.', '80', '81' on 1-2 digit numbers)
     if len(plain) <= 12 and indented_down and has_before_gap and has_after_gap and line['h'] <= 60 and re.fullmatch(r'[0-9０-９一二三四五六七八九十.・]+', t):
@@ -1098,8 +1121,37 @@ def main():
     if source_doc is not None:
         source_doc.close()
 
-    # Repair sequential numeric chapter headings (e.g. '11','22','3.','11','5.','66','7.','80','9.','10'..'24')
-    if len(chapter_num_indices) >= 3:
+    # Books in parts nest chapters under them: parts (and prologue, epilogue, notes)
+    # become 大見出し and numbered chapters 中見出し, so the EPUB contents nest too.
+    # Similarly, books with 第一章.. headings and numeric sub-sections nest the numbers under chapters.
+    has_parts = any(it.get('part') for it in stream)
+    has_ch_sections = (not has_parts) and any(it.get('chapter_prefix') for it in stream) and any(it.get('numeric') for it in stream)
+
+    # Repair sequential numeric chapter headings (e.g. '11','22','3.','11','5.','66','7.','80','9.','10'..'24').
+    # When numeric sections sit under 第一章/第一話 headings, repair each chapter's sections separately.
+    if has_ch_sections:
+        groups, cur_group = [], []
+        for idx, it in enumerate(stream):
+            if it['type'] == 'heading' and it.get('chapter_prefix'):
+                if cur_group:
+                    groups.append(cur_group)
+                    cur_group = []
+            elif it['type'] == 'heading' and it.get('numeric'):
+                cur_group.append(idx)
+        if cur_group:
+            groups.append(cur_group)
+        all_repaired = []
+        for grp in groups:
+            if len(grp) >= 2:
+                orig_nums = [stream[idx]['text'] for idx in grp]
+                fixed_nums, repaired = repair_chapter_numbers(orig_nums)
+                for idx, new in zip(grp, fixed_nums):
+                    stream[idx]['text'] = new
+                all_repaired.extend((stream[grp[pos]]['page'], old, new) for pos, old, new in repaired)
+        if all_repaired:
+            print(f'repaired chapter numbers ({len(all_repaired)}): ' +
+                  ', '.join(f'p.{p}: {old}->{new}' for p, old, new in all_repaired))
+    elif len(chapter_num_indices) >= 3:
         orig_nums = [stream[idx]['text'] for idx in chapter_num_indices]
         fixed_nums, repaired = repair_chapter_numbers(orig_nums)
         for idx, new in zip(chapter_num_indices, fixed_nums):
@@ -1108,12 +1160,6 @@ def main():
             print(f'repaired chapter numbers ({len(repaired)}): ' +
                   ', '.join(f'p.{stream[chapter_num_indices[pos]]["page"]}: {old}->{new}'
                             for pos, old, new in repaired))
-
-    # Books in parts nest chapters under them: parts (and prologue, epilogue, notes)
-    # become 大見出し and numbered chapters 中見出し, so the EPUB contents nest too.
-    # Similarly, books with 第一章.. headings and numeric sub-sections nest the numbers under chapters.
-    has_parts = any(it.get('part') for it in stream)
-    has_ch_sections = (not has_parts) and any(it.get('chapter_prefix') for it in stream) and any(it.get('numeric') for it in stream)
 
     # Second pass: assemble paragraphs
     fw_digits_map = str.maketrans('0123456789', '０１２３４５６７８９')
