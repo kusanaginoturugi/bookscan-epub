@@ -1113,7 +1113,7 @@ def main():
     # become 大見出し and numbered chapters 中見出し, so the EPUB contents nest too.
     # Similarly, books with 第一章.. headings and numeric sub-sections nest the numbers under chapters.
     has_parts = any(it.get('part') for it in stream)
-    has_ch_sections = (not has_parts) and any(it.get('chapter_prefix') for it in stream) and any(it['numeric'] for it in stream)
+    has_ch_sections = (not has_parts) and any(it.get('chapter_prefix') for it in stream) and any(it.get('numeric') for it in stream)
 
     # Second pass: assemble paragraphs
     fw_digits_map = str.maketrans('0123456789', '０１２３４５６７８９')

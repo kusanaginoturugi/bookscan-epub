@@ -1,16 +1,32 @@
 # Arguments of bin/build-epub.sh for each book made into an EPUB (after SOURCE and SLUG).
 source	slug	args
+0101-20150604094201509_check.pdf	anansi-gou-no-kouka	--start-page 10 --end-page 289
+0101-20150604094857299_check.pdf	breakfast-of-champions	--start-page 11 --end-page 385
 0101-20150604115837014_check.pdf	danzetsu-e-no-koukai	--end-page 520
+0101-20150604104005019_check.pdf	dream-park	--start-page 12 --end-page 521
 0101-20150604114613704_check.pdf	eg-combat-2nd	--start-page 3 --end-page 361 --toc 12
-0101-20150604114327080_check.pdf	ganymede-no-yasashii-kyojin	
+0101-2013022509302235020150604120134730_check.pdf	eg-combat-3rd	--start-page 3 --end-page 343 --toc 8
+0101-20150604114327080_check.pdf	ganymede-no-yasashii-kyojin	--end-page 324
+0101-20150604094624419_check.pdf	hokuheki-no-shitou	--start-page 10 --end-page 406
 0101-20150604111029956_check.pdf	hoshi-wo-tsugu-mono	
+0101-20150604095905466_check.pdf	hyperion-jo	--start-page 11 --end-page 444
+0101-20150604103726242_check.pdf	infinity-upper	--start-page 4 --end-page 373
+0101-20150604091627203_check.pdf	jikangai-sekai	--start-page 11 --end-page 431
 0101-20150604112645980_check.pdf	kashi-451-do	--start-page 10 --end-page 290
 0101-20150604093104815_check.pdf	komarimasu-feynman-san	--start-page 5 --end-page 367 --toc 9-11
 0101-20150604091458299_check.pdf	kyojin-tachi-no-hoshi	--end-page 471
+0101-20150604094757206_check.pdf	kyouwakoku-no-senshi	--start-page 6 --end-page 545
+0101-20150604113025031_check.pdf	minority-report	--start-page 9 --end-page 323
 0101-20150604103045142_check.pdf	mirai-kara-no-hotline	--end-page 441
 0101-20150604111318101_check.pdf	mirai-no-futatsu-no-kao	--start-page 8 --end-page 514
+0101-20150604113654193_check.pdf	mirror-maze-ge	--start-page 7 --end-page 383
+0101-20150604095752068_check.pdf	natsu-e-no-tobira	--start-page 9 --end-page 340
+0101-20150604095115594_check.pdf	protector	--start-page 9 --end-page 340
 0101-20150604105508074_check.pdf	proteus-operation-ge	--start-page 11 --end-page 344
 0101-20150604094747848_check.pdf	proteus-operation-jo	--end-page 338
+0101-20150604115027657_check.pdf	ryoushi-uchuu-kanshouki	--start-page 4 --end-page 576
+0101-20150604115659904_check.pdf	solaris	--start-page 9 --end-page 319
+0101-20150604105615700_check.pdf	time-patrol	--start-page 11 --end-page 294
 0101-20150604103838595_check.pdf	uchinaru-uchu-ge	--start-page 13 --end-page 374
 0101-20150604102055695_check.pdf	uchinaru-uchu-jo	--end-page 386
 0101-20150604094608801_check.pdf	zoubutsushu-no-okite	--start-page 8 --end-page 558
