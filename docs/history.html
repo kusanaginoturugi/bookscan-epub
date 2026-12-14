@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="ja" xml:lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="generator" content="pandoc 3.11" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes" />
+  <title>開発の歴史と初期試験</title>
+  <style>
+    /* Default styles provided by pandoc.
+    ** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+    */
+    html {
+      color: #1a1a1a;
+      background-color: #fdfdfd;
+    }
+    body {
+      margin: 0 auto;
+      max-width: 36em;
+      padding-left: 50px;
+      padding-right: 50px;
+      padding-top: 50px;
+      padding-bottom: 50px;
+      hyphens: auto;
+      overflow-wrap: break-word;
+      text-rendering: optimizeLegibility;
+      font-kerning: normal;
+    }
+    @media (max-width: 600px) {
+      body {
+        font-size: 0.9em;
+        padding: 12px;
+      }
+      h1 {
+        font-size: 1.8em;
+      }
+    }
+    @media print {
+      html {
+        background-color: white;
+      }
+      body {
+        background-color: transparent;
+        color: black;
+      }
+      p, h2, h3 {
+        orphans: 3;
+        widows: 3;
+      }
+      h2, h3, h4 {
+        page-break-after: avoid;
+      }
+    }
+    p {
+      margin: 1em 0;
+    }
+    a {
+      color: #1a1a1a;
+    }
+    a:visited {
+      color: #1a1a1a;
+    }
+    img {
+      max-width: 100%;
+    }
+    svg {
+      height: auto;
+      max-width: 100%;
+    }
+    h1, h2, h3, h4, h5, h6 {
+      margin-top: 1.4em;
+    }
+    h5, h6 {
+      font-size: 1em;
+      font-style: italic;
+    }
+    h6 {
+      font-weight: normal;
+    }
+    ol, ul {
+      padding-left: 1.7em;
+      margin-top: 1em;
+    }
+    li > ol, li > ul {
+      margin-top: 0;
+    }
+    blockquote {
+      margin: 1em 0 1em 1.7em;
+      padding-left: 1em;
+      border-left: 2px solid #e6e6e6;
+      color: #606060;
+    }
+    code {
+      white-space: pre-wrap;
+      font-family: Menlo, Monaco, Consolas, 'Lucida Console', monospace;
+      font-size: 85%;
+      margin: 0;
+      hyphens: manual;
+    }
+    pre {
+      margin: 1em 0;
+      overflow: auto;
+    }
+    pre code {
+      padding: 0;
+      overflow: visible;
+      overflow-wrap: normal;
+    }
+    .sourceCode {
+     background-color: transparent;
+     overflow: visible;
+    }
+    hr {
+      border: none;
+      border-top: 1px solid #1a1a1a;
+      height: 1px;
+      margin: 1em 0;
+    }
+    table {
+      margin: 1em 0;
+      border-collapse: collapse;
+      width: 100%;
+      overflow-x: auto;
+      display: block;
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+    table caption {
+      margin-bottom: 0.75em;
+    }
+    tbody {
+      margin-top: 0.5em;
+      border-top: 1px solid #1a1a1a;
+      border-bottom: 1px solid #1a1a1a;
+    }
+    th {
+      border-top: 1px solid #1a1a1a;
+      padding: 0.25em 0.5em 0.25em 0.5em;
+    }
+    td {
+      padding: 0.125em 0.5em 0.25em 0.5em;
+    }
+    header {
+      margin-bottom: 4em;
+      text-align: center;
+    }
+    #TOC li {
+      list-style: none;
+    }
+    #TOC ul {
+      padding-left: 1.3em;
+    }
+    #TOC > ul {
+      padding-left: 0;
+    }
+    #TOC a:not(:hover) {
+      text-decoration: none;
+    }
+    span.smallcaps{font-variant: small-caps;}
+    div.columns{display: flex; gap: 1.5em;}
+    div.column{flex: auto;}
+    @media screen {
+    div.columns{gap: min(4vw, 1.5em);}
+    div.column{overflow-x: auto;}
+    }
+    div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+    /* The extra [class] is a hack that increases specificity enough to
+       override a similar rule in reveal.js */
+    ul.task-list[class]{list-style: none;}
+    ul.task-list li input[type="checkbox"] {
+      font-size: inherit;
+      width: 0.8em;
+      margin: 0 0.8em 0.2em -1.6em;
+      vertical-align: middle;
+    }
+    /* CSS for syntax highlighting */
+    html { -webkit-text-size-adjust: 100%; }
+    pre > code.sourceCode { white-space: pre; position: relative; }
+    pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+    pre > code.sourceCode > span:empty { height: 1.2em; }
+    .sourceCode { overflow: visible; }
+    code.sourceCode > span { color: inherit; text-decoration: inherit; }
+    div.sourceCode { margin: 1em 0; }
+    pre.sourceCode { margin: 0; }
+    @media screen {
+    div.sourceCode { overflow: auto; }
+    }
+    @media print {
+    pre > code.sourceCode { white-space: pre-wrap; }
+    pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+    }
+    pre.numberSource code
+      { counter-reset: source-line 0; }
+    pre.numberSource code > span
+      { position: relative; left: -4em; counter-increment: source-line; }
+    pre.numberSource code > span > a:first-child::before
+      { content: counter(source-line);
+        position: relative; left: -1em; text-align: right; vertical-align: baseline;
+        border: none; display: inline-block;
+        -webkit-touch-callout: none; -webkit-user-select: none;
+        -khtml-user-select: none; -moz-user-select: none;
+        -ms-user-select: none; user-select: none;
+        padding: 0 4px; width: 4em;
+        color: #aaaaaa;
+      }
+    pre.numberSource { margin-left: 3em; border-left: 1px solid #aaaaaa;  padding-left: 4px; }
+    div.sourceCode
+      {   }
+    @media screen {
+    pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+    }
+    code span.al { color: #ff0000; font-weight: bold; } /* Alert */
+    code span.an { color: #60a0b0; font-weight: bold; font-style: italic; } /* Annotation */
+    code span.at { color: #7d9029; } /* Attribute */
+    code span.bn { color: #40a070; } /* BaseN */
+    code span.bu { color: #008000; } /* BuiltIn */
+    code span.cf { color: #007020; font-weight: bold; } /* ControlFlow */
+    code span.ch { color: #4070a0; } /* Char */
+    code span.cn { color: #880000; } /* Constant */
+    code span.co { color: #60a0b0; font-style: italic; } /* Comment */
+    code span.cv { color: #60a0b0; font-weight: bold; font-style: italic; } /* CommentVar */
+    code span.do { color: #ba2121; font-style: italic; } /* Documentation */
+    code span.dt { color: #902000; } /* DataType */
+    code span.dv { color: #40a070; } /* DecVal */
+    code span.er { color: #ff0000; font-weight: bold; } /* Error */
+    code span.ex { } /* Extension */
+    code span.fl { color: #40a070; } /* Float */
+    code span.fu { color: #06287e; } /* Function */
+    code span.im { color: #008000; font-weight: bold; } /* Import */
+    code span.in { color: #60a0b0; font-weight: bold; font-style: italic; } /* Information */
+    code span.kw { color: #007020; font-weight: bold; } /* Keyword */
+    code span.op { color: #666666; } /* Operator */
+    code span.ot { color: #007020; } /* Other */
+    code span.pp { color: #bc7a00; } /* Preprocessor */
+    code span.sc { color: #4070a0; } /* SpecialChar */
+    code span.ss { color: #bb6688; } /* SpecialString */
+    code span.st { color: #4070a0; } /* String */
+    code span.va { color: #19177c; } /* Variable */
+    code span.vs { color: #4070a0; } /* VerbatimString */
+    code span.wa { color: #60a0b0; font-weight: bold; font-style: italic; } /* Warning */
+  </style>
+</head>
+<body>
+<nav id="TOC" role="doc-toc">
+<ul>
+<li><a href="#開発の歴史と初期試験"
+id="toc-開発の歴史と初期試験">開発の歴史と初期試験</a>
+<ul>
+<li><a href="#方針の変遷" id="toc-方針の変遷">方針の変遷</a></li>
+<li><a href="#ocrエンジンの選定方針"
+id="toc-ocrエンジンの選定方針">OCRエンジンの選定方針</a></li>
+<li><a href="#bookscan-pdf-の閲覧用コピー旧手順"
+id="toc-bookscan-pdf-の閲覧用コピー旧手順">BOOKSCAN PDF
+の閲覧用コピー（旧手順）</a></li>
+<li><a href="#初期の-ocr-比較検証コマンド"
+id="toc-初期の-ocr-比較検証コマンド">初期の OCR 比較・検証コマンド</a>
+<ul>
+<li><a href="#ndlocr-litecpucudaと-yomitoku-の比較"
+id="toc-ndlocr-litecpucudaと-yomitoku-の比較">NDLOCR-Lite（CPU/CUDA）と
+YomiToku の比較</a></li>
+<li><a href="#paddleocrpp-ocrv6との初期比較"
+id="toc-paddleocrpp-ocrv6との初期比較">PaddleOCR（PP-OCRv6）との初期比較</a></li>
+</ul></li>
+<li><a href="#初期3冊の試験記録"
+id="toc-初期3冊の試験記録">初期3冊の試験記録</a>
+<ul>
+<li><a href="#冊目虎よ虎よ"
+id="toc-冊目虎よ虎よ">1冊目：『虎よ、虎よ！』</a></li>
+<li><a href="#冊目インフィニティリミテッド上"
+id="toc-冊目インフィニティリミテッド上">2冊目：『インフィニティ・リミテッド（上）』</a></li>
+<li><a href="#冊目夏への扉と読書用注釈試作"
+id="toc-冊目夏への扉と読書用注釈試作">3冊目：『夏への扉』と読書用注釈試作</a></li>
+</ul></li>
+</ul></li>
+</ul>
+</nav>
+<h1 id="開発の歴史と初期試験">開発の歴史と初期試験</h1>
+<p>この文書は、旧 <code>README.md</code>
+に記録していた方針の変遷・OCR比較の旧手順・初期3冊の試験記録をまとめたもの。現在の使い方は
+<a href="../README.html">README</a> と <a
+href="usage.html">使用の手引き</a>、日々の詳細な進捗は <a
+href="progress.html">作業記録</a> を参照。</p>
+<h2 id="方針の変遷">方針の変遷</h2>
+<ol type="1">
+<li><strong>旧EPUB方針（一次選別）</strong>：当初は
+<code>data/epub-candidates.tsv</code> で対象本を絞り、直接 EPUB
+を作る方針を検討していた。現在この選別表は検索可能PDFの対象を絞る根拠には使わない。</li>
+<li><strong>閲覧用コピーの生成</strong>：<code>bin/prepare-books.py</code>
+で原本 PDF
+の背景補正・傾き補正・書誌埋め込みを行い、<code>output/readable-pdf/</code>
+を作る試み。</li>
+<li><strong>検索可能PDFへの方針変更</strong>：原本の画像とページ枠を保ったまま、NDLOCR-Lite
+の本文認識結果を透明テキスト層として重ねる方針へ転換。縦書きの列順・行順と座標対応を保持し、余白つき再認識・YomiToku・Stockmark-OCR・パ／バ判定・ローカルLLM判断モデル・抜き取り検査へと段階を広げた。</li>
+<li><strong>青空文庫形式経由の ePub 3
+化</strong>：検索可能PDFの文字層（<code>lines.tsv</code>）が 99.99〜100%
+の精度に達したため、ここから青空文庫形式（見出し・字下げ・ルビ・図版）を書き出して
+AozoraEpub3 で ePub 3
+にするパイプライン（<code>bin/build-epub.sh</code>）を追加した。詳細は
+<a href="epub-plan.html">ePub化の設計メモ</a>。</li>
+</ol>
+<h2 id="ocrエンジンの選定方針">OCRエンジンの選定方針</h2>
+<p>主軸の OCR は現行の <strong>NDLOCR-Lite
+1.3</strong>（<code>vendor/ndlocr-lite</code>）を使い、通常版の
+<strong>NDLOCR（<code>ndlocr_cli</code> v2.1）</strong>
+へは切り替えない。</p>
+<ul>
+<li>本文は「余白つき再認識 ＋ YomiToku ＋ パ／バ切り出し ＋
+ローカルLLM」の合議で 99.99〜100% に達しており、一次 OCR
+の入れ替えで伸びる余地が小さい。余白つき再認識・パ／バの確率差・ルビ切り出しが
+Lite 1.3 の PARSeq ONNX モデルと直結している。</li>
+<li>通常版 NDLOCR
+は近代資料向けの旧世代構成であり、<code>ruby_prediction</code>
+も印刷ルビの画像認識ではなく読み上げ用の読み推定のため、小説の当て字ルビ抽出には使えない。旧字体にも強い別系統モデルの役割は
+YomiToku が担っている。</li>
+<li><strong>NDLOCR-Lite
+v2.0</strong>（2026-11-24公開）は、既定で有効化された縦中横の副作用（長音や感嘆符の数字・記号化）などを別
+<code>venv</code> と比較標本で検証した。詳細は <a
+href="ocr-engines.html">OCRエンジンの比較</a>。</li>
+</ul>
+<h2 id="bookscan-pdf-の閲覧用コピー旧手順">BOOKSCAN PDF
+の閲覧用コピー（旧手順）</h2>
+<p>原本は別プロジェクトの <code>../bookscan/pdf/</code>、閲覧用コピーは
+<code>output/readable-pdf/</code>。83冊の書誌候補は
+<code>data/bookscan-catalog.tsv</code> に記録した。</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">/usr/bin/python</span> bin/prepare-books.py</span></code></pre></div>
+<p><code>bin/prepare-books.py</code> は
+<code>pikepdf</code>・<code>scipy</code>・<code>numpy</code>・<code>Pillow</code>
+を使う（現在の <code>.venv-ndl</code> では代わりに <code>pypdf</code> と
+<code>cv2</code> を使う 1冊ずつの版
+<code>bin/prepare-trial-pdf.py</code>
+を使用）。紙色が強いページの背景補正、縦組みの列から傾きを確信できたページの回転、原本のページ枠保持、表紙・カラー図版の非再圧縮、書誌・XMP
+埋め込みを行う。</p>
+<h2 id="初期の-ocr-比較検証コマンド">初期の OCR 比較・検証コマンド</h2>
+<h3 id="ndlocr-litecpucudaと-yomitoku-の比較">NDLOCR-Lite（CPU/CUDA）と
+YomiToku の比較</h3>
+<div class="sourceCode" id="cb2"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># OCRの比較用標本（3冊141ページ）と、実行結果の比較</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/ocr-sample-pages.py work/ocr-engine-check</span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/compare-ocr-runs.py work/ocr-engine-check cpu saved cuda</span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/score-margin-runs.py work/ocr-engine-check ocrcpu-reccpu ocrcuda-reccuda</span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a><span class="co"># YomiTokuとの比較</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="ex">../bookscan/vendor/.venv-yomitoku/bin/yomitoku</span> work/ocr-engine-check/tiger/subset.pdf <span class="dt">\</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">-f</span> json <span class="at">-o</span> work/ocr-engine-check/tiger/yomitoku <span class="at">-d</span> cuda <span class="at">--dpi</span> 300 <span class="at">--ignore_ruby</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/score-ocr-engines.py work/ocr-engine-check <span class="dt">\</span></span>
+<span id="cb2-10"><a href="#cb2-10" aria-hidden="true" tabindex="-1"></a>  ndl:cpu margin:ocrcpu-reccpu yomitoku:yomitoku <span class="at">--diff</span> margin:ocrcpu-reccpu yomitoku:yomitoku</span></code></pre></div>
+<h3
+id="paddleocrpp-ocrv6との初期比較">PaddleOCR（PP-OCRv6）との初期比較</h3>
+<div class="sourceCode" id="cb3"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">bin/study/extract-page.sh</span> ../bookscan/pdf/0101-20150604103726242_check.pdf 12</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> work/ndl/page-012 work/paddle/page-012</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/ndlocr-lite</span> <span class="dt">\</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>  <span class="at">--sourceimg</span> work/sample/page-012-000.jpg <span class="dt">\</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--output</span> work/ndl/page-012 <span class="at">--viz</span> True</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="va">PADDLE_PDX_CACHE_HOME</span><span class="op">=</span><span class="st">&quot;</span><span class="va">$PWD</span><span class="st">/.paddlex&quot;</span> <span class="ex">.venv-paddle/bin/paddleocr</span> ocr <span class="dt">\</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">-i</span> work/sample/page-012-000.jpg <span class="at">--device</span> cpu <span class="dt">\</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>  <span class="at">--lang</span> japan <span class="at">--ocr_version</span> PP-OCRv6 <span class="dt">\</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a>  <span class="at">--use_doc_orientation_classify</span> False <span class="dt">\</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>  <span class="at">--use_doc_unwarping</span> False <span class="dt">\</span></span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">--use_textline_orientation</span> False <span class="dt">\</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">--save_path</span> work/paddle/page-012</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="ex">ruby</span> bin/study/compare-ocr.rb <span class="at">--details</span> <span class="dt">\</span></span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a>  work/ndl/page-012/page-012-000.json <span class="dt">\</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a>  work/paddle/page-012/page-012-000_res.json</span>
+<span id="cb3-19"><a href="#cb3-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-20"><a href="#cb3-20" aria-hidden="true" tabindex="-1"></a><span class="ex">.venv-ndl/bin/python</span> bin/study/recognize-ruby.py <span class="dt">\</span></span>
+<span id="cb3-21"><a href="#cb3-21" aria-hidden="true" tabindex="-1"></a>  work/sample/page-012-000.jpg <span class="dt">\</span></span>
+<span id="cb3-22"><a href="#cb3-22" aria-hidden="true" tabindex="-1"></a>  work/ndl/page-012/page-012-000.xml <span class="dt">\</span></span>
+<span id="cb3-23"><a href="#cb3-23" aria-hidden="true" tabindex="-1"></a>  work/ruby/page-012.json</span>
+<span id="cb3-24"><a href="#cb3-24" aria-hidden="true" tabindex="-1"></a><span class="ex">ruby</span> bin/study/build-review.rb <span class="dt">\</span></span>
+<span id="cb3-25"><a href="#cb3-25" aria-hidden="true" tabindex="-1"></a>  work/sample/page-012-000.jpg <span class="dt">\</span></span>
+<span id="cb3-26"><a href="#cb3-26" aria-hidden="true" tabindex="-1"></a>  work/ndl/page-012/page-012-000.json <span class="dt">\</span></span>
+<span id="cb3-27"><a href="#cb3-27" aria-hidden="true" tabindex="-1"></a>  work/paddle/page-012/page-012-000_res.json <span class="dt">\</span></span>
+<span id="cb3-28"><a href="#cb3-28" aria-hidden="true" tabindex="-1"></a>  review/page-012.html <span class="dt">\</span></span>
+<span id="cb3-29"><a href="#cb3-29" aria-hidden="true" tabindex="-1"></a>  work/ruby/page-012.json</span></code></pre></div>
+<p>PaddleOCR
+は検証用の参考表示にとどめ、本文の自動採用・多数決には使わなかった。原本画像で確認したルビ標本は
+<code>eval/ruby-gold.tsv</code>（<code>ruby bin/study/score-ruby.rb</code>
+で採点）、登場人物一覧からの辞書候補は
+<code>data/cast-seed.tsv</code>。点線リーダーを含むページ比較では
+<code>--ignore-leaders</code> を使用した。</p>
+<h2 id="初期3冊の試験記録">初期3冊の試験記録</h2>
+<h3 id="冊目虎よ虎よ">1冊目：『虎よ、虎よ！』</h3>
+<p>旧選別で文字配置が重要とした364ページを処理。空白修正版
+<code>output/trial/虎よ、虎よ！ - アルフレッド・ベスター 空白修正.pdf</code>
+を作成し、<code>bin/study/evaluate-trial-pdf.py</code>
+で通常10行（425字、編集差0）と例外5行（54字、編集差3）を評価した。</p>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="va">PY</span><span class="op">=</span>../bookscan/vendor/.venv-ndlocr/bin/python</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="va">SOURCE</span><span class="op">=</span>0101-20150604101257195_check.pdf</span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="fu">mkdir</span> <span class="at">-p</span> output/trial work/trial/tiger-full</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="va">$PY</span> bin/prepare-trial-pdf.py <span class="st">&quot;</span><span class="va">$SOURCE</span><span class="st">&quot;</span> output/trial/tiger-sanitized.pdf</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a><span class="va">$PY</span> ../bookscan/vendor/ndlocr-lite/src/ocr.py <span class="dt">\</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--sourcepdf</span> output/trial/tiger-sanitized.pdf <span class="dt">\</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>  <span class="at">--output</span> work/trial/tiger-full <span class="dt">\</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pdf-output</span> output/trial/tiger-searchable-unfinalized.pdf <span class="dt">\</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pdf-render-dpi</span> 300</span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a><span class="va">$PY</span> bin/rebuild-text-layer.py <span class="dt">\</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>  output/trial/tiger-sanitized.pdf work/trial/tiger-full <span class="dt">\</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>  output/trial/tiger-text-normalized.pdf <span class="dt">\</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a>  <span class="at">--overrides</span> work/eval/tiger-overrides.tsv <span class="dt">\</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>  <span class="at">--glossary</span> work/eval/tiger-glossary.tsv</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a><span class="va">$PY</span> bin/finalize-trial-pdf.py <span class="dt">\</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>  output/trial/tiger-sanitized.pdf output/trial/tiger-text-normalized.pdf <span class="dt">\</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>  <span class="st">&#39;output/trial/虎よ、虎よ！ - アルフレッド・ベスター 空白修正.pdf&#39;</span></span></code></pre></div>
+<h3
+id="冊目インフィニティリミテッド上">2冊目：『インフィニティ・リミテッド（上）』</h3>
+<p>388ページを <code>--no-deskew</code>
+で処理し、傾き補正6ページの座標回転検証（<code>bin/deskew-study.py</code>）、認識モデルの感度検証（<code>bin/ocr-sensitivity.py</code>）、余白30px再認識（<code>bin/margin-recognize.py</code>）と
+<code>--fix-dashes</code>・<code>--fix-brackets</code>
+の規則をここで確立した。</p>
+<div class="sourceCode" id="cb5"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="va">PY</span><span class="op">=</span>../bookscan/vendor/.venv-ndlocr/bin/python</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="va">$PY</span> bin/margin-recognize.py work/margin/infinity-upper.tsv <span class="dt">\</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>  <span class="at">--pdf</span> ../bookscan/pdf/0101-20150604103726242_check.pdf <span class="dt">\</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--ocr-dir</span> work/trial/infinity-upper-ocr <span class="at">--ocr-stem</span> 0101-20150604103726242_check</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a><span class="va">$PY</span> bin/margin-recognize.py work/margin/infinity-upper.tsv <span class="dt">\</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--score</span> work/margin/gold-random.tsv work/margin/gold-existing.tsv</span></code></pre></div>
+<h3
+id="冊目夏への扉と読書用注釈試作">3冊目：『夏への扉』と読書用注釈試作</h3>
+<p>356ページに対し、高さ400px以上の縦書き行へ余白30px再認識（<code>--column margin30 --min-height 400</code>）と確認済み辞書による濁点・半濁点補正（<code>--fix-variants</code>）を最初から適用した。</p>
+<p>あわせて <code>bin/annotate/</code>
+配下のスクリプト（<code>embed-reading-notes.py</code>・<code>mask-scan-edge.py</code>・<code>set-pdf-direction.py</code>）で、<code>data/summer-door-reading-notes.json</code>
+のメモ注釈埋め込み・偶数ページ端線マスク・右開き指定の試作 PDF
+を作成した（追加候補は <a
+href="../data/summer-door-note-candidates.html">data/summer-door-note-candidates.md</a>）。</p>
+</body>
+</html>
