@@ -1,6 +1,6 @@
 # bookscan-epub
 
-`~/src/bookscan/pdf/` の画像PDFをもとに、サニタイズ済みPDFへ透明テキスト層を重ねる実験用リポジトリ。原本の保管とダウンロードは別プロジェクト `~/src/bookscan/` が担当する。リポジトリ名は旧EPUB方針の名残。
+`~/src/bookscan/pdf/` の画像PDFをもとに、サニタイズ済みPDFへ透明テキスト層を重ねる実験用リポジトリ。原本の保管とダウンロードは別プロジェクト `~/src/bookscan/` が担当する。
 
 1冊を検索可能PDFとePubにする操作の手順は [使用の手引き](docs/usage.md) にまとめてある。
 
