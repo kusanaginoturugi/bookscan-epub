@@ -13,6 +13,7 @@ super-resolved scan (see figures.tsv below).
 import argparse
 import csv
 import difflib
+import json
 import re
 import shutil
 import statistics
@@ -34,6 +35,10 @@ HEADING_WORDS = {'プロローグ', 'エピローグ', 'まえがき', '解説',
                  'テクニカル・ノート', '登場人物', '序章', '終章'}
 # Part title such as 第一部理性を重視する心霊術師 (the contents page lists them too, with leaders)
 PART_RE = re.compile(r'(第[一二三四五六七八九十]+部)\s*(.*)')
+# Chapter prefix such as 第一章 or 第一章ラマー or 第1章 旅立ち
+CHAPTER_PREFIX_RE = re.compile(r'^(第[一二三四五六七八九十百0-9０-９]+[章節話回])[\s　]*(.*)$')
+# Numbered chapter with title such as 1高等政策 or 12 きわどい勝負
+NUM_TITLE_RE = re.compile(r'^([0-9０-９]{1,2})[\s　]*([^\d０-９\s　.・].*)$')
 # A part page that holds only a Roman numeral (Ⅰ, Ⅱ, ...; fix misreads with overrides.tsv)
 ROMAN_PART_RE = re.compile(r'[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩ]')
 
@@ -262,19 +267,53 @@ def check_brackets(out_lines):
     return issues
 
 
-def is_chapter_heading(line, med_y0, med_dx, dx_before, dx_after, is_first_on_page, is_last_on_page):
+def _format_heading_num(num_str):
+    num_str = unicodedata.normalize('NFKC', num_str)
+    if re.fullmatch(r'[0-9]{2}', num_str):
+        return f'{num_str}［＃「{num_str}」は縦中横］'
+    if re.fullmatch(r'[0-9]', num_str):
+        return num_str.translate(str.maketrans('0123456789', '０１２３４５６７８９'))
+    return format_vertical_text(num_str)
+
+
+def format_chapter_heading(text):
+    """Format '第一章ラマー' -> '第一章　ラマー' or '1高等政策' -> '１　高等政策'."""
+    t = text.strip()
+    m = CHAPTER_PREFIX_RE.fullmatch(t)
+    if m:
+        head = format_vertical_text(m.group(1))
+        rest = m.group(2).strip()
+        return f'{head}　{format_vertical_text(rest)}' if rest else head
+    m = NUM_TITLE_RE.fullmatch(t)
+    if m:
+        num = _format_heading_num(m.group(1))
+        rest = m.group(2).strip()
+        return f'{num}　{format_vertical_text(rest)}'
+    return None
+
+
+def is_chapter_heading(line, med_y0, med_dx, dx_before, dx_after, is_first_on_page, is_last_on_page, alone=False):
     t = line['text'].strip()
-    if not t or len(t) > 12:
+    plain = shown(t)
+    if not plain or len(plain) > 30:
         return False
     # Heading is indented down from body top and separated by large column gaps (or page edges).
     indented_down = line['y0'] >= med_y0 + 75
     has_after_gap = is_last_on_page or dx_after >= 1.5 * med_dx
     has_before_gap = is_first_on_page or dx_before >= 1.7 * med_dx
     # A known word opening the page needs no indent (訳者あとがき can sit near the top).
-    if t in HEADING_WORDS and (indented_down or (is_first_on_page and has_after_gap)) and (has_after_gap or is_first_on_page):
+    if len(plain) <= 12 and t in HEADING_WORDS and (indented_down or (is_first_on_page and has_after_gap)) and (has_after_gap or is_first_on_page):
         return True
     # Chapter number (often misread as '11', '22', '3.', '80', '81' on 1-2 digit numbers)
-    if indented_down and has_before_gap and has_after_gap and line['h'] <= 60 and re.fullmatch(r'[0-9０-９一二三四五六七八九十.・]+', t):
+    if len(plain) <= 12 and indented_down and has_before_gap and has_after_gap and line['h'] <= 60 and re.fullmatch(r'[0-9０-９一二三四五六七八九十.・]+', t):
+        return True
+    # '第一章' / '第一章　ラマー' etc.
+    if (CHAPTER_PREFIX_RE.fullmatch(plain) and '…' not in plain and '・・' not in plain
+            and (alone or (has_before_gap and has_after_gap and (indented_down or line['y0'] >= med_y0 + 60)))):
+        return True
+    # '1高等政策' / '12 きわどい勝負' (numbered chapter with title, indented down with column gaps)
+    if (len(plain) <= 25 and indented_down and has_before_gap and has_after_gap
+            and NUM_TITLE_RE.fullmatch(plain) and plain[-1] not in '。、」』' and '…' not in plain):
         return True
     return False
 
@@ -299,6 +338,30 @@ def toc_key(text):
     return re.sub(r'\s', '', unicodedata.normalize('NFKC', shown(text)))
 
 
+def detect_toc_pages(by_page):
+    """Auto-detect front-matter contents pages (within first 20 pages, starting with '目次')."""
+    toc = set()
+    for p in sorted(by_page):
+        if p > 20:
+            break
+        ls = by_page[p]
+        if any(re.fullmatch(r'目\s*次', l['raw_text'].strip()) for l in ls[:3]):
+            toc.add(p)
+            # Include immediately following continuation pages if they look like TOC (short lines, no long body)
+            nxt = p + 1
+            while nxt in by_page and nxt <= p + 4:
+                nls = by_page[nxt]
+                if not nls or any(l['vertical'] and l['h'] >= 1000 for l in nls):
+                    break
+                if any(re.search(r'[…‥・.]{2,}|[0-9０-９一二三四五六七八九十〇百]+$', l['raw_text'].strip()) for l in nls):
+                    toc.add(nxt)
+                    nxt += 1
+                else:
+                    break
+            break
+    return toc
+
+
 def toc_titles(by_page, pages):
     """Chapter titles from contents pages: the text before the leader dots, without
     the page number (OCR often garbles both, so matching is fuzzy)."""
@@ -306,10 +369,14 @@ def toc_titles(by_page, pages):
     for p in sorted(pages):
         for l in by_page.get(p, []):
             t = re.split(r'[…‥・.]{2,}', l['raw_text'])[0].strip()
-            t = re.sub(r'[\s0-9０-９%口]+$', '', t)
+            t = re.sub(r'[\s0-9０-９%口〃]+$', '', t)
             if len(t) < 2 or t == '目次' or t[0] in '―—' or re.fullmatch(r'[0-9IⅠⅡⅢl|\-.]+', t):
                 continue
             titles.append(toc_key(t))
+            # Also store variant with trailing kanji page numbers stripped (e.g. '1高等政策一〇' -> '1高等政策')
+            t_no_kanji = re.sub(r'[一二三四五六七八九十〇百]+$', '', t).strip()
+            if len(t_no_kanji) >= 2 and t_no_kanji != t:
+                titles.append(toc_key(t_no_kanji))
     return titles
 
 
@@ -354,6 +421,45 @@ def load_figures(xml_path):
         x, y, w, h = (int(b.get(k)) for k in ('X', 'Y', 'WIDTH', 'HEIGHT'))
         if w >= FIGURE_MIN and h >= FIGURE_MIN:
             boxes.append((x, y, x + w, y + h))
+    return boxes
+
+
+def load_yomitoku_figures(json_path):
+    """Boxes (x0, y0, x1, y1) of YomiToku figure blocks on one page (300 dpi, same as NDL)."""
+    if not json_path or not json_path.exists():
+        return []
+    data = json.loads(json_path.read_text(encoding='utf-8'))
+    boxes = []
+    for fig in data.get('figures', []):
+        box = fig.get('box')
+        if not box or len(box) != 4:
+            continue
+        x0, y0, x1, y1 = (int(round(v)) for v in box)
+        if (x1 - x0) >= FIGURE_MIN and (y1 - y0) >= FIGURE_MIN:
+            boxes.append((x0, y0, x1, y1))
+    return boxes
+
+
+def merge_figure_boxes(boxes, pad=20):
+    """Merge overlapping or near-touching figure boxes into their bounding unions."""
+    boxes = list(boxes)
+    merged = True
+    while merged:
+        merged = False
+        out = []
+        while boxes:
+            a = boxes.pop(0)
+            i = 0
+            while i < len(boxes):
+                b = boxes[i]
+                if not (a[2] + pad < b[0] or b[2] + pad < a[0] or a[3] + pad < b[1] or b[3] + pad < a[1]):
+                    a = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                    boxes.pop(i)
+                    merged = True
+                else:
+                    i += 1
+            out.append(a)
+        boxes = out
     return boxes
 
 
@@ -710,6 +816,13 @@ def main():
     all_pages = sorted(by_page)
     ocr_dir = args.work_dir / 'ocr'
     ocr_jsons = sorted(ocr_dir.glob('*.json')) if ocr_dir.exists() else []
+    yomitoku_dir = args.work_dir / 'yomitoku'
+    yomitoku_by_page = {}
+    if yomitoku_dir.is_dir():
+        for jp in yomitoku_dir.glob('*.json'):
+            pm = re.search(r'_p?(\d+)$', jp.stem)
+            if pm:
+                yomitoku_by_page[int(pm.group(1))] = jp
     if ocr_jsons:
         ocr_stem = ocr_jsons[0].stem.rsplit('_', 1)[0]
         skip = catalog_pages(ocr_dir, ocr_stem)
@@ -722,10 +835,15 @@ def main():
     if skip_file.exists():
         skip |= parse_pages(skip_file.read_text().strip())
     titles = []
-    if args.toc:
+    if args.toc and args.toc.lower() != 'none':
         toc_pages = parse_pages(args.toc)
         titles = toc_titles(by_page, toc_pages)
         skip |= toc_pages
+    elif not args.toc:
+        toc_pages = detect_toc_pages(by_page)
+        if toc_pages:
+            titles = toc_titles(by_page, toc_pages)
+            skip |= toc_pages
     # Estimate body geometry from middle pages
     mid_lo = all_pages[len(all_pages) // 10]
     mid_hi = all_pages[len(all_pages) * 9 // 10]
@@ -753,8 +871,11 @@ def main():
     start_page = args.start_page
     if not start_page:
         for p in all_pages:
+            if p in skip:
+                continue
             ls = by_page[p]
-            if any(l['text'] in ('プロローグ', '序章', '1', '１', '一') and l['y0'] >= med_y0 + 60 for l in ls):
+            if any((l['text'] in ('プロローグ', '序章', '1', '１', '一') or CHAPTER_PREFIX_RE.fullmatch(shown(l['text'])))
+                   and l['y0'] >= med_y0 + 60 for l in ls):
                 start_page = p
                 break
         if not start_page:
@@ -818,8 +939,14 @@ def main():
         if p in plates and not args.no_figures:
             figures.append(((0, 0, 10 ** 6, 10 ** 6), ''))
             ls = []
-        elif ocr_jsons and not args.no_figures:
-            for box in load_figures(ocr_dir / f'{ocr_stem}_{p:05d}.xml') + extra_figures.get(p, []):
+        elif (ocr_jsons or yomitoku_by_page or extra_figures.get(p)) and not args.no_figures:
+            auto_boxes = []
+            if ocr_jsons:
+                auto_boxes += load_figures(ocr_dir / f'{ocr_stem}_{p:05d}.xml')
+            if p in yomitoku_by_page:
+                auto_boxes += load_yomitoku_figures(yomitoku_by_page[p])
+            raw_boxes = merge_figure_boxes(auto_boxes) + extra_figures.get(p, [])
+            for box in raw_boxes:
                 within = [l for l in ls if inside(l, box)]
                 # A box over body columns is a misdetection: keep the text.
                 if sum(1 for l in within if l['vertical'] and l['h'] >= 600) >= 5:
@@ -836,6 +963,18 @@ def main():
                 box = (min([box[0]] + [int(l['x0']) for l in within]), min([box[1]] + [int(l['y0']) for l in within]),
                        max([box[2]] + [int(l['x1']) for l in within]), max([box[3]] + [int(l['y1']) for l in within]))
                 figures.append((box, ''.join(l['text'] for l in caption)))
+            # On a full-page illustration (large figure, no long body columns), drop stray
+            # short OCR fragments (<= 3 lines, <= 6 chars each) that are not headings or captions.
+            has_large_fig = any((b[2] - b[0]) * (b[3] - b[1]) >= 400000 for b, _ in figures)
+            has_body_col = any(l['vertical'] and l['h'] >= 600 for l in ls)
+            if has_large_fig and not has_body_col and 0 < len(ls) <= 3:
+                def _is_meaningful_short(l):
+                    t = shown(l['text']).strip()
+                    return (len(t) > 6 or t in HEADING_WORDS or bool(CAPTION_RE.match(t))
+                            or bool(PART_RE.fullmatch(t)) or bool(CHAPTER_PREFIX_RE.fullmatch(t))
+                            or bool(ROMAN_PART_RE.fullmatch(t)) or (titles and matches_toc(t, titles)))
+                if not any(_is_meaningful_short(l) for l in ls):
+                    ls = []
         if p in extra_headings:
             stream.append({'type': 'heading', 'page': p, 'text': extra_headings[p], 'chapter': True,
                            'numeric': False})
@@ -880,8 +1019,8 @@ def main():
             if part:
                 stream.append({'type': 'heading', 'page': p, 'text': part, 'numeric': False, 'part': True})
                 continue
-            heading = is_chapter_heading(l, med_y0, med_dx, dx_before, dx_after, i == 0, i == len(ls_sorted) - 1)
-            chapter = (not heading and titles and i <= 1 and len(shown(l['text'])) <= 40
+            heading = is_chapter_heading(l, med_y0, med_dx, dx_before, dx_after, i == 0, i == len(ls_sorted) - 1, alone=len(ls_sorted) == 1)
+            chapter = (not heading and titles and (i <= 1 or len(ls_sorted) <= 4) and len(shown(l['text'])) <= 40
                        and matches_toc(l['text'], titles))
             heading = heading or chapter
             # The title of an essay or afterword: opens the page, with a byline next.
@@ -903,7 +1042,11 @@ def main():
             scene_break = ((not heading) and (i > 0) and (dx_before >= 1.8 * med_dx) and not across_figure
                            and (not stream or stream[-1]['type'] != 'heading'))
             if heading:
-                entry = {'type': 'heading', 'page': p, 'text': l['text'], 'chapter': chapter,
+                plain_h = shown(l['text']).strip()
+                is_ch_pref = bool(CHAPTER_PREFIX_RE.fullmatch(plain_h))
+                is_num_title = bool(NUM_TITLE_RE.fullmatch(plain_h))
+                entry = {'type': 'heading', 'page': p, 'text': l['text'], 'chapter': chapter or is_ch_pref or is_num_title,
+                         'chapter_prefix': is_ch_pref,
                          'numeric': bool(re.fullmatch(r'[0-9０-９.・]+', l['text']))}
                 if entry['numeric']:
                     chapter_num_indices.append(len(stream))
@@ -968,24 +1111,45 @@ def main():
 
     # Books in parts nest chapters under them: parts (and prologue, epilogue, notes)
     # become 大見出し and numbered chapters 中見出し, so the EPUB contents nest too.
+    # Similarly, books with 第一章.. headings and numeric sub-sections nest the numbers under chapters.
     has_parts = any(it.get('part') for it in stream)
+    has_ch_sections = (not has_parts) and any(it.get('chapter_prefix') for it in stream) and any(it['numeric'] for it in stream)
 
     # Second pass: assemble paragraphs
+    fw_digits_map = str.maketrans('0123456789', '０１２３４５６７８９')
     out_lines = [title, author_line, '', '']
     buf = ''
     buf_indent = False
+    buf_block_indent = 0
+    open_block_indent = 0
     prev_line = None
+    after_block_or_bottom = False
 
     pending_figures = []
 
+    def close_block_indent():
+        nonlocal open_block_indent
+        if open_block_indent:
+            out_lines.append('［＃ここで字下げ終わり］')
+            open_block_indent = 0
+
     def flush():
-        nonlocal buf, buf_indent
+        nonlocal buf, buf_indent, buf_block_indent, open_block_indent
         if buf:
+            if buf_block_indent != open_block_indent:
+                close_block_indent()
+                if buf_block_indent >= 2:
+                    n_fw = str(buf_block_indent).translate(fw_digits_map)
+                    out_lines.append(f'［＃ここから{n_fw}字下げ］')
+                    open_block_indent = buf_block_indent
             formatted = format_vertical_text(buf)
             out_lines.append(('　' + formatted) if buf_indent else formatted)
             buf = ''
             buf_indent = False
+            buf_block_indent = 0
         # A figure met mid-paragraph waits for the paragraph to end.
+        if pending_figures:
+            close_block_indent()
         for fig in pending_figures:
             out_lines.append(f'［＃挿絵（{fig["path"]}）入る］')
             if fig['caption']:
@@ -993,9 +1157,11 @@ def main():
         pending_figures.clear()
 
     prev_item = None
-    for item in stream:
+    for idx_item, item in enumerate(stream):
         if item['type'] == 'heading':
             flush()
+            close_block_indent()
+            after_block_or_bottom = True
             # A part title and the first chapter number can share a page.
             same_page = (prev_item is not None and prev_item['type'] == 'heading'
                          and prev_item['page'] == item['page'])
@@ -1008,10 +1174,16 @@ def main():
             if re.fullmatch(r'[0-9]{2}', htext):
                 htext = f'{htext}［＃「{htext}」は縦中横］'
             elif re.fullmatch(r'[0-9]', htext):
-                htext = htext.translate(str.maketrans('0123456789', '０１２３４５６７８９'))
+                htext = htext.translate(fw_digits_map)
             elif not item.get('part'):  # part titles are formatted in part_heading()
-                htext = format_vertical_text(htext)  # same width rules as the body (Ｊ・Ｐ)
-            level = '中見出し' if has_parts and (item['numeric'] or item.get('chapter')) else '大見出し'
+                fmt = format_chapter_heading(htext)
+                htext = fmt if fmt is not None else format_vertical_text(htext)  # same width rules as the body (Ｊ・Ｐ)
+            if has_parts and (item['numeric'] or item.get('chapter')):
+                level = '中見出し'
+            elif has_ch_sections and item['numeric']:
+                level = '中見出し'
+            else:
+                level = '大見出し'
             out_lines.append(f'［＃{level}］{htext}［＃{level}終わり］')
             out_lines.append('')
             prev_line = None
@@ -1024,48 +1196,103 @@ def main():
         prev_item = item
         if item['type'] == 'byline':
             flush()
+            close_block_indent()
             out_lines.append(f'［＃地付き］{format_vertical_text(item["text"])}')
             out_lines.append('')
             prev_line = None
+            after_block_or_bottom = True
             continue
         if item['type'] == 'blank':
             flush()
+            was_in_block = bool(open_block_indent)
+            close_block_indent()
             if out_lines and out_lines[-1] != '':
                 out_lines.append('')
             prev_line = None
+            after_block_or_bottom = was_in_block or after_block_or_bottom
             continue
 
         t = item['text']
         raw_first = item['raw_first']
         starts_bracket = raw_first in OPEN_BRACKETS
+        indent_f = (item['dy0'] / char_h) if item['vertical'] else 0.0
+        plain_len = len(shown(t))
+
+        # Bottom-aligned short standalone line (letter signature, epigraph attribution like ―ヨブ記).
+        is_bottom_line = (
+            item['vertical'] and 0 < plain_len <= 22 and item['h'] < 18 * char_h
+            and indent_f >= 10.0 and item['dy1'] >= -3.5 * char_h
+            and (open_block_indent >= 2 or buf_block_indent >= 2 or after_block_or_bottom
+                 or raw_first in '―—' or prev_line is None)
+        )
+        if is_bottom_line:
+            flush()
+            close_block_indent()
+            up = max(0, min(3, round(-item['dy1'] / char_h)))
+            tag = '地付き' if up == 0 else f'地から{str(up).translate(fw_digits_map)}字上げ'
+            out_lines.append(f'［＃{tag}］{format_vertical_text(t)}')
+            prev_line = None
+            after_block_or_bottom = True
+            continue
+
+        # Determine target block indent (2..10 chars) and whether this line has an extra 1-char paragraph indent.
+        active_indent = buf_block_indent or open_block_indent
+        in_same_block = False
+        extra_para_indent = False
+        if item['vertical'] and active_indent >= 2 and (active_indent - 0.35) <= indent_f <= (active_indent + 1.45):
+            target_block_indent = active_indent
+            in_same_block = True
+            extra_para_indent = (not starts_bracket) and (indent_f >= active_indent + 0.55)
+        elif item['vertical'] and 1.65 <= indent_f <= 10.5:
+            # Look ahead one line: if this full line is 1 char deeper than the next line's
+            # block indent (e.g. a 4-char paragraph opening inside a 3-char letter block),
+            # use the next line's block indent and mark this line as a 1-char paragraph indent.
+            nxt = stream[idx_item + 1] if idx_item + 1 < len(stream) else None
+            nxt_indent_f = (nxt['dy0'] / char_h) if (nxt and nxt['type'] == 'line' and nxt['vertical']) else 0.0
+            if (not starts_bracket and item['dy1'] > -1.3 * char_h
+                    and 1.65 <= nxt_indent_f <= 10.5
+                    and (nxt_indent_f + 0.55) <= indent_f <= (nxt_indent_f + 1.45)):
+                target_block_indent = max(2, min(10, round(nxt_indent_f)))
+                extra_para_indent = True
+            else:
+                target_block_indent = max(2, min(10, round(indent_f)))
+        else:
+            target_block_indent = 0
+
         # Paragraph start heuristics:
-        # 1. No previous line (after heading / blank)
+        # 1. No previous line (after heading / blank) or block-indent level changed
         # 2. Previous line ended clearly short of bottom margin (slack >= 1.3 chars)
-        # 3. Current line is indented down (dy0 >= 0.55 * char_h) and not a bracket
+        # 3. Current line is indented down relative to its block (dy0 >= 0.55 * char_h) and not a bracket
         # 4. Current line starts with dialogue bracket 「『 and previous line ended with end punctuation or short
         # 5. Horizontal block (e.g., bibliography list on p.310)
         new_para = False
         if prev_line is None:
             new_para = True
+        elif target_block_indent != buf_block_indent:
+            new_para = True
         elif not item['vertical'] or not prev_line['vertical']:
             new_para = True
         elif prev_line['dy1'] <= -1.3 * char_h:
             new_para = True
+        elif target_block_indent >= 2:
+            if extra_para_indent:
+                new_para = True
+            elif raw_first in '「『' and (prev_line['raw_last'] in END_PUNCT or prev_line['dy1'] <= -0.8 * char_h):
+                new_para = True
         elif (not starts_bracket) and item['dy0'] >= 0.55 * char_h:
-            # A block set two characters lower as a whole (a letter): its lines share the
-            # indent, so only a line lower than the one before starts a paragraph. A
-            # one-character block can't be told from paragraphs one full line long.
-            # Short lines set low (a date and a place under a preface) are not a block.
-            in_block = (prev_line['dy0'] >= 1.5 * char_h and item['dy0'] >= 1.5 * char_h
-                        and item['dy0'] - prev_line['dy0'] < 0.55 * char_h and prev_line['h'] >= 20 * char_h)
-            new_para = not in_block
+            new_para = True
         elif raw_first in '「『' and (prev_line['raw_last'] in END_PUNCT or prev_line['dy1'] <= -0.8 * char_h):
             new_para = True
 
         if new_para:
             flush()
-            # Add Japanese full-width indent for narrative paragraphs (not dialogue/bracket-led or horizontal lists)
-            buf_indent = item['vertical'] and (not starts_bracket)
+            buf_block_indent = target_block_indent
+            if target_block_indent >= 2:
+                # Inside an indented block, add 1-char indent only when the line is indented deeper than the block.
+                buf_indent = extra_para_indent
+            else:
+                # Normal narrative paragraph: add Japanese full-width indent (not dialogue/bracket-led or horizontal lists)
+                buf_indent = item['vertical'] and (not starts_bracket)
             buf = t
         else:
             # Join with previous line; preserve space between Latin words/digits except split acronyms or split numbers
@@ -1077,8 +1304,10 @@ def main():
             else:
                 buf += t
         prev_line = item
+        after_block_or_bottom = (target_block_indent >= 2)
 
     flush()
+    close_block_indent()
     args.output_txt.parent.mkdir(parents=True, exist_ok=True)
     args.output_txt.write_text('\n'.join(out_lines) + '\n', encoding='utf-8')
 
