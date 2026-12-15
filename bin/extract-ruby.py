@@ -11,6 +11,7 @@ import argparse
 import csv
 import importlib.util
 import json
+from bookscan.usage import read_reply
 import math
 import re
 import sys
@@ -70,7 +71,7 @@ def ask_llm(url, model, snippet, raw_ruby, marked=True):
     req = urllib.request.Request(url, json.dumps(body, ensure_ascii=False).encode(),
                                  {'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=120) as resp:
-        text = json.load(resp)['choices'][0]['message']['content'].strip()
+        text = read_reply(resp, url, model)['choices'][0]['message']['content'].strip()
     return text.splitlines()[0].strip() if text else 'NONE'
 
 
@@ -203,6 +204,8 @@ def main():
     parser.add_argument('--model', default='dahara1/gemma-4-12B-it-qat-UD-japanese-imatrix:Q4_K_XL')
     parser.add_argument('--device', choices=('cpu', 'cuda'), default='cpu')
     args = parser.parse_args()
+    from bookscan import usage as meter
+    meter.configure(args.output_tsv.parent, 'ruby')
 
     sensitivity = load_mod('ocr_sensitivity', ROOT / 'bin/ocr-sensitivity.py')
     ocr_dir = args.work_dir / 'ocr'

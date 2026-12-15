@@ -782,6 +782,8 @@ def main():
     parser.add_argument('--skip-catalog', action='store_true',
                         help="also leave out back-matter catalog pages (text_layer_utils.catalog_pages)")
     args = parser.parse_args()
+    from bookscan import usage as meter
+    meter.configure(args.glossary_out.parent if args.glossary_out else args.output, 'voicing')
 
     skip = parse_pages(args.skip_pages) | (catalog_pages(args.ocr_dir, args.ocr_stem) if args.skip_catalog else set())
     lines = [line for line in load_lines(args) if line['page'] not in skip]

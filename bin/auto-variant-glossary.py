@@ -16,6 +16,7 @@ right on the page image.
 import argparse
 import csv
 import json
+from bookscan.usage import read_reply
 import re
 import urllib.request
 from collections import Counter, defaultdict
@@ -66,7 +67,7 @@ def ask(url, model, prompt, think=False):
     payload = json.dumps(body, ensure_ascii=False).encode()
     request = urllib.request.Request(url, payload, {'Content-Type': 'application/json'})
     with urllib.request.urlopen(request, timeout=600) as response:
-        answer = json.load(response)['choices'][0]['message']['content']
+        answer = read_reply(response, url, model)['choices'][0]['message']['content']
     answer = answer.strip().upper()
     for label in ('BOTH', 'A', 'B'):
         if answer.startswith(label):

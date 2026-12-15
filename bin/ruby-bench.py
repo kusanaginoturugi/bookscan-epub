@@ -159,7 +159,8 @@ def ask(url, model, t, timeout, variant='full', think=False, scale=1):
     req = urllib.request.Request(url.rstrip('/') + '/chat/completions', json.dumps(body).encode(),
                                  {'Content-Type': 'application/json'})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.load(resp)['choices'][0]['message']['content'] or ''
+        from bookscan.usage import read_reply
+        return read_reply(resp, url, model)['choices'][0]['message']['content'] or ''
 
 
 def clean(text, variant='full'):

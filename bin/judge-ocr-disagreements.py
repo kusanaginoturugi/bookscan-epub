@@ -35,6 +35,7 @@ import datetime
 import difflib
 import importlib.util
 import json
+from bookscan.usage import read_reply
 import sys
 import os
 import re
@@ -598,7 +599,7 @@ def recognize_tcy_markers(pdf_path, lines, candidates, cache_path, url, model):
                                                  {'Content-Type': 'application/json'})
                     try:
                         with urllib.request.urlopen(req, timeout=120) as resp:
-                            content = json.load(resp)['choices'][0]['message'].get('content') or ''
+                            content = read_reply(resp, url, model)['choices'][0]['message'].get('content') or ''
                     except (urllib.error.URLError, TimeoutError, OSError) as exc:
                         print(f'warning: tcy-marker VLM failed on p.{page}:{line["line_id"]}: {exc}', file=sys.stderr)
                         continue
@@ -663,6 +664,8 @@ def main():
     parser.add_argument('--no-review', action='store_true',
                         help='write corrections.tsv only, without the review page (machine-only runs)')
     args = parser.parse_args()
+    from bookscan import usage as meter
+    meter.configure(args.output, 'judge')
     if args.punctuation:
         load_punctuation(args.punctuation)
         SAME_MARKS.update({'、': ',', '。': '.'})  # NFKC already folds ，． into ,.

@@ -18,6 +18,7 @@ import argparse
 import base64
 import io
 import json
+from bookscan.usage import read_reply
 import math
 import re
 import subprocess
@@ -67,7 +68,7 @@ def read_page(pdf, page, url=URL, model='Stockmark-OCR', dpi=300, max_tokens=819
     }
     request = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
     with urllib.request.urlopen(request, timeout=1800) as response:
-        reply = json.load(response)
+        reply = read_reply(response, url, model)
     choice = reply['choices'][0]
     return choice['message']['content'] or '', choice.get('finish_reason'), reply.get('usage', {})
 
@@ -88,6 +89,8 @@ def main():
     parser.add_argument('--max-tokens', type=int, default=8192)
     parser.add_argument('--workers', type=int, default=8)
     args = parser.parse_args()
+    from bookscan import usage as meter
+    meter.configure(args.out.parent, 'stockmark')
     if args.pages:
         pages = []
         for part in args.pages.split(','):
