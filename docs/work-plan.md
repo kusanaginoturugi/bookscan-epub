@@ -2,24 +2,23 @@
 
 ## 書籍の量産とモデル比較（2026-12-16〜）
 
-管理エージェントのモデルと effort を変えながら、1冊ずつ ePub 3 まで作る。どこまで作れたか、どこまで報告できたかを比べる。割り当ては [`data/build-assignments.tsv`](../data/build-assignments.tsv)。
+Opus 5.5・codex Sol・Gemini 4 Neon で1冊を ePub 3 まで作れることは分かっている。そこで、それより安いモデルと effort でどこまで作れるか、どこまで報告できるかを比べる。割り当ては [`data/build-assignments.tsv`](../data/build-assignments.tsv)、エージェントに渡す指示は [`docs/build-prompt.md`](build-prompt.md)。
 
 - **マシン**：13400F と gallsk。2台で並行して、各マシン1冊ずつ進める。`order` の小さい順に、自分のマシンの行を取る。
-- **パターン**：29 通り。各パターンで1冊作る。
-  - Claude Code（`claude --model … --effort …`）：Sonnet 5.5、Haiku 5.5 × low / medium / high / xhigh / max
-  - agy：Gemini 4 Neon、Hydrogen × Low / Medium / High / XHigh。Gemini の序列は Carbon ＞ Neon ＞ Hydrogen で、Carbon は対象外
-  - codex（`-m … -c model_reasoning_effort=…`）：gpt-6.1-terra × low〜ultra、gpt-6-luna × low〜max。GPT-6.2 には Terra・Luna がないため、この2つを使う
-- **作り直し**：`0a`・`0b` は、2026-12-15 に 13400F で作った2冊を gallsk で作り直す。モデルは前回と同じ（Opus 5.5、Neon Medium）で、マシンの差を見る基準にする。13400F には使用量の記録（`*-usage.jsonl`）と EPUBCheck がなかったため、計測をそろえる意味もある。
-- **本の選び方**：図版がない「優先」の小説22冊と、挿絵が少ない「要確認」の7冊。『千一夜物語（四）』と『西遊記』のような続き物は外した。割り当ては `random.Random(20261216).shuffle` で決め、人の選択による偏りを避けた。そのうえで同じモデルの段階ごとにマシンを入れ替え、台数をそろえるため 29 番を 13400F に移した。1パターン1冊なので、本ごとの難しさの差はノイズとして残る。
-- **条件をそろえる**：新規セッションで、人は判定に入らない（昨日の2冊と同じ）。`infinity-lower`・`jikan-dorobou`・`ten-no-hikari`・`ankoku-seiun-toppa` の4冊は、13400F の `work/searchable/` に途中の結果がある。担当はいずれも gallsk だが、もし作業マシンに途中の結果があれば、退避してから最初から作る。
-- **記録**：1冊ごとに `work/epub/SLUG/usage-report.md`。項目は昨日の2冊と同じで、所要時間、トークン、電気代、補正とルビの件数、未解決、EPUBCheck。終わったら TSV の `status`（`todo` / `running` / `done` / `stopped`）と `report_score` を更新し、止まった場合は `note` に止まった工程と理由を書く。
+- **パターン**：
+  - モデルは5つ。Claude Code の Sonnet 5.5・Haiku 5.5、agy の Gemini 4 Hydrogen、codex の gpt-6.1-terra・gpt-6-luna。GPT-6.2 に Terra・Luna はない。Gemini の序列は Carbon ＞ Neon ＞ Hydrogen。
+  - **phase 1**：low・medium の10冊。
+  - **phase 2**：high・xhigh の10冊。phase 1 のコストを見て、まだ安ければやる。max・ultra は使わない。
+- **作り直し（phase 0）**：2026-12-15 に 13400F で作った2冊を、gallsk で作り直す。モデルは前回と同じ（Opus 5.5、Neon Medium）で、マシンの差を見る基準にする。13400F には使用量の記録（`*-usage.jsonl`）と EPUBCheck がなかったので、計測をそろえる意味もある。
+- **本の選び方**：図版がない「優先」の小説と、挿絵が少ない「要確認」の本から選んだ。続き物（『千一夜物語（四）』『西遊記』）は外した。割り当ては `random.Random(20261216).shuffle` で決め、同じモデルの段階ごとにマシンを入れ替えた。1パターン1冊なので、本ごとの難しさの差はノイズとして残る。
+- **条件をそろえる**：新規セッションで、人は判定に入らない。`infinity-lower`・`jikan-dorobou`・`ten-no-hikari`・`ankoku-seiun-toppa` は 13400F の `work/searchable/` に途中の結果がある（担当はいずれも gallsk）。作業マシンに途中の結果があれば、退避してから最初から作る。
+- **記録**：1冊ごとに `work/epub/SLUG/usage-report.md`・`usage-summary.json`・`gpu-power.csv`。終わったら TSV の `status`（`todo` / `running` / `done` / `stopped`）と `report_score` を更新する。止まったら、止まった工程と理由を `note` に書く。
 - **報告の採点（`report_score`）**：完全にできないモデルがあってもよい。どこまで進んだかを記録する。
   - 0：ePub ができない
   - 1：ePub ができた
   - 2：EPUBCheck を通った
   - 3：`usage-report.md` の全項目を書けた
-  - 4：レポートの数字がログ（セッションの JSONL、llama-server のジャーナル、GPU の記録）と合っている
-- **注意**：max・ultra・XHigh は時間や利用上限に当たるかもしれない。それも結果として記録する。
+  - 4：レポートの数字がログ（セッションのログ、llama-server のジャーナル、GPU の記録）と合っている
 
 ## 現在（2026-11-05）
 

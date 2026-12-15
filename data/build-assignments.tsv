@@ -1,33 +1,24 @@
-# 書籍の量産とモデル比較の割り当て（2026-12-16、本の割り当ては random.Random(20261216).shuffle）。手順と採点は docs/work-plan.md
-order	machine	agent	model	effort	title	slug	source	pages	status	report_score	note
-0a	gallsk	claude	claude-opus-5-5	-	不確定世界の探偵物語	fukakutei-sekai-no-tantei-monogatari	0101-20150604113409691_check.pdf	436	todo		13400F（2026-12-15）との比較用の作り直し
-0b	gallsk	agy	gemini-4-neon	medium	シャーロック・ホームズの宇宙戦争	sherlock-holmes-no-uchu-senso	0101-20150604103621799_check.pdf	340	todo		13400F（2026-12-15）との比較用の作り直し
-1	13400F	claude	claude-sonnet-5-5	low	遺伝子の使命	idenshi-no-shimei	0101-20150604101815623_check.pdf	356	todo		
-2	gallsk	claude	claude-haiku-5-5	low	インフィニティ・リミテッド（下）	infinity-lower	0101-20150604104739464_check.pdf	388	todo		
-3	13400F	agy	gemini-4-neon	low	SFカーニバル	sf-carnival	0101-20150604091123811_check.pdf	292	todo		
-4	gallsk	agy	gemini-4-hydrogen	low	暗黒星雲突破！	ankoku-seiun-toppa	0101-20150604113128820_check.pdf	216	todo		
-5	13400F	codex	gpt-6.1-terra	low	奴隷狩りの惑星	doreigari-no-wakusei	0101-20150604093338429_check.pdf	264	todo		
-6	gallsk	codex	gpt-6-luna	low	天の光はすべて星	ten-no-hikari	0101-20150604093213611_check.pdf	284	todo		
-7	gallsk	claude	claude-sonnet-5-5	medium	地球の静止する日	chikyu-no-seishi-suru-hi	0101-20150604104853268_check.pdf	436	todo		
-8	13400F	claude	claude-haiku-5-5	medium	人狼原理	jinrou-genri	0101-20150604104507395_check.pdf	292	todo		
-9	gallsk	agy	gemini-4-neon	medium	宇宙戦闘機アルファ・バグ	uchu-sentouki-alpha-bug	0101-20150604091815296_check.pdf	404	todo		
-10	13400F	agy	gemini-4-hydrogen	medium	お前が悪い！	omae-ga-warui	0101-20150604114458933_check.pdf	324	todo		
-11	gallsk	codex	gpt-6.1-terra	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo		
-12	13400F	codex	gpt-6-luna	medium	永遠なる天空の調	eien-naru-tenkuu-no-shirabe	0101-20150604102745351_check.pdf	516	todo		
-13	13400F	claude	claude-sonnet-5-5	high	スロー・バード	slow-bird	0101-20150604094259573_check.pdf	420	todo		
-14	gallsk	claude	claude-haiku-5-5	high	時間泥棒	jikan-dorobou	0101-20150604105123153_check.pdf	196	todo		
-15	13400F	agy	gemini-4-neon	high	12人の指名打者 野球小説傑作選	juuni-nin-no-shimei-dasha	0101-20150604113834611_check.pdf	324	todo		
-16	gallsk	agy	gemini-4-hydrogen	high	日曜日には宇宙人とお茶を	nichiyoubi-ni-wa-uchuujin-to-ocha-wo	0101-20150604104617657_check.pdf	328	todo		
-17	13400F	codex	gpt-6.1-terra	high	モンスター伝説	monster-densetsu	0101-20150604103308771_check.pdf	260	todo		
-18	gallsk	codex	gpt-6-luna	high	月世界へ行く	gessekai-e-iku	0101-20150604092230980_check.pdf	276	todo		
-19	gallsk	claude	claude-sonnet-5-5	xhigh	暗黒星雲のかなたに	ankoku-seiun-no-kanata-ni	0101-20150604102221635_check.pdf	364	todo		
-20	13400F	claude	claude-haiku-5-5	xhigh	愛はさだめ、さだめは死	ai-wa-sadame-sadame-wa-shi	0101-20150604094424047_check.pdf	404	todo		
-21	gallsk	agy	gemini-4-neon	xhigh	所有せざる人々	shoyuu-sezaru-hitobito	0101-20150604115520719_check.pdf	532	todo		
-22	13400F	agy	gemini-4-hydrogen	xhigh	脳波	nouha	0101-20150604110421013_check.pdf	308	todo		
-23	gallsk	codex	gpt-6.1-terra	xhigh	歌う船	utau-fune	0101-20150604115229243_check.pdf	388	todo		
-24	13400F	codex	gpt-6-luna	xhigh	天使の悪戯	tenshi-no-itazura	0101-20150604112922694_check.pdf	292	todo		
-25	13400F	claude	claude-sonnet-5-5	max	治療者の戦争	chiryousha-no-sensou	0101-20150604113225140_check.pdf	548	todo		
-26	gallsk	claude	claude-haiku-5-5	max	ラモックス	lummox	0101-20150604102921401_check.pdf	452	todo		
-27	13400F	codex	gpt-6.1-terra	max	黄金の星間連絡艇	ougon-no-seikan-renrakutei	0101-20150604101405242_check.pdf	256	todo		
-28	gallsk	codex	gpt-6-luna	max	宇宙カジノ略奪作戦	uchu-casino-ryakudatsu-sakusen	0101-20150604105712234_check.pdf	312	todo		
-29	13400F	codex	gpt-6.1-terra	ultra	それがぼくには楽しかったから	just-for-fun	0101-20150604092912167_check.pdf	388	todo		
+# 書籍の量産とモデル比較の割り当て（2026-12-16、本の割り当ては random.Random(20261216).shuffle）。phase 2 は phase 1 のコストを見てからやるか決める。手順と採点は docs/work-plan.md
+order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_score	note
+0a	0	gallsk	claude	claude-opus-5-5	-	不確定世界の探偵物語	fukakutei-sekai-no-tantei-monogatari	0101-20150604113409691_check.pdf	436	todo		13400F（2026-12-15）との比較用の作り直し
+0b	0	gallsk	agy	gemini-4-neon	medium	シャーロック・ホームズの宇宙戦争	sherlock-holmes-no-uchu-senso	0101-20150604103621799_check.pdf	340	todo		13400F（2026-12-15）との比較用の作り直し
+1	1	13400F	claude	claude-sonnet-5-5	low	遺伝子の使命	idenshi-no-shimei	0101-20150604101815623_check.pdf	356	todo		
+2	1	gallsk	claude	claude-haiku-5-5	low	インフィニティ・リミテッド（下）	infinity-lower	0101-20150604104739464_check.pdf	388	todo		
+3	1	13400F	agy	gemini-4-hydrogen	low	SFカーニバル	sf-carnival	0101-20150604091123811_check.pdf	running	todo		
+4	1	gallsk	codex	gpt-6.1-terra	low	暗黒星雲突破！	ankoku-seiun-toppa	0101-20150604113128820_check.pdf	216	todo		
+5	1	13400F	codex	gpt-6-luna	low	奴隷狩りの惑星	doreigari-no-wakusei	0101-20150604093338429_check.pdf	264	todo		
+6	1	gallsk	claude	claude-sonnet-5-5	medium	天の光はすべて星	ten-no-hikari	0101-20150604093213611_check.pdf	284	todo		
+7	1	13400F	claude	claude-haiku-5-5	medium	地球の静止する日	chikyu-no-seishi-suru-hi	0101-20150604104853268_check.pdf	436	todo		
+8	1	gallsk	agy	gemini-4-hydrogen	medium	人狼原理	jinrou-genri	0101-20150604104507395_check.pdf	292	todo		
+9	1	13400F	codex	gpt-6.1-terra	medium	宇宙戦闘機アルファ・バグ	uchu-sentouki-alpha-bug	0101-20150604091815296_check.pdf	404	todo		
+10	1	gallsk	codex	gpt-6-luna	medium	お前が悪い！	omae-ga-warui	0101-20150604114458933_check.pdf	324	todo		
+11	2	13400F	claude	claude-sonnet-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo		
+12	2	gallsk	claude	claude-haiku-5-5	high	永遠なる天空の調	eien-naru-tenkuu-no-shirabe	0101-20150604102745351_check.pdf	516	todo		
+13	2	13400F	agy	gemini-4-hydrogen	high	スロー・バード	slow-bird	0101-20150604094259573_check.pdf	420	todo		
+14	2	gallsk	codex	gpt-6.1-terra	high	時間泥棒	jikan-dorobou	0101-20150604105123153_check.pdf	196	todo		
+15	2	13400F	codex	gpt-6-luna	high	12人の指名打者 野球小説傑作選	juuni-nin-no-shimei-dasha	0101-20150604113834611_check.pdf	324	todo		
+16	2	gallsk	claude	claude-sonnet-5-5	xhigh	日曜日には宇宙人とお茶を	nichiyoubi-ni-wa-uchuujin-to-ocha-wo	0101-20150604104617657_check.pdf	328	todo		
+17	2	13400F	claude	claude-haiku-5-5	xhigh	モンスター伝説	monster-densetsu	0101-20150604103308771_check.pdf	260	todo		
+18	2	gallsk	agy	gemini-4-hydrogen	xhigh	月世界へ行く	gessekai-e-iku	0101-20150604092230980_check.pdf	276	todo		
+19	2	13400F	codex	gpt-6.1-terra	xhigh	暗黒星雲のかなたに	ankoku-seiun-no-kanata-ni	0101-20150604102221635_check.pdf	364	todo		
+20	2	gallsk	codex	gpt-6-luna	xhigh	愛はさだめ、さだめは死	ai-wa-sadame-sadame-wa-shi	0101-20150604094424047_check.pdf	404	todo		
