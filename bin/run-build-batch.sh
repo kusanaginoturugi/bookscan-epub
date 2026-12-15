@@ -4,7 +4,9 @@
 #   WAIT_SLUG=SLUG   first wait until another run of SLUG ends (its usage-report.md unchanged for 10 min,
 #                    or nothing under work/*/SLUG changed for 60 min)
 #   TIMEOUT=4h       wall-clock limit per book
+#   MACHINE=NAME     this machine's name in the TSV (default: hostname)
 #   touch work/batch/STOP to stop before the next book.
+# Earlier work/searchable/SLUG and work/epub/SLUG are moved to work/batch/prev/ so every book starts fresh.
 # Each agent runs non-interactively (BATCH=1 bin/run-build-prompt.sh). The result of each book goes to
 # work/batch/results.tsv and its log to work/batch/ORDER.log; the status column of the TSV is updated.
 set -u
@@ -12,7 +14,8 @@ cd "$(dirname "$0")/.."
 tsv=data/build-assignments.tsv
 dir=work/batch
 mkdir -p "$dir"
-host=$(cat /etc/hostname 2>/dev/null || uname -n)
+host=${MACHINE:-$(cat /etc/hostname 2>/dev/null || uname -n)}
+export MACHINE=$host
 timeout=${TIMEOUT:-4h}
 log() { echo "$(date '+%F %T') $*" | tee -a "$dir/batch.log"; }
 
@@ -45,7 +48,12 @@ for phase in $phases; do
     row=$(awk -F'\t' -v o="$order" '!/^#/ && $1 == o' "$tsv")
     model=$(echo "$row" | cut -f5); effort=$(echo "$row" | cut -f6); slug=$(echo "$row" | cut -f8)
     result_file=work/epub/$slug/build-result.txt
-    rm -f "$result_file"
+    for d in work/searchable/$slug work/epub/$slug; do
+      if [ -e "$d" ]; then
+        prev=$dir/prev/$(date +%Y%m%d-%H%M%S)/$(dirname "$d")
+        mkdir -p "$prev" && mv "$d" "$prev/" && log "moved $d to $prev/"
+      fi
+    done
     set_status "$order" running "batch $(date '+%F %T')"
     start=$(date '+%F %T'); log "start $order $model $effort $slug"
     BATCH=1 timeout --kill-after=5m "$timeout" bin/run-build-prompt.sh "$order" < /dev/null > "$dir/$order.log" 2>&1

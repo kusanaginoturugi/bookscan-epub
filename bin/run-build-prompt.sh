@@ -1,7 +1,8 @@
 #!/bin/sh
 # Start the agent for one row of data/build-assignments.tsv with its prompt file (prompts/NN-*.md).
 # usage: bin/run-build-prompt.sh ORDER [extra args for the agent CLI]
-#   ORDER is the order column (0a, 0b, 1, 2, ...). Set FORCE=1 to run a row assigned to another machine.
+#   ORDER is the order column (0a, 0b, 1, 2, ...). Set FORCE=1 to run a row assigned to another machine,
+#   or MACHINE=NAME when this machine's hostname is not its name in the TSV.
 #   BATCH=1 runs the agent non-interactively with every permission check bypassed (bin/run-build-batch.sh).
 set -eu
 cd "$(dirname "$0")/.."
@@ -13,7 +14,7 @@ machine=$(printf '%s\n' "$row" | cut -f3)
 agent=$(printf '%s\n' "$row" | cut -f4)
 model=$(printf '%s\n' "$row" | cut -f5)
 effort=$(printf '%s\n' "$row" | cut -f6)
-host=$(cat /etc/hostname 2>/dev/null || uname -n)
+host=${MACHINE:-$(cat /etc/hostname 2>/dev/null || uname -n)}
 if [ "$host" != "$machine" ] && [ "${FORCE:-}" != 1 ]; then
   echo "row $order is for $machine, this is $host (FORCE=1 to run anyway)" >&2; exit 1
 fi
