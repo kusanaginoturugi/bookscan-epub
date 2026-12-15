@@ -821,6 +821,14 @@
 - 使用量の記録：このマシンのスクリプトはローカルLLMのトークン数を残さない。llama-server のジャーナル（`print_timing` の生成トークン数と、解放時の `n_tokens`）から1回ずつ数えた。Stockmark-OCR（vLLM、`--rm` のコンテナ）のトークン数は残らないので取れなかった。
 - EPUBCheck はこのマシンに入っていない（`pacman -S epubcheck` で入る）。今回は公式パッケージの jar を取り出して使った。
 
+## 『シャーロック・ホームズの宇宙戦争』を1冊通して計測（2026-12-15）
+
+処理時間・トークン・電気代を測りながら、人の判定なしで1冊を ePub 3 まで通した（`NDLOCR_DEVICE=cuda`、ローカルLLMは gemma-4-12B、管理エージェントは Antigravity CLI / Gemini 4 Neon (Medium)）。検索可能PDFは19分51秒、ePub 初回は30秒（ルビ46塊）、ルビ検算は15秒（要確認0件）。数字は `work/epub/sherlock-holmes-no-uchu-senso/usage-report.md`（Git管理外）。
+
+- 本文3か所（p.68・p.141・p.181）と解説17か所（p.322〜328）の2行割注が NDLOCR-Lite で別々の独立行に分断されていた。原本画像と照合して `finish.py` で修復し、部扉（Ⅰ〜Ⅴ）と1〜26章の見出し階層も整えた。2行割注のローカルVLM変換の検討は Issue #4（図解 `docs/images/warichu-example.png`）に起票した。
+- 部扉のローマ数字（Ⅱ・Ⅲ・Ⅳ）が OCR で脱落し、p.271 の `V`→`T`、p.46 の「二つは」→「「一つは」、p.324 の「士爵」→「土爵」はいずれも生 OCR では正しく、余白再認識の段で劣化していた（`overrides.tsv` で9行修正）。
+- `bin/sync-drive.sh push` 全体は既存書籍 `kyojin-tachi-no-hoshi` のローカル OCR 世代競合で止まったため、本書籍分だけを `rclone copy --update` で Google Drive に同期した。
+
 ## 次の作業
 
 1. ユーザーの通読結果を受けて、両方の順序でBと答えた組（少数派が正しい）を補正に使うか決める。確認済みのテレパシー・ズボン・キャタピラは、暗黒星雲突破！とインフィニティ下巻の辞書補正版へ反映する候補。架空の固有名詞は行画像をLLMに見せる方式を検討する。

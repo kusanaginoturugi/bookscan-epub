@@ -347,6 +347,8 @@ id="toc-夜ルビの検算をローカルでどこまでできるか">2026-12-13
 </ul></li>
 <li><a href="#不確定世界の探偵物語を1冊通して計測2026-12-15"
 id="toc-不確定世界の探偵物語を1冊通して計測2026-12-15">『不確定世界の探偵物語』を1冊通して計測（2026-12-15）</a></li>
+<li><a href="#シャーロックホームズの宇宙戦争を1冊通して計測2026-12-15"
+id="toc-シャーロックホームズの宇宙戦争を1冊通して計測2026-12-15">『シャーロック・ホームズの宇宙戦争』を1冊通して計測（2026-12-15）</a></li>
 <li><a href="#次の作業" id="toc-次の作業">次の作業</a></li>
 </ul></li>
 </ul>
@@ -2662,6 +2664,31 @@ gemma-4-12B）。検索可能PDFは23分、ePub は5分。数字は
 <li>EPUBCheck
 はこのマシンに入っていない（<code>pacman -S epubcheck</code>
 で入る）。今回は公式パッケージの jar を取り出して使った。</li>
+</ul>
+<h2
+id="シャーロックホームズの宇宙戦争を1冊通して計測2026-12-15">『シャーロック・ホームズの宇宙戦争』を1冊通して計測（2026-12-15）</h2>
+<p>処理時間・トークン・電気代を測りながら、人の判定なしで1冊を ePub 3
+まで通した（<code>NDLOCR_DEVICE=cuda</code>、ローカルLLMは
+gemma-4-12B、管理エージェントは Antigravity CLI / Gemini 4 Neon
+(Medium)）。検索可能PDFは19分51秒、ePub
+初回は30秒（ルビ46塊）、ルビ検算は15秒（要確認0件）。数字は
+<code>work/epub/sherlock-holmes-no-uchu-senso/usage-report.md</code>（Git管理外）。</p>
+<ul>
+<li>本文3か所（p.68・p.141・p.181）と解説17か所（p.322〜328）の2行割注が
+NDLOCR-Lite で別々の独立行に分断されていた。原本画像と照合して
+<code>finish.py</code>
+で修復し、部扉（Ⅰ〜Ⅴ）と1〜26章の見出し階層も整えた。2行割注のローカルVLM変換の検討は
+Issue #4（図解
+<code>docs/images/warichu-example.png</code>）に起票した。</li>
+<li>部扉のローマ数字（Ⅱ・Ⅲ・Ⅳ）が OCR で脱落し、p.271 の
+<code>V</code>→<code>T</code>、p.46 の「二つは」→「「一つは」、p.324
+の「士爵」→「土爵」はいずれも生 OCR
+では正しく、余白再認識の段で劣化していた（<code>overrides.tsv</code>
+で9行修正）。</li>
+<li><code>bin/sync-drive.sh push</code> 全体は既存書籍
+<code>kyojin-tachi-no-hoshi</code> のローカル OCR
+世代競合で止まったため、本書籍分だけを <code>rclone copy --update</code>
+で Google Drive に同期した。</li>
 </ul>
 <h2 id="次の作業">次の作業</h2>
 <ol type="1">

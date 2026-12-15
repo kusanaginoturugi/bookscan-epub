@@ -2,6 +2,15 @@
 
 このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「成果物の保管」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
 
+## シャーロック・ホームズの宇宙戦争（2026-12-15）
+
+マンリー・ウェイド・ウェルマン＆ウェイド・ウェルマン（深町眞理子訳、創元推理文庫）。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（9〜328ページ）を通し、部扉のローマ数字欠落・誤読と本文誤読9行を原本と照合して `overrides.tsv` で直した。見出し階層化（Ⅰ〜Ⅴを大見出し、1〜26章を中見出し）および本文3か所・解説17か所の2行割注は `work/epub/sherlock-holmes-no-uchu-senso/finish.py` で整える（`build-epub.sh` のあとに実行）。処理時間・トークン・電気代の計測は `work/epub/sherlock-holmes-no-uchu-senso/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/シャーロック・ホームズの宇宙戦争%20-%20マンリー・ウェイド・ウェルマン、ウェイド・ウェルマン.pdf)・[ePub 3](output/epub/シャーロック・ホームズの宇宙戦争%20-%20マンリー・ウェイド・ウェルマン、ウェイド・ウェルマン.epub) | 340ページ。ePub 3 は9〜328ページ（著者まえがき・序文・Ⅰ〜Ⅴ・付録・解説、44ルビ、挿絵なし、目次36項目）、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/sherlock-holmes-no-uchu-senso-voicing/index.html)・[判断モデル](review/sherlock-holmes-no-uchu-senso-judge/index.html)・[抜き取り検査](review/sherlock-holmes-no-uchu-senso-proofread/index.html)・[ルビ検算](review/sherlock-holmes-no-uchu-senso-ruby/index.html) | 未レビュー。パ／バは42組すべて自動判定（ひらがな Stockmark 差分は6か所未決）、判断モデルは割れた32か所が未確定、ルビ検算は要確認0件 |
+
 ## 不確定世界の探偵物語（2026-12-15）
 
 鏡明の連作（創元SF文庫）。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（11〜426ページ）を通し、解説の作品リストの年号（縦中横の2桁数字の脱落）と括弧の誤読58行を原本と照合して `overrides.tsv` で直した。作品リストと初出一覧の体裁は `work/epub/fukakutei-sekai-no-tantei-monogatari/finish.py` で整える（`build-epub.sh` のあとに実行）。処理時間・トークン・電気代の計測は `work/epub/fukakutei-sekai-no-tantei-monogatari/usage-report.md`。
