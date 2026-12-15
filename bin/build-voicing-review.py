@@ -63,13 +63,13 @@ usage: bin/build-voicing-review.py PDF OCR_DIR OUT_DIR --ocr-stem STEM
 """
 
 import argparse
+from bookscan.review.common import ReviewContext
+from bookscan.review.voicing import render as render_review
 import csv
 import difflib
-import html
 import importlib.util
 import json
 import os
-import shlex
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -79,7 +79,8 @@ import numpy as np
 import pypdfium2
 from PIL import ImageDraw
 
-from text_layer_utils import catalog_pages, fix_brackets, fix_dashes, line_joins, margin_text, parse_pages
+from bookscan.tables import read_tsv
+from bookscan.text import catalog_pages, fix_brackets, fix_dashes, line_joins, margin_text, parse_pages
 
 TOKEN = re.compile(r"(?<![ァ-ヴー])(?![ァィゥェォッャュョヮヵヶー])[ァ-ヴ][ァ-ヴー]*")  # no ー or small kana first
 HIRA_VOICED = set('ばびぶべぼぱぴぷぺぽ')
@@ -98,8 +99,9 @@ def variants(word):
 def load_lines(args):
     recognized = {}
     if args.recognized:
-        with args.recognized.open(newline='') as handle:
-            recognized = {(int(r['page']), int(r['line_id'])): r for r in csv.DictReader(handle, delimiter='\t')}
+        recognized = {(int(r['page']), int(r['line_id'])): r
+                      for r in read_tsv(args.recognized, required=('page', 'line_id', 'height', args.column),
+                                        optional=False)}
     lines = []
     for path in sorted(args.ocr_dir.glob(f'{args.ocr_stem}_*.json')):
         page = int(path.stem.rsplit('_', 1)[1])
@@ -747,126 +749,6 @@ def crops(image, line, start, end):
     return thumb, image.crop(clip(context)), zoom
 
 
-PAGE = """<!doctype html>
-<html lang="ja"><meta charset="utf-8"><title>{title}</title>
-<style>
-body{{font:15px sans-serif;margin:1.5em;color:#222;background:#fff}}
-section{{border-top:2px solid #999;padding:.8em 0}}
-h2{{font-size:1.25em;margin:.2em 0}} .opts label{{margin-right:1.2em;font-size:1.1em}}
-.ex{{display:flex;flex-wrap:wrap;gap:14px;margin-top:.6em}}
-figure{{margin:0;border:1px solid #ccc;padding:6px;display:flex;gap:6px;align-items:flex-start}}
-figcaption{{font-size:13px;writing-mode:horizontal-tb;max-width:9em}}
-.disagree{{border-color:#d33}} textarea{{width:100%;height:14em;font-family:monospace}}
-#out{{position:sticky;bottom:0;background:#f4f4f4;padding:.6em;border-top:2px solid #999}}
-.done h2{{color:#777}}
-</style>
-<p><a href="{toc}">← 目次</a></p>
-<h1>{title}</h1>
-<p>濁点・半濁点だけが違うカタカナ語の組。各組で原本画像と同じつづりを選ぶ。<b>赤枠</b>はYomiTokuが別のつづりで読んだ箇所。
-「両方正しい」は別の語として両方を残す。「どちらも違う」は横の欄に正しい綴りを書く（その組の全箇所を直す）。画面下の「次の未確認」（キーは n、戻るは p）で、自動判定のない組を順に回れる。<b>自動</b>と書いた組は、語を切り出して読み直した結果で決めてある（選ばなければそのまま使う）。
-人が選んだものだけが下のTSV（a、b、choice）にまとまるので、コピーして <code>{human}</code> に保存し、作り直す。
-人の選択は常に自動判定より優先する。選択はこのブラウザにも一時保存される。</p>
-<p>{summary}</p>
-{sections}
-<div id="out"><a href="{toc}">目次</a> <button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span>
-<textarea id="tsv" readonly></textarea></div>
-<script>
-const PAIRS = {pairs};
-const KEY = 'voicing-review:' + document.title;
-let saved = {{}};
-try {{ saved = JSON.parse(localStorage.getItem(KEY) || '{{}}'); }} catch (e) {{}}
-function choice(i) {{
-  const el = document.querySelector('input[name="p' + i + '"]:checked');
-  return el ? el.value : 'undecided';
-}}
-function render() {{
-  // Only explicit choices are stored and exported, keyed by the pair.
-  const store = {{}};
-  const lines = ['a\\tb\\tchoice'];
-  const winners = new Set(), losers = new Set();
-  PAIRS.forEach((p, i) => {{
-    const v = choice(i);
-    document.getElementById('s' + i).classList.toggle('done', v !== 'undecided' || !!p.auto);
-    if (v === 'undecided') return;
-    if (p.kind === 'fix') {{
-      store['fix:' + p.id] = v;
-      lines.push(['fix:' + p.id, '', v].join('\\t'));
-      return;
-    }}
-    const typed = document.getElementById('c' + i).value.trim();
-    if (v === 'custom' && !typed) return;
-    store[p.a + '/' + p.b] = v === 'custom' ? 'custom:' + typed : v;
-    const word = v === 'a' ? p.a : v === 'b' ? p.b : v === 'custom' ? typed : 'both';
-    lines.push([p.a, p.b, word].join('\\t'));
-    if (v === 'a' || v === 'b') {{ winners.add(word); losers.add(word === p.a ? p.b : p.a); }}
-  }});
-  try {{ localStorage.setItem(KEY, JSON.stringify(store)); }} catch (e) {{}}
-  document.getElementById('tsv').value = lines.join('\\n') + '\\n';
-  const clash = [...winners].filter(t => losers.has(t));
-  document.getElementById('status').textContent = (lines.length - 1) + ' 組を人が選択（'
-    + PAIRS.filter(p => p.auto).length + ' 組は自動判定あり、' + PAIRS.filter(p => p.kind !== 'fix').length + ' 組中）'
-    + (clash.length ? '。矛盾（正しいと誤りの両方に選んだ語）: ' + clash.join('、') : '');
-}}
-PAIRS.forEach((p, i) => {{
-  let v = saved[p.kind === 'fix' ? 'fix:' + p.id : p.a + '/' + p.b] || p.human;
-  if (v && v.startsWith('custom:') && p.kind !== 'fix') {{ document.getElementById('c' + i).value = v.slice(7); v = 'custom'; }}
-  if (v) {{ const el = document.querySelector('input[name="p' + i + '"][value="' + v + '"]'); if (el) el.checked = true; }}
-}});
-document.addEventListener('change', render);
-document.addEventListener('input', render);
-const COUNT = PAIRS.length;
-const OPEN = i => choice(i) === 'undecided' && !PAIRS[i].auto;
-function isOpen(i) {{ return OPEN(i); }}
-function jump(from, dir) {{
-  for (let i = from + dir; i >= 0 && i < COUNT; i += dir) {{
-    if (isOpen(i)) {{ document.getElementById('s' + i).scrollIntoView({{behavior: 'smooth', block: 'start'}}); return; }}
-  }}
-  document.getElementById('status').textContent = dir > 0 ? 'この先に未確認はない' : 'この前に未確認はない';
-}}
-function current() {{
-  let at = -1;
-  for (let i = 0; i < COUNT; i++) {{
-    if (document.getElementById('s' + i).getBoundingClientRect().top <= 12) at = i; else break;
-  }}
-  return at;
-}}
-document.getElementById('next').addEventListener('click', () => jump(current(), 1));
-document.getElementById('prev').addEventListener('click', () => jump(Math.max(current(), 0), -1));
-document.querySelectorAll('a.go').forEach(a => a.addEventListener('click', e => {{ e.preventDefault(); jump(Number(a.dataset.n), 1); }}));
-document.addEventListener('keydown', e => {{
-  if (e.target.tagName === 'INPUT' && e.target.type === 'text' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'n') jump(current(), 1);
-  if (e.key === 'p') jump(Math.max(current(), 0), -1);
-}});
-document.addEventListener('change', e => {{
-  // After a choice, move on to the next item that still needs a look.
-  const m = e.target.name && e.target.name.match(/^[hp](\\d+)$/);
-  if (m && e.target.value !== 'undecided' && document.getElementById('advance').checked) setTimeout(() => jump(Number(m[1]), 1), 150);
-}});
-
-const SAVE_PATH = {save_path};
-document.getElementById('savecmd').addEventListener('click', async () => {{
-  // One click: a shell command with the TSV inside (base64, so tabs and
-  // Japanese survive the terminal paste) that writes the file.
-  const tsv = document.getElementById('tsv').value;
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(tsv)));
-  const cmd = "echo '" + b64 + "' | base64 -d > " + SAVE_PATH;
-  try {{ await navigator.clipboard.writeText(cmd); }}
-  catch (e) {{ const area = document.getElementById('tsv'); area.value = cmd; area.select(); document.execCommand('copy'); render(); }}
-  document.getElementById('status').textContent += '（保存コマンドをコピーした。端末に貼って実行）';
-}});
-document.getElementById('copy').addEventListener('click', async () => {{
-  const area = document.getElementById('tsv');
-  try {{ await navigator.clipboard.writeText(area.value); }}
-  catch (e) {{ area.select(); document.execCommand('copy'); }}
-  document.getElementById('status').textContent += '（コピーした）';
-}});
-render();
-</script>
-</html>
-"""
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('pdf', type=Path, help='PDF that was given to ocr.py (same pixel coordinates)')
@@ -1077,88 +959,13 @@ def main():
                 picture.save(images / f'{n}-{k}-{kind}.jpg', quality=85)
     document.close()
 
-    # Section ids follow the page order: pairs first, then the automatic fixes.
-    sections, data, fix_data = [], [], []
-    for n, (word_key, places) in enumerate(fix_items, len(order)):
-        word, to = word_key.split('→')
-        verdict = fix_verdicts.get(word_key, '')
-        fix_data.append({'kind': 'fix', 'id': word_key, 'a': word, 'b': to, 'auto': '', 'human': verdict})
-        options = ''.join(f'<label><input type="radio" name="p{n}" value="{value}">{label}</label>'
-                          for value, label in (('keep', f'直す（{html.escape(to)}）'),
-                                               ('reject', f'直さない（{html.escape(word)}のまま）'),
-                                               ('undecided', '未確認（直したまま）')))
-        figures = ''.join(
-            f'<figure><img src="img/{n}-{k}-thumb.jpg"><img src="img/{n}-{k}-line.jpg">'
-            f'<img src="img/{n}-{k}-zoom.jpg"><figcaption>{lines[index]["page"]}ページ</figcaption></figure>'
-            for k, (index, _, _) in enumerate(examples[('fix:', word_key)]))
-        pages = sorted({lines[index]['page'] for index, _, _ in places})
-        sections.append(
-            f'<section id="s{n}" class="fix"><h2>#{n + 1} 自動修正 {html.escape(word)} → {html.escape(to)}'
-            f'（{len(places)}か所）{"【LLM】" if fix_sources[word_key] & {"llm", "stockmark-llm"} else ""}'
-            f'{"【Stockmark】" if fix_sources[word_key] & {"stockmark-margin", "stockmark-twin", "stockmark-llm"} else ""}</h2><p>'
-            + ('Stockmark-OCRが別の濁点・半濁点に読んだひらがな。前後2字ごと切り出した画像の差が'
-               'はっきりしているか、LLMが前後の文からその綴りを選んだので直した。'
-               if fix_sources[word_key] <= {'stockmark-margin', 'stockmark-twin', 'stockmark-llm'} else
-               '両方の語が本に出る組で、LLMが前後の文からNDLと違う綴りを選んだので直した。'
-               if fix_sources[word_key] == {'llm'} else
-               '行（ページ）をまたぐ語の片割れ。前後の行の切り出しをつないで読み直し、画像の差がはっきりしているか、'
-               '組の判定か本の中に1語として出る綴りの向きに傾いたので直した。'
-               if fix_sources[word_key] == {'joined'} else
-               '語を切り出して読み直した結果が、NDLと違う綴りを示したので直した'
-               '（YomiTokuも同じ綴りを読んだか、両方の語が本に出る組で画像の差がはっきりしている）。')
-            + f'原本と違えば「直さない」を選ぶ（{len(places)}か所すべてに当たる）。ページ: '
-            f'{html.escape(", ".join(map(str, pages[:20])))}{" ほか" if len(pages) > 20 else ""}</p>'
-            f'<div class="opts">{options} <a href="#" class="go" data-n="{n}">次の未確認へ ↓</a></div>'
-            f'<div class="ex">{figures}</div></section>')
-    fix_count = len(sections)
-    sections_pairs = []
-    for n, key in enumerate(order):
-        a, b = key
-        ca, cb = len(occurrences.get(a, [])), len(occurrences.get(b, []))
-        choice = human.get(key)
-        data.append({'a': a, 'b': b, 'ca': ca, 'cb': cb, 'auto': auto.get(key) or '',
-                     'human': {a: 'a', b: 'b', 'both': 'both'}.get(choice, f'custom:{choice}' if choice else '')})
-        fixed_to = sorted({fixes[place][0] for w in key for place in occurrences.get(w, []) if place in fixes})
-        figures = []
-        for k, (index, start, end) in enumerate(examples[key]):
-            line = lines[index]
-            word = line['text'][start:end]
-            other = pairs[key]['yomi'].get((index, start))
-            theirs = pairs[key]['stock'].get((index, start))
-            caption = (f'{line["page"]}ページ<br>NDL: {html.escape(word)}'
-                       + (f'<br>YomiToku: {html.escape(other)}' if other else '')
-                       + (f'<br>Stockmark: {html.escape(theirs)}' if theirs else ''))
-            figures.append(f'<figure class="{"disagree" if other or theirs else ""}">'
-                           f'<img src="img/{n}-{k}-thumb.jpg"><img src="img/{n}-{k}-line.jpg">'
-                           f'<img src="img/{n}-{k}-zoom.jpg"><figcaption>{caption}</figcaption></figure>')
-        decided = auto.get(key)
-        rest = (f'自動判定に任せる（{"両方正しい" if decided == "both" else html.escape(decided)}）'
-                if decided else '保留（自動判定なし）')
-        options = ''.join(f'<label><input type="radio" name="p{n}" value="{value}">{label}</label>'
-                          for value, label in (('a', html.escape(a)), ('b', html.escape(b)),
-                                               ('both', '両方正しい'), ('custom', 'どちらも違う:'),
-                                               ('undecided', rest)))
-        options += f'<input id="c{n}" size="10" placeholder="正しい綴り"> '
-        if fixed_to:
-            rest_note = f'画像の読み直しかLLMで違う綴りに決まった箇所は {html.escape("・".join(fixed_to))} に直す。'
-        else:
-            rest_note = ''
-        sections_pairs.append(f'<section id="s{n}"><h2>#{n + 1} {html.escape(a)}（{ca}）／{html.escape(b)}（{cb}）'
-                        f'{("【LLM】" if auto_source.get(key) == "llm" else "【自動】") if decided else ""}</h2><p>YomiTokuと割れた箇所: {len(pairs[key]["yomi"])}、Stockmarkと割れた箇所: {len(pairs[key]["stock"])}。{html.escape(notes.get(key, ""))}{rest_note}</p>'
-                        f'<div class="opts">{options} <a href="#" class="go" data-n="{n}">次の未確認へ ↓</a></div>'
-                        f'<div class="ex">{"".join(figures)}</div></section>')
-    data.extend(fix_data)
-    auto_count = sum(1 for k in order if auto.get(k))
-    llm_count = sum(1 for k in order if auto.get(k) and auto_source.get(k) == 'llm')
-    summary = (f'{len(order)}組。うちYomiTokuと割れた組 {sum(bool(pairs[k]["yomi"]) for k in order)}、'
-               f'Stockmarkと割れた組 {sum(bool(pairs[k]["stock"]) for k in order)}。'
-               f'自動判定 {auto_count}組（うちLLM {llm_count}組、両方 {sum(1 for k in order if auto.get(k) == "both")}組）、人の選択 {len(human)}組、どちらもない {sum(1 for k in order if not auto.get(k) and k not in human)}組。'
-               f'自動修正 {sum(len(p) for _, p in fix_items)}か所・{fix_count}語（最後に並ぶ）。本文の行 {len(lines)}、YomiTokuのページ {len(yomitoku)}、Stockmarkのページ {len(stockmark)}。')
-    toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.output.resolve()), quote=True)
-    (args.output / 'index.html').write_text(PAGE.format(
-        title=html.escape(args.title), toc=toc, summary=summary, sections='\n'.join(sections_pairs + sections),
-        human=html.escape(str(args.human.resolve() if args.human else '人の選択TSV')),
-        save_path=json.dumps(shlex.quote(str(args.human.resolve() if args.human else 'human.tsv'))), pairs=json.dumps(data, ensure_ascii=False)), encoding='utf-8')
+    page = render_review(ReviewContext(args.title, args.output, args.human),
+        lines=lines, order=order, pairs=pairs, occurrences=occurrences, human=human,
+        auto=auto, auto_source=auto_source, notes=notes, fixes=fixes, fix_items=fix_items,
+        fix_sources=fix_sources, fix_verdicts=fix_verdicts, examples=examples,
+        yomitoku=yomitoku, stockmark=stockmark)
+    (args.output / 'index.html').write_text(page.html, encoding='utf-8')
+    summary = page.summary
     print(summary)
     print(f'{len(order)} pairs, {sum(len(v) for v in examples.values())} examples: {args.output / "index.html"}')
 

@@ -27,14 +27,16 @@ usage: bin/judge-ocr-disagreements.py PDF OCR_DIR YOMITOKU_DIR OUT_DIR REVIEW_DI
 """
 
 import argparse
+from bookscan.review.common import ReviewContext
+from bookscan.review.judge import render as render_review
+from bookscan.review.judge import review_group
 import csv
 import datetime
 import difflib
-import html
 import importlib.util
 import json
+import sys
 import os
-import shlex
 import re
 import unicodedata
 from collections import Counter, defaultdict
@@ -42,7 +44,9 @@ from pathlib import Path
 
 import pypdfium2
 
-from text_layer_utils import (apply_corrections, catalog_pages, clean_text, fix_brackets, fix_dashes,
+from bookscan.japanese import OLD_FORMS, LINE_SHAPED, is_katakana, script, line_shaped, neighbours
+from bookscan.tables import read_tsv, JUDGE_HUMAN as HUMAN
+from bookscan.text import (apply_corrections, catalog_pages, clean_text, fix_brackets, fix_dashes,
                               fix_variants, line_joins, load_corrections, load_glossary, load_punctuation, margin_text,
                               parse_pages)
 
@@ -71,9 +75,6 @@ SMALL = str.maketrans('ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃ
 # NDLOCR-Lite answers in the simplified form (掴) even where the page prints
 # the traditional one (摑), and lacks some of these in its character list
 # (頰, 噓, 鷗, 啞, 𠮟, 瘦); YomiToku reads them as printed.
-OLD_FORMS = dict(zip('掴噛頬嘘剥填鴎掻屏祷蝋唖叱痩撹麹鹸繍蒋醤蝉槙溌涜騨顛挟挿繋侠頚麺屡蛍渇祢迩箪',
-                     '摑嚙頰噓剝塡鷗搔屛禱蠟啞𠮟瘦攪麴鹼繡蔣醬蟬槇潑瀆驒顚挾插繫俠頸麵屢螢渴禰邇簞'))
-LINE_SHAPED = set('一「」『』[]\\|―ー-−—')
 STYLE = {'·': '・', '“': '〝', '”': '〟'}
 # With --punctuation the text layer prints the book's comma and period, so the
 # forms the two OCRs read are not asked about.
@@ -82,7 +83,6 @@ DASHES = set('―—–─‐-')
 CONTEXT = 4
 HISTORY = ['id', 'page', 'line_id', 'left', 'ndl', 'yomitoku', 'right', 'line', 'first', 'second',
            'decision', 'model', 'prompt', 'date']
-HUMAN = ['id', 'page', 'line_id', 'left', 'from', 'to', 'right', 'verdict']
 
 
 def load_module(name, path):
@@ -105,20 +105,6 @@ def norm_char(ch):
 LOOKALIKE = {'ヘ': 'へ', 'ベ': 'べ', 'ペ': 'ぺ', 'ロ': '口', 'ニ': '二', 'エ': '工', 'カ': '力', 'ハ': '八',
              'ト': '卜', 'タ': '夕'}
 SAME_SHAPE = {'ヘ', 'ベ', 'ペ'}  # identical glyphs; the others differ slightly
-
-
-def is_katakana(ch):
-    return bool(ch) and ('ァ' <= ch <= 'ヺ' or ch == 'ー')
-
-
-def script(ch):
-    if is_katakana(ch):
-        return 'カタカナ'
-    if 'ぁ' <= ch <= 'ゖ':
-        return 'ひらがな'
-    if '一' <= ch <= '鿿':
-        return '漢字'
-    return ''
 
 
 def standalone_counts(lines):
@@ -390,8 +376,9 @@ def load_lines(args, glossary):
     """NDL lines with the text rebuild-text-layer.py places before corrections and quotes."""
     recognized, overridden = {}, set()
     if args.recognized:
-        with args.recognized.open(newline='') as handle:
-            recognized = {(int(r['page']), int(r['line_id'])): r for r in csv.DictReader(handle, delimiter='\t')}
+        recognized = {(int(r['page']), int(r['line_id'])): r
+                      for r in read_tsv(args.recognized, required=('page', 'line_id', 'height', args.column),
+                                        optional=False)}
     if args.overrides:
         with args.overrides.open(newline='') as handle:
             overridden = {(int(r['page']), int(r['line_id'])) for r in csv.DictReader(handle, delimiter='\t')}
@@ -481,38 +468,6 @@ def resolve(verdict, item, text):
     return to, start, end
 
 
-def flow(lines, item):
-    # The end of the previous line | this line (hunk in bold) | the start of the next.
-    esc = html.escape
-    prev, nxt = neighbours(lines, item['index'])
-    text = item['line']
-    return (f'<span class="dim">{esc(prev[-12:])}</span>｜{esc(text[:item["start"]])}'
-            f'<b>{esc(item["ndl"])}</b>{esc(text[item["end"]:])}｜<span class="dim">{esc(nxt[:12])}</span>')
-
-
-def kinds(mine, theirs):
-    # Name the script when one character differs only in it (ヘ/へ look the same),
-    # and the form and code point of look-alike kanji (繋 U+7E4B / 繫 U+7E6B).
-    if len(mine) == len(theirs) == 1 and script(mine) != script(theirs) and script(mine):
-        return f'　（{mine}は{script(mine)}）'
-    if len(mine) == len(theirs) == 1 and script(mine) == script(theirs) == '漢字':
-        form = '旧字体' if mine in OLD_FORMS.values() else '新字体' if mine in OLD_FORMS else ''
-        return f'　（{mine}は{form + "、" if form else ""}U+{ord(mine):04X}）'
-    return ''
-
-
-def line_shaped(item):
-    return bool(set(item['ndl']) <= LINE_SHAPED and item['ndl']) or bool(set(item['yomitoku']) <= LINE_SHAPED and item['yomitoku'])
-
-
-def neighbours(lines, index):
-    # Text of the previous and next line on the same page ('' at page edges).
-    page = lines[index]['page']
-    prev = lines[index - 1]['text'] if index > 0 and lines[index - 1]['page'] == page else ''
-    nxt = lines[index + 1]['text'] if index + 1 < len(lines) and lines[index + 1]['page'] == page else ''
-    return prev, nxt
-
-
 def at_edge(text, start, end):
     # 'start' or 'end' when the hunk is within two characters of a line edge,
     # where the sentence continues on the neighbouring line.
@@ -571,150 +526,6 @@ def series_verdicts(dirs):
             if key:
                 found[key].add(row['to'])
     return found
-
-
-def read_tsv(path):
-    if not path or not path.exists():
-        return []
-    with path.open(newline='') as handle:
-        return list(csv.DictReader(handle, delimiter='\t'))
-
-
-PAGE = """<!doctype html>
-<html lang="ja"><meta charset="utf-8"><title>{title}</title>
-<style>
-body{{font:15px sans-serif;margin:1.5em;color:#222;background:#fff}}
-section{{border-top:2px solid #999;padding:.8em 0}} h2{{font-size:1.1em;margin:.2em 0}}
-.applied h2::after{{content:"（反映済み）";color:#c00}} .split h2::after{{content:"（判断が割れた・NDLのまま）";color:#a60}}
-.kept h2::after{{content:"（NDLのまま）";color:#666}}
-details.group{{border-top:3px double #999;margin-top:1.5em;padding-top:.5em}} details.group>summary{{font-size:1.15em;cursor:pointer;padding:.4em 0}}
-section.human h2::after{{content:"（確認済み）";color:#070}}
-.ex{{display:flex;gap:10px;align-items:flex-start;margin:.5em 0}} .opts label{{margin-right:1em}}
-table{{border-collapse:collapse}} td{{padding:2px 8px;border:1px solid #ccc;font-size:16px}}
-tr.now td{{background:#e3f4e3;font-weight:bold}}
-td.flow{{font-size:14px}} .dim{{color:#777}}
-.done h2{{color:#777}} #out{{position:sticky;bottom:0;background:#f4f4f4;padding:.6em;border-top:2px solid #999}}
-textarea{{width:100%;height:10em;font-family:monospace}}
-</style>
-<p><a href="{toc}">← 目次</a></p>
-<h1>{title}</h1>
-<p><b>使い方</b>: 画面下の「次の未確認」（キーは n、戻るは p）で、まだ選んでいない箇所へ移れる。原本と違う箇所だけ選び直し（「自分で書く」は、横の欄の前後を含む文字列を正しく書き直す）、見終えたところで「ここまで確認済み」を押す（それより前の未確認が「今の読みでよい」になる）。
-最後に「TSVをコピー」して保存する。確認済みの箇所は、作り直すと画面の最後に回る。</p>
-<p>NDLOCR-LiteとYomiTokuで読みが割れ、ローカルLLM（{model}）が判断した箇所。各箇所の緑の行が、いま文字層に入っている読み。<b>反映済み</b>はYomiTokuの読みに置き換えた箇所。
-原本画像と違うものだけ選び直せばよい。正しいと確かめた箇所は、その読みを選ぶと人の確認として記録される。選んだ結果は下のTSVにまとまるので、コピーして <code>{human}</code> に保存し、
-<code>judge-ocr-disagreements.py --human</code> に渡して作り直す。人の判定は常にLLMより優先する。選択はこのブラウザにだけ一時保存される。</p>
-<p>{summary}</p>
-{sections}
-<div id="out"><a href="{toc}">目次</a> <button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span><textarea id="tsv" readonly></textarea></div>
-<script>
-const ITEMS = {items};
-const KEY = 'judge-review:' + document.title;
-let saved = {{}};
-try {{ saved = JSON.parse(localStorage.getItem(KEY) || '{{}}'); }} catch (e) {{}}
-function render() {{
-  const out = ['{header}'];
-  const store = {{}};
-  ITEMS.forEach((it, i) => {{
-    const el = document.querySelector('input[name="h' + i + '"]:checked');
-    const v = el ? el.value : 'undecided';
-    const custom = document.getElementById('c' + i).value;
-    if (v !== 'undecided') store[it.id] = {{v, custom}};
-    document.getElementById('s' + i).classList.toggle('done', v !== 'undecided');
-    if (v === 'undecided') return;
-    if (v === 'custom') {{
-      // The box holds the whole snippet (context included), so replace all of it.
-      out.push([it.id, it.page, it.line_id, '', it.left + it.from + it.right, custom, '', v].join('\\t'));
-      return;
-    }}
-    const to = v === 'ndl' ? it.from : v === 'yomitoku' ? it.yomitoku : it.now;
-    out.push([it.id, it.page, it.line_id, it.left, it.from, to, it.right, v].join('\\t'));
-  }});
-  try {{ localStorage.setItem(KEY, JSON.stringify(store)); }} catch (e) {{}}
-  document.getElementById('tsv').value = out.join('\\n') + '\\n';
-  document.getElementById('status').textContent = (out.length - 1) + ' / ' + ITEMS.length + ' 件を確定';
-}}
-ITEMS.forEach((it, i) => {{
-  const s = saved[it.id] || it.human;
-  if (!s) return;
-  const el = document.querySelector('input[name="h' + i + '"][value="' + s.v + '"]');
-  if (el) el.checked = true;
-  if (s.custom) document.getElementById('c' + i).value = s.custom;
-}});
-document.addEventListener('change', render);
-document.addEventListener('change', e => {{
-  // A choice also goes to unanswered items with the same readings and context.
-  const m = e.target.name && e.target.name.match(/^h(\\d+)$/);
-  if (!m) return;
-  const i = Number(m[1]);
-  ITEMS.forEach((it, j) => {{
-    if (j === i || it.sig !== ITEMS[i].sig) return;
-    const cur = document.querySelector('input[name="h' + j + '"]:checked');
-    if (cur && cur.value !== 'undecided') return;
-    const el = document.querySelector('input[name="h' + j + '"][value="' + e.target.value + '"]');
-    if (el) {{ el.checked = true; document.getElementById('c' + j).value = document.getElementById('c' + i).value; }}
-  }});
-  render();
-}});
-const COUNT = ITEMS.length;
-const OPEN = i => {{ const el = document.querySelector('input[name="h' + i + '"]:checked'); return ITEMS[i].focus && (!el || el.value === 'undecided'); }};
-function isOpen(i) {{ return OPEN(i); }}
-function jump(from, dir) {{
-  for (let i = from + dir; i >= 0 && i < COUNT; i += dir) {{
-    if (isOpen(i)) {{ document.getElementById('s' + i).scrollIntoView({{behavior: 'smooth', block: 'start'}}); return; }}
-  }}
-  document.getElementById('status').textContent = dir > 0 ? 'この先に未確認はない' : 'この前に未確認はない';
-}}
-function current() {{
-  let at = -1;
-  for (let i = 0; i < COUNT; i++) {{
-    if (document.getElementById('s' + i).getBoundingClientRect().top <= 12) at = i; else break;
-  }}
-  return at;
-}}
-document.getElementById('next').addEventListener('click', () => jump(current(), 1));
-document.getElementById('prev').addEventListener('click', () => jump(Math.max(current(), 0), -1));
-document.querySelectorAll('a.go').forEach(a => a.addEventListener('click', e => {{ e.preventDefault(); jump(Number(a.dataset.n), 1); }}));
-document.addEventListener('keydown', e => {{
-  if (e.target.tagName === 'INPUT' && e.target.type === 'text' || e.target.tagName === 'TEXTAREA') return;
-  if (e.key === 'n') jump(current(), 1);
-  if (e.key === 'p') jump(Math.max(current(), 0), -1);
-}});
-document.addEventListener('change', e => {{
-  // After a choice, move on to the next item that still needs a look.
-  const m = e.target.name && e.target.name.match(/^[hp](\\d+)$/);
-  if (m && e.target.value !== 'undecided' && document.getElementById('advance').checked) setTimeout(() => jump(Number(m[1]), 1), 150);
-}});
-document.querySelectorAll('button.upto').forEach(b => b.addEventListener('click', () => {{
-  // Mark every unanswered item up to this one as checked with its current reading.
-  for (let i = 0; i <= Number(b.dataset.n); i++) {{
-    if (!document.querySelector('input[name="h' + i + '"]:checked') ||
-        document.querySelector('input[name="h' + i + '"]:checked').value === 'undecided') {{
-      document.querySelector('input[name="h' + i + '"][value="ok"]').checked = true;
-    }}
-  }}
-  render();
-}}));
-document.addEventListener('input', render);
-const SAVE_PATH = {save_path};
-document.getElementById('savecmd').addEventListener('click', async () => {{
-  // One click: a shell command with the TSV inside (base64, so tabs and
-  // Japanese survive the terminal paste) that writes the file.
-  const tsv = document.getElementById('tsv').value;
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(tsv)));
-  const cmd = "echo '" + b64 + "' | base64 -d > " + SAVE_PATH;
-  try {{ await navigator.clipboard.writeText(cmd); }}
-  catch (e) {{ const area = document.getElementById('tsv'); area.value = cmd; area.select(); document.execCommand('copy'); render(); }}
-  document.getElementById('status').textContent += '（保存コマンドをコピーした。端末に貼って実行）';
-}});
-document.getElementById('copy').addEventListener('click', async () => {{
-  const area = document.getElementById('tsv');
-  try {{ await navigator.clipboard.writeText(area.value); }} catch (e) {{ area.select(); document.execCommand('copy'); }}
-  document.getElementById('status').textContent += '（コピーした）';
-}});
-render();
-</script>
-</html>
-"""
 
 
 TCY_MARKER_RE = re.compile(
@@ -1246,7 +1057,7 @@ def main():
 
     # Split answers need a person; answers the LLM gave twice alike (and rule
     # decisions) are mostly right and go to a folded section; human-decided last.
-    group = lambda it: 2 if it['id'] in human else 0 if it['decision'] == 'split' else 1
+    group = lambda it: review_group(it, human)
     order = {'yomitoku': 0, 'split': 1, 'ndl': 2}
     items.sort(key=lambda it: (group(it), order[it['decision']], it['page'], it['line_id']))
     images = args.review / 'img'
@@ -1265,107 +1076,10 @@ def main():
                 picture.save(images / f'{n}-{name}.jpg', quality=85)
     document.close()
 
-    sections, data = {0: [], 1: [], 2: []}, []
-    labels = {'yomitoku': 'applied', 'split': 'split', 'ndl': 'kept'}
-    for n, item in enumerate(items):
-        verdict = human.get(item['id'])
-        data.append({'id': item['id'], 'page': item['page'], 'line_id': item['line_id'], 'left': item['left'],
-                     'from': item['ndl'], 'yomitoku': item['yomitoku'], 'right': item['right'],
-                     'now': item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl'],
-                     'human': {'v': verdict['verdict'], 'custom': item['human_snippet']} if verdict else None,
-                     'focus': group(item) == 0,
-                     'sig': '|'.join((item['left'], item['ndl'], item['yomitoku'], item['right']))})
-        esc = html.escape
-        # Prompt order: first asks A=NDL, B=YomiToku; second swaps them.
-        said = lambda answer, a, b: {'A': a, 'B': b}.get(answer, '答えなし')
-        first = said(item['first'], 'NDL', 'YomiToku')
-        second = said(item['second'], 'YomiToku', 'NDL')
-        reading = {'NDL': item['ndl'], 'YomiToku': item['yomitoku']}
-        llm = (f'1回目: {esc(reading.get(first, ""))}（{first}）／'
-               f'2回目（順序を入れ替え）: {esc(reading.get(second, ""))}（{second}）')
-        if 'first2' in item:
-            v2a = said(item['first2'], 'NDL', 'YomiToku')
-            v2b = said(item['second2'], 'YomiToku', 'NDL')
-            llm += (f'<br>第2版（前後の行つき）: {esc(reading.get(v2a, ""))}（{v2a}）／'
-                    f'{esc(reading.get(v2b, ""))}（{v2b}）')
-        if item['first'] == 'rule':
-            llm = '聞いていない（旧字体はYomiTokuを採る規則）'
-        elif item['first'] == 'rule-shape':
-            llm = '聞いていない（形が同じ文字。前後の文字と、本の中に出てくる語で決めた）'
-        elif item['first'] == 'rule-word':
-            llm = f'聞いていない（本の中の語で決めた: {esc(item.get("reason", ""))}）'
-        elif item['first'] == 'rule-start':
-            llm = '聞いていない（行頭の「を余白つき再認識が一にした。余白なしのNDLとYomiTokuは「）'
-        elif item['first'] == 'rule-crop':
-            llm = f'切り出し画像のPARSeq確率差で決定（{esc(item.get("reason", ""))}）'
-        elif item['first'] == 'review':
-            llm = '聞いていない（括弧の種類だけが違う。縦書きでは『と【が似ていて、文脈では決まらない）'
-        elif item['first'] == 'skip':
-            llm = f'聞いていない（規則でNDLのまま: {esc(item["model"][5:])}）'
-        if verdict and verdict.get('propagated') == 'word':
-            now, why = verdict['to'], '人の判定（同じ語の別の箇所か、シリーズの前の本での判定を当てた）'
-        elif verdict and verdict.get('propagated'):
-            now, why = verdict['to'], '人の判定（同じ形の箇所の判定を当てた）'
-        elif verdict:
-            now, why = verdict['to'], '人の判定'
-        elif item['first'] == 'rule':
-            now, why = item['yomitoku'], 'YomiTokuの読み。旧字体の規則'
-        elif item['first'] == 'rule-word':
-            chosen = item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl']
-            now, why = chosen, f'{"YomiToku" if item["decision"] == "yomitoku" else "NDL"}の読み。本の中の語の規則'
-        elif item['first'] == 'rule-shape':
-            chosen = item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl']
-            now, why = chosen, f'{"YomiToku" if item["decision"] == "yomitoku" else "NDL"}の読み。形が同じ文字の規則'
-        elif item['first'] == 'rule-crop':
-            chosen = item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl']
-            now, why = chosen, f'{"YomiToku" if item["decision"] == "yomitoku" else "NDL"}の読み。切り出し画像の確率差'
-        elif item['decision'] == 'yomitoku':
-            now, why = item['yomitoku'], 'YomiTokuの読み。LLMが2回とも選んだ'
-        elif item['decision'] == 'split':
-            now, why = item['ndl'], 'NDLの読み。LLMの答えが割れた（第2版の反対を含む）'
-        else:
-            now, why = item['ndl'], 'NDLの読み。LLMが2回とも選んだ'
-        current = 'yomitoku' if item['decision'] == 'yomitoku' else 'ndl'
-        mark = lambda v: '（反映中）' if v == current and not verdict else ''
-        options = ''.join(f'<label><input type="radio" name="h{n}" value="{v}">{label}</label>'
-                          for v, label in (('ndl', f'NDL「{esc(item["ndl"])}」{mark("ndl")}'),
-                                           ('yomitoku', f'YomiToku「{esc(item["yomitoku"])}」{mark("yomitoku")}'),
-                                           ('ok', '今の読みでよい'), ('custom', '自分で書く'),
-                                           ('undecided', '未確認')))
-        sections[group(item)].append(
-            f'<section id="s{n}" class="{"human" if verdict else labels[item["decision"]]}"><h2>#{n + 1} {item["page"]}ページ・行{item["line_id"]}'
-            f'{"【線・記号：6倍で表示】" if line_shaped(item) else ""}</h2>'
-            f'<table><tr class="now"><td>文字層の今の読み</td><td>{esc(item["left"])}{esc(now)}{esc(item["right"])}（{why}）</td></tr>'
-            f'<tr><td>NDL</td><td>{esc(item["left"])}<b>{esc(item["ndl"])}</b>{esc(item["right"])}{kinds(item["ndl"], item["yomitoku"])}</td></tr>'
-            f'<tr><td>YomiToku</td><td>{esc(item["left"])}<b>{esc(item["yomitoku"])}</b>{esc(item["right"])}{kinds(item["yomitoku"], item["ndl"])}</td></tr>'
-            f'<tr><td>LLM</td><td>{llm}</td></tr>'
-            f'<tr><td>前後の行</td><td class="flow">{flow(lines, item)}</td></tr></table>'
-            f'<div class="ex"><img src="img/{n}-thumb.jpg"><img src="img/{n}-line.jpg"><img src="img/{n}-zoom.jpg"></div>'
-            f'<div class="opts">{options} <input id="c{n}" size="24" value="{esc(item["left"] + item["ndl"] + item["right"])}" '
-            f'title="前後の文字も含めて、正しい文字列に書き直す"> '
-            f'<button class="upto" data-n="{n}">ここまで確認済み</button> '
-            f'<a href="#" class="go" data-n="{n}">次の未確認へ ↓</a></div></section>')
-    sure = [i for i in items if group(i) == 1]
-    page_sections = '\n'.join(sections[0])
-    if sure:
-        page_sections += (f'<details class="group"><summary>LLMが2回とも同じ答え、または規則で決めた箇所（{len(sure)}件。'
-                          f'反映 {sum(i["decision"] == "yomitoku" for i in sure)}、NDLのまま {sum(i["decision"] == "ndl" for i in sure)}）'
-                          f'— だいたい当たっているので、気になるときだけ開く</summary>\n' + '\n'.join(sections[1]) + '</details>')
-    if sections[2]:
-        page_sections += (f'<details class="group"><summary>人が判定済みの箇所（{len(sections[2])}件）</summary>\n'
-                          + '\n'.join(sections[2]) + '</details>')
-    summary = (f'確認が要るのは、LLMの答えが割れた {len(sections[0])}か所（下に並ぶ）。'
-               f'判断した{len(items)}か所: 反映 {sum(i["decision"] == "yomitoku" for i in items)}、'
-               f'割れた {sum(i["decision"] == "split" for i in items)}、NDLのまま {sum(i["decision"] == "ndl" for i in items)}。'
-               f'人の判定 {sum(1 for i in items if i["id"] in human)}。規則で除外した差分: '
-               + '、'.join(f'{k} {v}' for k, v in sorted(counts.items()) if k != 'judge'))
-    toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.review.resolve()), quote=True)
-    (args.review / 'index.html').write_text(PAGE.format(
-        title=html.escape(args.title), toc=toc, model=html.escape(args.model),
-        human=html.escape(str(args.human.resolve() if args.human else 'work/eval/作業名-judge-human.tsv')),
-        save_path=json.dumps(shlex.quote(str(args.human.resolve() if args.human else 'human.tsv'))), summary=summary,
-        sections=page_sections, items=json.dumps(data, ensure_ascii=False), header='\\t'.join(HUMAN)),
-        encoding='utf-8')
+    page = render_review(ReviewContext(args.title, args.review, args.human),
+                         items=items, human=human, lines=lines, counts=counts, model=args.model)
+    (args.review / 'index.html').write_text(page.html, encoding='utf-8')
+    summary = page.summary
     print(summary)
     unreviewed = [i for i in items if i['id'] not in human]
     print(f'{len(new_history)} hunks asked now, {len(merged)} corrections: {args.output / "corrections.tsv"}')

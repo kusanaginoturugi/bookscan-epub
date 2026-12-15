@@ -20,7 +20,7 @@ from pypdf import PdfReader
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bin/, for text_layer_utils
-from text_layer_utils import load_glossary
+from bookscan.text import load_glossary
 
 
 INTERNAL_GAP = re.compile(r'(?<=[一-龯ぁ-んァ-ヿ])[ \u3000]+(?=[一-龯ぁ-んァ-ヿ])')

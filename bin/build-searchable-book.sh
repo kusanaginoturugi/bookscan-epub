@@ -66,6 +66,14 @@ TITLE=$(awk -F'\t' -v s="$SOURCE" '$1 == s { print $2 (($3 != "") ? " - " $3 : "
 [ -n "$TITLE" ] || { echo "not in catalog: $SOURCE" >&2; exit 1; }
 
 ORIGINAL=$BOOKSCAN_PDF_DIR/$SOURCE
+SOURCE_KEY=$("$PY" -c 'import hashlib, sys
+with open(sys.argv[1], "rb") as f: print(hashlib.file_digest(f, "sha256").hexdigest())' "$ORIGINAL")
+if [ -e "$WORK/source.sha256" ] && [ "$(cat "$WORK/source.sha256")" != "$SOURCE_KEY" ]; then
+  echo "source PDF changed for $WORK; use a new SLUG to keep OCR and human decisions together" >&2
+  exit 1
+fi
+printf '%s\n' "$SOURCE_KEY" > "$WORK/source.sha256.tmp"
+mv "$WORK/source.sha256.tmp" "$WORK/source.sha256"
 SANITIZED=$WORK/sanitized.pdf
 if [ -n "${MAX_PAGES:-}" ]; then
   ORIGINAL=$WORK/original-head.pdf
@@ -108,13 +116,33 @@ free_gpu() {
 }
 free_gpu
 
+# Stage inputs, required outputs and completion policy are defined in bookscan.pipeline.
+stage_state() {
+  "$PY" "$BIN/pipeline-state.py" "$1" "$2" --work "$WORK" --bin "$BIN" \
+    --review "${REVIEW:-$DATA_ROOT/review/$(basename "$WORK")}" \
+    --text "${TEXT:-$WORK/text-unfinalized.pdf}" --final "${FINAL:-$OUT/$TITLE.pdf}" \
+    --original "$ORIGINAL" --ndl-src "$NDLOCR_SRC" --glossary "$GLOSSARY" \
+    --judge "${USE_JUDGE:-on}" --yomitoku "${USE_YOMITOKU:-on}" --stockmark "$STOCKMARK_ENABLED" \
+    --model "$LLM_MODEL" --url "$LLM_URL" --prompt "${JUDGE_PROMPT:-v1+v2}" \
+    --series "${VOCAB_FROM:-}" --title "$TITLE"
+}
+stage_needed() {
+  state=$(stage_state needed "$1") || fail "cannot inspect stage $1"
+  [ "$state" = run ]
+}
+STOCKMARK_ENABLED=on
+[ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ] || STOCKMARK_ENABLED=off
+
 echo "[$(date +%T)] prepare $TITLE"
-[ -e "$SANITIZED" ] || "$PY" "$BIN/prepare-trial-pdf.py" "$SOURCE" "$SANITIZED" \
-  --angles "$WORK/angles.tsv" "$@" > "$WORK/prepare.log"
+if stage_needed prepare; then
+  "$PY" "$BIN/prepare-trial-pdf.py" "$SOURCE" "$SANITIZED" \
+    --angles "$WORK/angles.tsv" "$@" > "$WORK/prepare.log"
+  stage_state record prepare
+fi
 PAGES=$("$PY" -c 'import sys; from pypdf import PdfReader; print(len(PdfReader(sys.argv[1]).pages))' "$SANITIZED")
 
 echo "[$(date +%T)] ocr $PAGES pages"
-if [ ! -e "$WORK/ocr.done" ]; then
+if stage_needed ocr; then
   mkdir -p "$WORK/ocr"
   "$PY" "$NDLOCR_SRC/ocr.py" --sourcepdf "$ORIGINAL" --output "$WORK/ocr" \
     --pdf-output "$WORK/original-ocr.pdf" --pdf-render-dpi 300 --device "$DEVICE" > "$WORK/ocr.log" 2>&1
@@ -124,16 +152,16 @@ if [ ! -e "$WORK/ocr.done" ]; then
   # Without a usable GPU, ocr.py only warns and falls back to the CPU.
   ! grep -q 'CUDAExecutionProvider が利用できない' "$WORK/ocr.log" ||
     { echo "OCR fell back to the CPU; see $WORK/ocr.log" >&2; exit 1; }
-  touch "$WORK/ocr.done"
+  stage_state record ocr
 fi
 
 echo "[$(date +%T)] margin re-recognition"
-if [ ! -e "$WORK/margin.done" ]; then
+if stage_needed margin; then
   rm -f "$WORK/margin.tsv"
   "$PY" "$BIN/margin-recognize.py" "$WORK/margin.tsv" --pdf "$ORIGINAL" \
     --ocr-dir "$WORK/ocr" --ocr-stem "$OCR_STEM" --device "$DEVICE" > "$WORK/margin.log" 2>&1 ||
     { echo "margin re-recognition failed; see $WORK/margin.log" >&2; exit 1; }
-  touch "$WORK/margin.done"
+  stage_state record margin
 fi
 
 TEXT=$WORK/text-unfinalized.pdf
@@ -145,9 +173,6 @@ if [ -n "$GLOSSARY" ]; then
   LOG=$WORK/rebuild-glossary.log
   FINAL="${FINAL%.pdf} 辞書補正.pdf"
 fi
-
-# Hash of file names and contents (missing files count too), for rerun checks.
-inputs_key() { for f in "$@"; do printf '%s\n' "$f"; [ ! -e "$f" ] || cat "$f"; done | sha256sum | cut -c1-16; }
 
 # Work made before the YomiToku/LLM stages has a text layer but no stages file;
 # it is left exactly as it was unless UPGRADE=1.
@@ -173,7 +198,7 @@ YOMITOKU=${YOMITOKU:-$DATA_ROOT/vendor/.venv-yomitoku/bin/yomitoku}
 JUDGE_PROMPT=${JUDGE_PROMPT:-v1+v2}
 REVIEW=$DATA_ROOT/review/$(basename "$WORK")
 
-if [ "$USE_YOMITOKU" = on ] && [ ! -e "$WORK/yomitoku.done" ]; then
+if [ "$USE_YOMITOKU" = on ] && stage_needed yomitoku; then
   echo "[$(date +%T)] yomitoku"
   [ -x "$YOMITOKU" ] || fail "YomiToku not found at $YOMITOKU (set YOMITOKU, or SKIP_YOMITOKU=1)"
   mkdir -p "$WORK/yomitoku"
@@ -181,7 +206,7 @@ if [ "$USE_YOMITOKU" = on ] && [ ! -e "$WORK/yomitoku.done" ]; then
     > "$WORK/yomitoku.log" 2>&1 || fail "YomiToku failed; see $WORK/yomitoku.log"
   FOUND=$(find "$WORK/yomitoku" -name '*_p*.json' | wc -l)
   [ "$FOUND" -eq "$PAGES" ] || fail "YomiToku wrote $FOUND/$PAGES pages; see $WORK/yomitoku.log"
-  touch "$WORK/yomitoku.done"
+  stage_state record yomitoku
 fi
 YOMI_ARGS=
 [ "$USE_YOMITOKU" = off ] || YOMI_ARGS="--yomitoku-dir $WORK/yomitoku"
@@ -191,20 +216,35 @@ YOMI_ARGS=
 STOCKMARK_URL=${STOCKMARK_URL:-http://127.0.0.1:8000/v1}
 STOCK_ARGS=
 if [ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ]; then
-  if [ ! -e "$WORK/stockmark.done" ]; then
+  if stage_needed stockmark; then
     echo "[$(date +%T)] stockmark"
     # With no server running, start one here and stop it after reading: it
     # and the local LLM do not fit on a 12GB card together.
-    STARTED=
     if ! curl -sf -m 10 "$STOCKMARK_URL/models" > /dev/null; then
+      # Arm cleanup before startup: readiness failure may leave a container up.
+      STOCKMARK_OWNER_FILE=$WORK/stockmark-owner.tmp
+      export STOCKMARK_OWNER_FILE
+      rm -f "$STOCKMARK_OWNER_FILE"
+      cleanup_stockmark() {
+        if [ -s "$STOCKMARK_OWNER_FILE" ]; then
+          "$BIN/stockmark-server.sh" stop "$(cat "$STOCKMARK_OWNER_FILE")"
+          rm -f "$STOCKMARK_OWNER_FILE"
+        fi
+      }
+      trap cleanup_stockmark EXIT
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
       "$BIN/stockmark-server.sh" > "$WORK/stockmark.log" 2>&1 ||
         fail "no Stockmark-OCR server at $STOCKMARK_URL and bin/stockmark-server.sh failed (set STOCKMARK_URL, or SKIP_STOCKMARK=1)"
-      STARTED=1
+      STOCKMARK_STARTED=1
     fi
     "$PY" "$BIN/stockmark-read.py" "$ORIGINAL" "$WORK/stockmark" --url "$STOCKMARK_URL/chat/completions" \
       >> "$WORK/stockmark.log" 2>&1 || fail "Stockmark-OCR failed; see $WORK/stockmark.log"
-    [ -z "$STARTED" ] || "$BIN/stockmark-server.sh" stop
-    touch "$WORK/stockmark.done"
+    if [ -n "${STOCKMARK_STARTED:-}" ]; then
+      cleanup_stockmark
+      trap - EXIT INT TERM
+    fi
+    stage_state record stockmark
   fi
   STOCK_ARGS="--stockmark-dir $WORK/stockmark"
 fi
@@ -220,9 +260,7 @@ if [ -z "$GLOSSARY" ]; then
   VOICING_LLM=
   [ "$USE_JUDGE" = off ] ||
     VOICING_LLM="--llm-url $LLM_URL/chat/completions --llm-model $LLM_MODEL --llm-history $WORK/voicing-llm.tsv"
-  KEY=$(inputs_key "$WORK/voicing-human.tsv" "$WORK/margin.tsv" "$WORK/stages" "$WORK/skip-pages.txt")skip-catalog,line-joins,reread-all,fix-review,save-path,fix-group,save-cmd,chains,machine,margins,both-places,weak-sum,joined,joined-decided,joined-page,llm,stockmark-hira$STOCK_ARGS$VOICING_LLM
-  if [ ! -e "$VOICING_GLOSSARY" ] || [ ! -e "$WORK/machine/voicing-glossary.tsv" ] ||
-     [ "$(cat "$WORK/voicing.key" 2>/dev/null)" != "$KEY" ]; then
+  if stage_needed voicing; then
     echo "[$(date +%T)] voicing"
     [ -z "$VOICING_LLM" ] || curl -sf -m 10 "$LLM_URL/models" > /dev/null ||
       fail "no LLM server at $LLM_URL (start llama-server, set LLM_URL, or SKIP_JUDGE=1)"
@@ -233,7 +271,7 @@ if [ -z "$GLOSSARY" ]; then
       --corrections-out "$WORK/voicing-corrections.tsv" --machine-out "$WORK/machine" \
       --title "$TITLE 濁点・半濁点レビュー" > "$WORK/voicing.log" 2>&1 ||
       fail "voicing step failed; see $WORK/voicing.log"
-    echo "$KEY" > "$WORK/voicing.key"
+    stage_state record voicing
   fi
   grep -E '^[0-9]+組|^corrections:|^warning:|^Stockmark' "$WORK/voicing.log" || true
 fi
@@ -256,10 +294,8 @@ fi
 VOCAB_ARGS=
 [ ! -e "$WORK/vocabulary.tsv" ] || VOCAB_ARGS="--vocabulary $WORK/vocabulary.tsv"
 # Verdicts a person made inside katakana words of the earlier books apply here too.
-SERIES_HUMAN=
 for slug in $(echo "${VOCAB_FROM:-}" | tr ',' ' '); do
   VOCAB_ARGS="$VOCAB_ARGS --series $DATA_ROOT/work/searchable/$slug"
-  SERIES_HUMAN="$SERIES_HUMAN $DATA_ROOT/work/searchable/$slug/judge-human.tsv"
 done
 WORD_ARGS=
 [ ! -e "$WORK/voicing-corrections.tsv" ] || [ -n "$GLOSSARY" ] || WORD_ARGS="--word-corrections $WORK/voicing-corrections.tsv"
@@ -268,14 +304,11 @@ WORD_ARGS=
 CORRECTIONS=
 if [ "$USE_JUDGE" = on ] && [ -z "$GLOSSARY" ]; then
   CORRECTIONS=$WORK/judge/corrections.tsv
-  # Rule versions: a new rule reruns both judge steps.
-  JUDGE_RULES=skip-catalog,line-joins,joined-voicing,lookalike,propagate,book-word,save-path,paired-bracket,edge-v1,bracket-swap,forms2,bracket-marks,save-cmd,word-verdicts,book-ratio,book-ratio-rev,start-bracket,diacritic-margin,missing-marks,crop-split,crop-bracket2,margin-outlier,book-ratio-twice,margin-outlier-overlap,margin-outlier-unpaired,tcy-marker
   OVR_ARGS=
   [ ! -e "$WORK/overrides.tsv" ] || OVR_ARGS="--overrides $WORK/overrides.tsv"
   PUNCT_ARGS=
   [ ! -e "$WORK/punctuation.txt" ] || PUNCT_ARGS="--punctuation $WORK/punctuation.txt"
-  KEY=$(inputs_key "$VOICING_GLOSSARY" "$WORK/voicing-corrections.tsv" "$WORK/vocabulary.tsv" "$WORK/judge-human.tsv" "$WORK/overrides.tsv" "$WORK/margin.tsv" "$WORK/stages" "$WORK/skip-pages.txt" "$WORK/punctuation.txt" $SERIES_HUMAN)$JUDGE_RULES
-  if [ ! -e "$CORRECTIONS" ] || [ "$(cat "$WORK/judge.key" 2>/dev/null)" != "$KEY$LLM_MODEL$JUDGE_PROMPT" ]; then
+  if stage_needed judge; then
     echo "[$(date +%T)] judge"
     curl -sf -m 10 "$LLM_URL/models" > /dev/null ||
       fail "no LLM server at $LLM_URL (start llama-server, set LLM_URL, or SKIP_JUDGE=1)"
@@ -287,7 +320,7 @@ if [ "$USE_JUDGE" = on ] && [ -z "$GLOSSARY" ]; then
       --url "$LLM_URL/chat/completions" --model "$LLM_MODEL" --prompt "$JUDGE_PROMPT" \
       --title "$TITLE LLM判断のレビュー" \
       > "$WORK/judge.log" 2>&1 || fail "judge step failed; see $WORK/judge.log"
-    echo "$KEY$LLM_MODEL$JUDGE_PROMPT" > "$WORK/judge.key"
+    stage_state record judge
   fi
   grep -E '^unreviewed' "$WORK/judge.log" || true
 fi
@@ -299,26 +332,20 @@ set -- --glossary "$VOICING_GLOSSARY" --fix-variants
 [ ! -e "$WORK/char-map.tsv" ] || set -- "$@" --char-map "$WORK/char-map.tsv"
 [ ! -e "$WORK/punctuation.txt" ] || set -- "$@" --punctuation "$WORK/punctuation.txt"
 [ ! -e "$WORK/overrides.tsv" ] || set -- "$@" --overrides "$WORK/overrides.tsv"
-KEY=$(inputs_key "$VOICING_GLOSSARY" ${WORD_ARGS:+"$WORK/voicing-corrections.tsv"} ${CORRECTIONS:+"$CORRECTIONS"} "$WORK/char-map.tsv" "$WORK/punctuation.txt" "$WORK/overrides.tsv" "$WORK/margin.tsv" "$WORK/angles.tsv" "$SANITIZED")line-joins,dump-lines,quotes-pair2
 echo "[$(date +%T)] text layer"
-if [ ! -e "$TEXT" ] || [ "$(cat "$WORK/text.key" 2>/dev/null)" != "$KEY" ]; then
+if stage_needed text; then
   [ ! -e "$TEXT" ] || mv -f "$TEXT" "$TEXT.prev"
   "$PY" "$BIN/rebuild-text-layer.py" "$SANITIZED" "$WORK/ocr" "$TEXT" \
     --ocr-stem "$OCR_STEM" --recognized "$WORK/margin.tsv" --column margin30 \
     --min-height 400 --fix-dashes --fix-brackets --angles "$WORK/angles.tsv" \
     --dump-lines "$WORK/lines.tsv" "$@" > "$LOG"
   cat "$LOG"
-  echo "$KEY" > "$WORK/text.key"
+  stage_state record text
 fi
 
-if [ -e "$FINAL" ] && [ "$(cat "$WORK/final.key" 2>/dev/null)" != "$KEY" ]; then
-  # Overwrite: the work dir and the commit history are the record.
-  rm -f "$FINAL"
-  echo "[$(date +%T)] previous final replaced"
-fi
-if [ ! -e "$FINAL" ]; then
-  "$PY" "$BIN/finalize-trial-pdf.py" "$SANITIZED" "$TEXT" "$FINAL" --catalog-source "$SOURCE"
-  echo "$KEY" > "$WORK/final.key"
+if stage_needed final; then
+  "$PY" "$BIN/finalize-trial-pdf.py" "$SANITIZED" "$TEXT" "$FINAL" --catalog-source "$SOURCE" --replace
+  stage_state record final
 fi
 # Machine processing only: the voicing step's choices without the person's,
 # the judge without verdicts (its LLM answers come from the same history) and
@@ -329,8 +356,7 @@ M=$WORK/machine
 if [ -z "$GLOSSARY" ] && [ -e "$M/voicing-glossary.tsv" ]; then
   set -- --glossary "$M/voicing-glossary.tsv" --fix-variants --word-corrections "$M/voicing-corrections.tsv"
   if [ "$USE_JUDGE" = on ]; then
-    KEY=$(inputs_key "$M/voicing-glossary.tsv" "$M/voicing-corrections.tsv" "$WORK/margin.tsv" "$WORK/stages")$LLM_MODEL$JUDGE_PROMPT$JUDGE_RULES
-    if [ ! -e "$M/judge/corrections.tsv" ] || [ "$(cat "$M/judge.key" 2>/dev/null)" != "$KEY" ]; then
+    if stage_needed machine-judge; then
       echo "[$(date +%T)] judge (machine only)"
       "$PY" "$BIN/judge-ocr-disagreements.py" "$ORIGINAL" "$WORK/ocr" "$WORK/yomitoku" "$M/judge" "$M/judge-review" \
         --ocr-stem "$OCR_STEM" --recognized "$WORK/margin.tsv" --glossary "$M/voicing-glossary.tsv" \
@@ -339,12 +365,11 @@ if [ -z "$GLOSSARY" ] && [ -e "$M/voicing-glossary.tsv" ]; then
         --tcy-markers "$WORK/judge/tcy-markers.tsv" \
         --no-review --url "$LLM_URL/chat/completions" --model "$LLM_MODEL" --prompt "$JUDGE_PROMPT" \
         > "$M/judge.log" 2>&1 || fail "machine-only judge failed; see $M/judge.log"
-      echo "$KEY" > "$M/judge.key"
+      stage_state record machine-judge
     fi
     set -- "$@" --corrections "$M/judge/corrections.tsv"
   fi
-  KEY=$(inputs_key "$M/voicing-glossary.tsv" "$M/voicing-corrections.tsv" "$M/judge/corrections.tsv" "$WORK/margin.tsv" "$WORK/angles.tsv")dump-lines,quotes-pair2
-  if [ ! -e "$M/lines.tsv" ] || [ "$(cat "$M/text.key" 2>/dev/null)" != "$KEY" ]; then
+  if stage_needed machine-text; then
     echo "[$(date +%T)] text layer (machine only)"
     rm -f "$M/text.pdf"
     "$PY" "$BIN/rebuild-text-layer.py" "$SANITIZED" "$WORK/ocr" "$M/text.pdf" \
@@ -352,7 +377,7 @@ if [ -z "$GLOSSARY" ] && [ -e "$M/voicing-glossary.tsv" ]; then
       --min-height 400 --fix-dashes --fix-brackets --angles "$WORK/angles.tsv" \
       --dump-lines "$M/lines.tsv" "$@" > "$M/text.log" || fail "machine-only text layer failed; see $M/text.log"
     rm -f "$M/text.pdf"
-    echo "$KEY" > "$M/text.key"
+    stage_state record machine-text
   fi
 fi
 
@@ -360,8 +385,7 @@ fi
 # the page is redrawn when the text changes. A saved WORK/proofread-human.tsv
 # is scored for every stage, with and without human input.
 PROOF=$REVIEW-proofread
-KEY=$(inputs_key "$WORK/lines.tsv" "$WORK/proofread-human.tsv" "$M/lines.tsv")proofread,low-margin,low-margin-cascade
-if [ -z "$GLOSSARY" ] && { [ ! -e "$PROOF/index.html" ] || [ "$(cat "$WORK/proofread.key" 2>/dev/null)" != "$KEY" ]; }; then
+if [ -z "$GLOSSARY" ] && stage_needed proofread; then
   echo "[$(date +%T)] proofreading sample"
   set -- --human "$WORK/proofread-human.tsv" --ocr-dir "$WORK/ocr" --ocr-stem "$OCR_STEM"
   [ ! -e "$WORK/skip-pages.txt" ] || set -- "$@" --skip-pages "$(tr -d ' \n' < "$WORK/skip-pages.txt")"
@@ -374,7 +398,7 @@ if [ -z "$GLOSSARY" ] && { [ ! -e "$PROOF/index.html" ] || [ "$(cat "$WORK/proof
     "$PY" "$BIN/build-proofread-sample.py" "$ORIGINAL" "$WORK/lines.tsv" "$WORK/yomitoku" "$PROOF" "$@" \
       --score $MACHINE_ARGS > "$WORK/proofread-score.txt" 2>&1 || fail "scoring failed; see $WORK/proofread-score.txt"
   fi
-  echo "$KEY" > "$WORK/proofread.key"
+  stage_state record proofread
 fi
 [ ! -e "$WORK/proofread-score.txt" ] || sed -n '1,/^$/p' "$WORK/proofread-score.txt" | sed '/^$/d'
 [ -n "$GLOSSARY" ] || echo "review: $REVIEW-voicing/index.html -> save as $WORK/voicing-human.tsv"

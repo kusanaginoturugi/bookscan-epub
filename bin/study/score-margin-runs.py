@@ -19,7 +19,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # bin/, for text_layer_utils
-from text_layer_utils import fix_brackets, fix_dashes, fix_quotes
+from bookscan.text import fix_brackets, fix_dashes, fix_quotes
 
 WS = re.compile(r'\s+')
 

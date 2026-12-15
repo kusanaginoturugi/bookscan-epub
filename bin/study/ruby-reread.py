@@ -27,7 +27,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby  # noqa: E402
+from bookscan.text import normalize_ruby  # noqa: E402
 
 
 def load(name, path):

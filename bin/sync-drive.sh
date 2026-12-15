@@ -18,13 +18,21 @@ set -eu
 cd "$(dirname "$0")/.."
 REMOTE=${BOOKSCAN_DRIVE:-gdrive:bookscan-epub}
 WORK_DIRS='searchable epub eval judge judge-bench format-triage'
+PY=${SYNC_PYTHON:-python3}
 
 case ${1:-} in
   pull|push) WAY=$1; shift ;;
   *) echo "usage: $0 pull|push [rclone options]" >&2; exit 2 ;;
 esac
 DRY=
+STAGED=
 for a in "$@"; do case $a in -n|--dry-run) DRY=1 ;; esac; done
+
+remote_exists() {
+  rc=0; err=$(rclone lsf --max-depth 1 "$1" 2>&1 > /dev/null) || rc=$?
+  [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || { printf '%s\n' "$err" >&2; exit "$rc"; }
+  [ "$rc" -eq 0 ]
+}
 
 copy() {  # copy DIR [rclone options]
   d=$1; shift
@@ -32,9 +40,7 @@ copy() {  # copy DIR [rclone options]
   if [ "$WAY" = pull ]; then
     # Skip a dir Drive does not have yet (rclone exit 3); stop on any other error,
     # such as no network or an expired login, so a stale copy is never pushed.
-    rc=0; err=$(rclone lsf --max-depth 1 "$src" 2>&1 > /dev/null) || rc=$?
-    [ "$rc" -eq 0 ] || [ "$rc" -eq 3 ] || { printf '%s\n' "$err" >&2; exit "$rc"; }
-    [ "$rc" -eq 0 ] || return 0
+    remote_exists "$src" || return 0
   else
     [ -d "$src" ] || return 0
   fi
@@ -57,9 +63,7 @@ pack() {
   done
 }
 
-# Unpack archives of books not OCRed here. A dir that exists is kept even if the
-# archive differs (the text layer here was made from it); remove it to take the
-# archive.
+# Existing directories have already been checked against the incoming archives.
 unpack() {
   for w in work/searchable/*/; do
     for s in ocr yomitoku; do
@@ -75,10 +79,36 @@ unpack() {
   done
 }
 
-[ "$WAY" = pull ] || pack
+if [ "$WAY" = pull ] && [ -z "$DRY" ]; then
+  # Stage only archives. A conflict must stop before lines.tsv, keys or done
+  # markers are copied; otherwise a build could combine two OCR generations.
+  "$PY" bin/ocr-archive.py work/searchable work/searchable
+  if remote_exists "$REMOTE/work/searchable"; then
+    STAGED=$(mktemp -d)
+    trap 'rm -rf "$STAGED"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    echo "[$(date +%T)] check incoming OCR archives"
+    rclone copy --stats 0 --include '/*/ocr.tar.gz' --include '/*/yomitoku.tar.gz' \
+      "$REMOTE/work/searchable" "$STAGED" "$@"
+    "$PY" bin/ocr-archive.py work/searchable "$STAGED"
+    # Install exactly the checked archives, then exclude them from the metadata
+    # transfer so it cannot fetch a different generation a second time.
+    rclone copy --update --stats 0 "$STAGED" work/searchable
+  fi
+elif [ "$WAY" = push ]; then
+  pack
+  [ -n "$DRY" ] || "$PY" bin/ocr-archive.py work/searchable work/searchable
+fi
 for d in $WORK_DIRS; do
-  copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
-    --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' --exclude '*.tmp' "$@"
+  if [ "$d" = searchable ] && [ -n "${STAGED:-}" ]; then
+    copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
+      --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' \
+      --exclude '*.tmp' --exclude '/*/ocr.tar.gz' --exclude '/*/yomitoku.tar.gz' "$@"
+  else
+    copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
+      --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' --exclude '*.tmp' "$@"
+  fi
 done
 copy output "$@"
 [ -z "${REVIEW:-}" ] || copy review "$@"

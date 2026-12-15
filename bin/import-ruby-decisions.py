@@ -21,19 +21,13 @@ usage: import-ruby-decisions.py work/epub/SLUG
 """
 
 import argparse
-import csv
 import sys
 from pathlib import Path
 
-COLS = ['source', 'src_id', 'choice', 'page', 'line_id', 'char_pos', 'mbase', 'base', 'ruby', 'tail']
+from bookscan.tables import read_tsv, write_tsv, RUBY_ALIGNED, RUBY_DECISIONS
+
+COLS = RUBY_DECISIONS
 CHOICE = {'fix': 'set', 'custom': 'set', 'drop': 'drop', 'ok': 'confirm', 'keep': 'confirm'}
-
-
-def load_tsv(path):
-    if not path.exists():
-        return []
-    with path.open(newline='') as f:
-        return list(csv.DictReader(f, delimiter='\t'))
 
 
 def signature(d):
@@ -45,15 +39,19 @@ def main():
     parser.add_argument('epub_dir', type=Path, help='work/epub/SLUG')
     args = parser.parse_args()
 
-    rows = {r['id']: r for r in load_tsv(args.epub_dir / 'ruby-aligned.tsv')}
-    if not rows:
-        sys.exit(f'missing {args.epub_dir / "ruby-aligned.tsv"}')
+    aligned = args.epub_dir / 'ruby-aligned.tsv'
+    if not aligned.is_file():
+        sys.exit(f'missing {aligned}')
+    try:
+        rows = {r['id']: r for r in read_tsv(aligned, required=RUBY_ALIGNED, optional=False)}
+    except ValueError as error:
+        sys.exit(str(error))
     path = args.epub_dir / 'ruby-decisions.tsv'
-    old = {(d['source'], d['src_id']): d for d in load_tsv(path)}
+    old = {(d['source'], d['src_id']): d for d in read_tsv(path, required=COLS)}
 
     out, kept, added, orphans = [], 0, 0, []
     for source, name in (('human', 'ruby-human.tsv'), ('model', 'ruby-claude.tsv')):
-        latest = {h['id']: h for h in load_tsv(args.epub_dir / name)}   # a later row wins
+        latest = {h['id']: h for h in read_tsv(args.epub_dir / name, required=('id', 'choice'))}   # a later row wins
         for h in latest.values():
             choice = CHOICE.get(h.get('choice', ''))
             if not choice:
@@ -80,10 +78,7 @@ def main():
             out.append(d)
             added += 1
 
-    with path.open('w', newline='') as f:
-        w = csv.DictWriter(f, COLS, delimiter='\t', lineterminator='\n', extrasaction='ignore')
-        w.writeheader()
-        w.writerows(out)
+    write_tsv(path, COLS, out)
     print(f'{path}: {len(out)} decisions ({kept} kept, {added} placed now)')
     if orphans:
         print(f'warning: {len(orphans)} decision(s) on blocks not in ruby-aligned.tsv:')

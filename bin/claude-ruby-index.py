@@ -34,7 +34,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby, ruby_script  # noqa: E402
+from bookscan.text import normalize_ruby, ruby_script  # noqa: E402
 
 PROMPT = """日本語の縦書きの本をスキャンして、OCRと辞書でルビ（振り仮名）を付けた。その検算をしてほしい。
 {tasks} の各行（1問）について、image（ルビのあたりの切り抜き。赤い枠が調べるルビの塊）を必ず Read で開いて見て、印刷されているとおりの「親文字」と「ルビ」を答えて。

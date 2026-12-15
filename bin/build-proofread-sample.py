@@ -11,15 +11,15 @@ The stages come from rebuild-text-layer.py --dump-lines (work/searchable/SLUG/li
 """
 
 import argparse
+from bookscan.review.common import ReviewContext
+from bookscan.review.proofread import render as render_review
 import csv
 import difflib
-import html
 import importlib.util
 import json
 import os
 import random
 import re
-import shlex
 import statistics
 import sys
 from pathlib import Path
@@ -28,11 +28,13 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from text_layer_utils import catalog_pages, parse_pages  # noqa: E402
+from bookscan.tables import read_tsv
+from bookscan.text import catalog_pages, parse_pages  # noqa: E402
 
 STAGES = [('raw', 'NDLの生の読み'), ('margin', 'NDL（余白つき再認識）'), ('yomitoku', 'YomiToku'),
           ('rules', '規則で補正'), ('judged', '判断モデル・人の判定'), ('final', '完成（引用符の組み直しなど）')]
-FONT = 22  # px per character in the page; line images are scaled to the same pitch
+from bookscan.review.proofread import FONT
+from bookscan.text import bare
 
 
 def load_module(name, path):
@@ -40,22 +42,6 @@ def load_module(name, path):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-WIDTH = {code: code - 0xFEE0 for code in range(0xFF01, 0xFF5F)}
-
-
-def bare(text):
-    # Spaces are not counted, and full-width ASCII (？, Ａ) counts as half-width:
-    # the width is a mechanical choice for the ePub stage, not an OCR error.
-    return re.sub(r'\s', '', text).translate(WIDTH)
-
-
-def read_tsv(path):
-    if not path or not path.exists():
-        return []
-    with path.open(newline='') as handle:
-        return list(csv.DictReader(handle, delimiter='\t'))
 
 
 def distance(a, b):
@@ -66,31 +52,6 @@ def distance(a, b):
             current.append(min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + (x != y)))
         previous = current
     return previous[-1]
-
-
-def marked(text, against, cls, low_map=None):
-    # Characters of text that differ from against, wrapped for highlighting;
-    # optional low_map ({index: (alt_char, margin)}) underlines low-confidence chars.
-    diff_pos = set()
-    for op, i1, i2, _, _ in difflib.SequenceMatcher(None, text, against, autojunk=False).get_opcodes():
-        if op != 'equal':
-            diff_pos.update(range(i1, i2))
-    out = []
-    for i, ch in enumerate(text):
-        esc = html.escape(ch)
-        classes = []
-        title = ''
-        if i in diff_pos:
-            classes.append(cls)
-        if low_map and i in low_map:
-            alt, margin = low_map[i]
-            classes.append('low')
-            title = f' title="認識モデルが迷った字（次候補: {html.escape(alt)}, 差 {margin:.2f}）"'
-        if classes:
-            out.append(f'<span class="{" ".join(classes)}"{title}>{esc}</span>')
-        else:
-            out.append(esc)
-    return ''.join(out)
 
 
 def low_margin_positions(pdf_path, ocr_dir, ocr_stem, picked, threshold=1.0):
@@ -238,36 +199,8 @@ def build(args):
 
     low_maps = low_margin_positions(args.pdf, args.ocr_dir, args.ocr_stem, picked)
     human = {r['id']: r for r in read_tsv(args.human)}
-    items, sections = [], []
-    for n, row in enumerate(picked):
-        final = bare(row['final'])
-        candidates = {}
-        for stage, _ in (('final', 0), ('yomitoku', 0), ('margin', 0), ('raw', 0)):
-            text = bare(row[stage])
-            if text:
-                candidates.setdefault(text, []).append(stage)
-        columns = []
-        for k, (text, sources) in enumerate(candidates.items()):
-            body = (marked(text, bare(row['raw']), 'chg', low_maps.get(row['id']))
-                    if k == 0 else marked(text, final, 'diff'))
-            columns.append(f'<button class="cand" data-n="{n}" data-k="{k}"><span class="v">{body}</span></button>')
-        items.append({'id': row['id'], 'page': int(row['page']), 'line_id': int(row['line_id']),
-                      'cands': [[t, ','.join(s)] for t, s in candidates.items()],
-                      'human': human.get(row['id'], {}).get('truth'),
-                      'skip': human.get(row['id'], {}).get('choice') == 'skip'})
-        sections.append(
-            f'<section id="s{n}"><div class="head"><b>#{n + 1}</b><br>{row["page"]}ページ<br>行{row["line_id"]}'
-            f'<br><span class="state" id="st{n}"></span></div>'
-            f'<img class="line" src="img/{n}.jpg" alt="原本の行">{"".join(columns)}'
-            f'<div class="more"><button class="other" data-n="{n}">どれも違う（書く）</button>'
-            f'<input class="custom" id="c{n}" value="{html.escape(final)}" hidden>'
-            f'<button class="skip" data-n="{n}">除外（行の切り出しが変・読めない）</button></div></section>')
-    save_path = json.dumps(shlex.quote(str(args.human.resolve() if args.human else 'proofread-human.tsv')))
-    toc = html.escape(os.path.relpath(Path(__file__).resolve().parents[1] / 'artifacts.html', args.output.resolve()), quote=True)
-    page = PAGE.format(title=html.escape(args.title), toc=toc, count=len(picked), eligible=eligible, seed=args.seed,
-                       human=html.escape(str(args.human.resolve() if args.human else 'proofread-human.tsv')),
-                       sections='\n'.join(sections), items=json.dumps(items, ensure_ascii=False),
-                       save_path=save_path, font=FONT)
+    page = render_review(ReviewContext(args.title, args.output, args.human),
+                         picked=picked, eligible=eligible, seed=args.seed, human=human, low_maps=low_maps)
     (args.output / 'index.html').write_text(page, encoding='utf-8')
     print(f'{len(picked)} lines sampled from {eligible} body lines (seed {args.seed}); '
           f'review: {(args.output / "index.html").resolve()} -> save as {args.human}')
@@ -312,115 +245,6 @@ def score(args):
             print(f'\nlines {label} still gets wrong:')
             for i in wrong:
                 print(f'  {i}\t{bare(texts[i])}\n  {"":{len(i)}}\t{truth[i]}')
-
-
-PAGE = """<!doctype html>
-<html lang="ja"><meta charset="utf-8"><title>{title}</title>
-<style>
-body{{font:15px sans-serif;margin:1.5em;color:#222;background:#fff;padding-bottom:6em}}
-section{{display:flex;gap:10px;align-items:flex-start;border-top:2px solid #999;padding:.8em 0}}
-.head{{width:7em;flex:none}} img.line{{border:1px solid #bbb;flex:none}}
-.cand{{writing-mode:vertical-rl;font:{font}px/1 "Noto Serif CJK JP","Noto Serif JP",serif;padding:4px 6px;
-  background:#fff;border:2px solid #ccc;border-radius:6px;cursor:pointer;flex:none;text-align:start}}
-.cand:hover{{border-color:#36c}} .cand.on{{border-color:#1a7f37;background:#e6f4ea}}
-.diff{{color:#c00;background:#fde2e2}} .chg{{background:#dbe9ff}} .low{{text-decoration:underline dotted #d97706 2px;text-underline-offset:3px}}
-.more{{display:flex;flex-direction:column;gap:.5em}} .more input{{font-size:{font}px;width:24em}}
-.on.other,.on.skip{{background:#e6f4ea;border-color:#1a7f37}}
-section.done .head{{color:#1a7f37}} section.skipped .head{{color:#999}}
-#out{{position:fixed;left:0;right:0;bottom:0;background:#f4f4f4;padding:.6em 1.5em;border-top:2px solid #999}}
-#tsv{{display:none}}
-</style>
-<p><a href="{toc}">← 目次</a></p>
-<h1>{title}</h1>
-<p>本文から無作為に選んだ{count}行（本文の行 {eligible} から、乱数の種 {seed}）。左が原本の行の画像で、右に読みの候補を縦書きで並べた（文字の大きさを画像にそろえてある）。
-<b>原本と1字残らず同じ候補をクリック</b>すると、次の行へ進む。<span class="chg">青</span>は完成版がNDLの生の読みから直した字、<span class="diff">赤</span>はほかの候補が完成版と違う字、<span class="low">橙の点線</span>は認識モデルが迷った字（見落とし注意。マウスを乗せると次候補が出る）。
-どれも違えば「どれも違う」で正しい行を書く（Enterで確定）。行の切り出しがおかしいときは「除外」。ルビ、空白、行をまたぐ語は気にしなくていい（空白は数えない）。</p>
-<p>終わったら下の「保存コマンドをコピー」を押して端末に貼る（{human} に保存される）。選択はこのブラウザにも一時保存される。キー: n で次の未確認、p で前。</p>
-{sections}
-<div id="out"><a href="{toc}">目次</a>　<b id="progress"></b>　<button id="next">次の未確認へ ↓</button>
-<button id="savecmd">保存コマンドをコピー</button> <button id="copy">TSVだけコピー</button> <span id="status"></span>
-<textarea id="tsv"></textarea></div>
-<script>
-const ITEMS = {items};
-const SAVE_PATH = {save_path};
-const KEY = 'proofread:' + document.title;
-let state = {{}};
-try {{ state = JSON.parse(localStorage.getItem(KEY) || '{{}}'); }} catch (e) {{}}
-ITEMS.forEach((it, n) => {{
-  if (state[n] === undefined && it.skip) state[n] = {{choice: 'skip', truth: ''}};
-  else if (state[n] === undefined && it.human != null) {{
-    const k = it.cands.findIndex(c => c[0] === it.human);
-    state[n] = k >= 0 ? {{choice: it.cands[k][1], truth: it.human, k}} : {{choice: 'custom', truth: it.human}};
-  }}
-}});
-function save() {{ try {{ localStorage.setItem(KEY, JSON.stringify(state)); }} catch (e) {{}} }}
-function render() {{
-  let done = 0;
-  ITEMS.forEach((it, n) => {{
-    const s = state[n], sec = document.getElementById('s' + n);
-    sec.querySelectorAll('.cand').forEach(b => b.classList.toggle('on', !!s && s.k === +b.dataset.k));
-    sec.querySelector('.other').classList.toggle('on', !!s && s.choice === 'custom');
-    sec.querySelector('.skip').classList.toggle('on', !!s && s.choice === 'skip');
-    const input = document.getElementById('c' + n);
-    input.hidden = !(s && s.choice === 'custom');
-    if (s && s.choice === 'custom' && document.activeElement !== input) input.value = s.truth;
-    sec.classList.toggle('done', !!s && s.choice !== 'skip');
-    sec.classList.toggle('skipped', !!s && s.choice === 'skip');
-    document.getElementById('st' + n).textContent = !s ? '' : s.choice === 'skip' ? '除外' : '済み';
-    if (s) done++;
-  }});
-  document.getElementById('progress').textContent = `${{done}} / ${{ITEMS.length}} 行`;
-  const rows = ['id\\tpage\\tline_id\\tchoice\\ttruth'];
-  ITEMS.forEach((it, n) => {{ const s = state[n]; if (s) rows.push([it.id, it.page, it.line_id, s.choice, s.truth].join('\\t')); }});
-  document.getElementById('tsv').value = rows.join('\\n') + '\\n';
-}}
-function next(from, dir = 1) {{
-  for (let i = from + dir; i >= 0 && i < ITEMS.length; i += dir)
-    if (!state[i]) {{ document.getElementById('s' + i).scrollIntoView({{block: 'start'}}); return i; }}
-  return from;
-}}
-let current = -1;
-document.addEventListener('click', e => {{
-  const b = e.target.closest('button');
-  if (!b || b.dataset.n === undefined) return;
-  const n = +b.dataset.n; current = n;
-  if (b.classList.contains('cand')) {{
-    const c = ITEMS[n].cands[+b.dataset.k];
-    state[n] = {{choice: c[1], truth: c[0], k: +b.dataset.k}}; save(); render(); next(n);
-  }} else if (b.classList.contains('skip')) {{
-    state[n] = {{choice: 'skip', truth: ''}}; save(); render(); next(n);
-  }} else if (b.classList.contains('other')) {{
-    const input = document.getElementById('c' + n);
-    state[n] = {{choice: 'custom', truth: input.value.replace(/\\s/g, '')}}; save(); render();
-    input.hidden = false; input.focus();
-  }}
-}});
-document.querySelectorAll('.custom').forEach(input => {{
-  const n = +input.id.slice(1);
-  input.addEventListener('input', () => {{ state[n] = {{choice: 'custom', truth: input.value.replace(/\\s/g, '')}}; save(); render(); }});
-  input.addEventListener('keydown', e => {{ if (e.key === 'Enter') {{ input.blur(); next(n); }} }});
-}});
-document.addEventListener('keydown', e => {{
-  if (e.target.tagName === 'INPUT') return;
-  if (e.key === 'n') current = next(current);
-  if (e.key === 'p') current = next(current, -1);
-}});
-document.getElementById('next').addEventListener('click', () => {{ current = next(current); }});
-document.getElementById('savecmd').addEventListener('click', async () => {{
-  // One click: a shell command with the TSV inside (base64, so tabs and
-  // Japanese survive the terminal paste) that writes the file.
-  const tsv = document.getElementById('tsv').value;
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(tsv)));
-  await navigator.clipboard.writeText("echo '" + b64 + "' | base64 -d > " + SAVE_PATH);
-  document.getElementById('status').textContent = '保存コマンドをコピーした。端末に貼って実行';
-}});
-document.getElementById('copy').addEventListener('click', async () => {{
-  await navigator.clipboard.writeText(document.getElementById('tsv').value);
-  document.getElementById('status').textContent = 'TSVをコピーした';
-}});
-render();
-</script>
-"""
 
 
 def main():

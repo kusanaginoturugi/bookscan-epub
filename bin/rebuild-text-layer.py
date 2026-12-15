@@ -12,7 +12,8 @@ from pathlib import Path
 
 from pypdf import PdfReader
 
-from text_layer_utils import (apply_corrections, clean_text, fix_bracket_ocr_quirks, fix_brackets,
+from bookscan.tables import read_tsv
+from bookscan.text import (apply_corrections, clean_text, fix_bracket_ocr_quirks, fix_brackets,
                               fix_dashes, fix_quotes, fix_variants, line_joins, load_corrections,
                               load_glossary, load_punctuation, margin_text, normalize_punctuation)
 
@@ -73,11 +74,7 @@ def main():
         parser.error('--fix-variants needs --glossary')
     variants = Counter()
 
-    corrections = {}
-    if args.corrections:
-        with args.corrections.open(newline='') as handle:
-            for row in csv.DictReader(handle, delimiter='\t'):
-                corrections.setdefault((int(row['page']), int(row['line_id'])), []).append(row)
+    corrections = load_corrections(args.corrections)
     applied = 0
     word_corrections = load_corrections(args.word_corrections)
     word_applied = 0
@@ -99,11 +96,9 @@ def main():
                 if key in overrides or not row['corrected_text']:
                     raise ValueError(f'duplicate or empty override: {key}')
                 overrides[key] = row
-    recognized = {}
-    if args.recognized:
-        with args.recognized.open(newline='') as handle:
-            for row in csv.DictReader(handle, delimiter='\t'):
-                recognized[(int(row['page']), int(row['line_id']))] = row
+    recognized = {(int(r['page']), int(r['line_id'])): r
+                  for r in read_tsv(args.recognized, required=('page', 'line_id', 'saved', 'height', args.column),
+                                    optional=args.recognized is None)}
 
     count = len(PdfReader(args.sanitized_pdf).pages)
     if any(page > count for page in angles):

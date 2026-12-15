@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>{title}</title>
+<style>
+body{{font:15px sans-serif;margin:1.5em;color:#222;background:#fff;padding-bottom:6em}}
+section{{display:flex;gap:10px;align-items:flex-start;border-top:2px solid #999;padding:.8em 0}}
+.head{{width:7em;flex:none}} img.line{{border:1px solid #bbb;flex:none}}
+.cand{{writing-mode:vertical-rl;font:{font}px/1 "Noto Serif CJK JP","Noto Serif JP",serif;padding:4px 6px;
+  background:#fff;border:2px solid #ccc;border-radius:6px;cursor:pointer;flex:none;text-align:start}}
+.cand:hover{{border-color:#36c}} .cand.on{{border-color:#1a7f37;background:#e6f4ea}}
+.diff{{color:#c00;background:#fde2e2}} .chg{{background:#dbe9ff}} .low{{text-decoration:underline dotted #d97706 2px;text-underline-offset:3px}}
+.more{{display:flex;flex-direction:column;gap:.5em}} .more input{{font-size:{font}px;width:24em}}
+.on.other,.on.skip{{background:#e6f4ea;border-color:#1a7f37}}
+section.done .head{{color:#1a7f37}} section.skipped .head{{color:#999}}
+#out{{position:fixed;left:0;right:0;bottom:0;background:#f4f4f4;padding:.6em 1.5em;border-top:2px solid #999}}
+#tsv{{display:none}}
+</style>
+<p><a href="{toc}">← 目次</a></p>
+<h1>{title}</h1>
+<p>本文から無作為に選んだ{count}行（本文の行 {eligible} から、乱数の種 {seed}）。左が原本の行の画像で、右に読みの候補を縦書きで並べた（文字の大きさを画像にそろえてある）。
+<b>原本と1字残らず同じ候補をクリック</b>すると、次の行へ進む。<span class="chg">青</span>は完成版がNDLの生の読みから直した字、<span class="diff">赤</span>はほかの候補が完成版と違う字、<span class="low">橙の点線</span>は認識モデルが迷った字（見落とし注意。マウスを乗せると次候補が出る）。
+どれも違えば「どれも違う」で正しい行を書く（Enterで確定）。行の切り出しがおかしいときは「除外」。ルビ、空白、行をまたぐ語は気にしなくていい（空白は数えない）。</p>
+<p>終わったら下の「保存コマンドをコピー」を押して端末に貼る（{human} に保存される）。選択はこのブラウザにも一時保存される。キー: n で次の未確認、p で前。</p>
+{sections}
+<div id="out"><a href="{toc}">目次</a>　<b id="progress"></b>　<button id="next">次の未確認へ ↓</button>
+<button id="savecmd">保存コマンドをコピー</button> <button id="copy">TSVだけコピー</button> <span id="status"></span>
+<textarea id="tsv"></textarea></div>
+<script>
+const ITEMS = {items};
+const SAVE_PATH = {save_path};
+const KEY = 'proofread:' + document.title;
+let state = {{}};
+try {{ state = JSON.parse(localStorage.getItem(KEY) || '{{}}'); }} catch (e) {{}}
+ITEMS.forEach((it, n) => {{
+  if (state[n] === undefined && it.skip) state[n] = {{choice: 'skip', truth: ''}};
+  else if (state[n] === undefined && it.human != null) {{
+    const k = it.cands.findIndex(c => c[0] === it.human);
+    state[n] = k >= 0 ? {{choice: it.cands[k][1], truth: it.human, k}} : {{choice: 'custom', truth: it.human}};
+  }}
+}});
+function save() {{ try {{ localStorage.setItem(KEY, JSON.stringify(state)); }} catch (e) {{}} }}
+function render() {{
+  let done = 0;
+  ITEMS.forEach((it, n) => {{
+    const s = state[n], sec = document.getElementById('s' + n);
+    sec.querySelectorAll('.cand').forEach(b => b.classList.toggle('on', !!s && s.k === +b.dataset.k));
+    sec.querySelector('.other').classList.toggle('on', !!s && s.choice === 'custom');
+    sec.querySelector('.skip').classList.toggle('on', !!s && s.choice === 'skip');
+    const input = document.getElementById('c' + n);
+    input.hidden = !(s && s.choice === 'custom');
+    if (s && s.choice === 'custom' && document.activeElement !== input) input.value = s.truth;
+    sec.classList.toggle('done', !!s && s.choice !== 'skip');
+    sec.classList.toggle('skipped', !!s && s.choice === 'skip');
+    document.getElementById('st' + n).textContent = !s ? '' : s.choice === 'skip' ? '除外' : '済み';
+    if (s) done++;
+  }});
+  document.getElementById('progress').textContent = `${{done}} / ${{ITEMS.length}} 行`;
+  const rows = ['id\tpage\tline_id\tchoice\ttruth'];
+  ITEMS.forEach((it, n) => {{ const s = state[n]; if (s) rows.push([it.id, it.page, it.line_id, s.choice, s.truth].join('\t')); }});
+  document.getElementById('tsv').value = rows.join('\n') + '\n';
+}}
+function next(from, dir = 1) {{
+  for (let i = from + dir; i >= 0 && i < ITEMS.length; i += dir)
+    if (!state[i]) {{ document.getElementById('s' + i).scrollIntoView({{block: 'start'}}); return i; }}
+  return from;
+}}
+let current = -1;
+document.addEventListener('click', e => {{
+  const b = e.target.closest('button');
+  if (!b || b.dataset.n === undefined) return;
+  const n = +b.dataset.n; current = n;
+  if (b.classList.contains('cand')) {{
+    const c = ITEMS[n].cands[+b.dataset.k];
+    state[n] = {{choice: c[1], truth: c[0], k: +b.dataset.k}}; save(); render(); next(n);
+  }} else if (b.classList.contains('skip')) {{
+    state[n] = {{choice: 'skip', truth: ''}}; save(); render(); next(n);
+  }} else if (b.classList.contains('other')) {{
+    const input = document.getElementById('c' + n);
+    state[n] = {{choice: 'custom', truth: input.value.replace(/\s/g, '')}}; save(); render();
+    input.hidden = false; input.focus();
+  }}
+}});
+document.querySelectorAll('.custom').forEach(input => {{
+  const n = +input.id.slice(1);
+  input.addEventListener('input', () => {{ state[n] = {{choice: 'custom', truth: input.value.replace(/\s/g, '')}}; save(); render(); }});
+  input.addEventListener('keydown', e => {{ if (e.key === 'Enter') {{ input.blur(); next(n); }} }});
+}});
+document.addEventListener('keydown', e => {{
+  if (e.target.tagName === 'INPUT') return;
+  if (e.key === 'n') current = next(current);
+  if (e.key === 'p') current = next(current, -1);
+}});
+document.getElementById('next').addEventListener('click', () => {{ current = next(current); }});
+document.getElementById('savecmd').addEventListener('click', async () => {{
+  // One click: a shell command with the TSV inside (base64, so tabs and
+  // Japanese survive the terminal paste) that writes the file.
+  const tsv = document.getElementById('tsv').value;
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(tsv)));
+  await navigator.clipboard.writeText("echo '" + b64 + "' | base64 -d > " + SAVE_PATH);
+  document.getElementById('status').textContent = '保存コマンドをコピーした。端末に貼って実行';
+}});
+document.getElementById('copy').addEventListener('click', async () => {{
+  await navigator.clipboard.writeText(document.getElementById('tsv').value);
+  document.getElementById('status').textContent = 'TSVをコピーした';
+}});
+render();
+</script>

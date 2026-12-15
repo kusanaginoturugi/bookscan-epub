@@ -9,15 +9,17 @@
 set -eu
 NAME=stockmark-ocr
 if [ "${1:-}" = stop ]; then
-  docker stop "$NAME" > /dev/null 2>&1 || true
+  docker stop "${2:-$NAME}" > /dev/null 2>&1 || true
   exit 0
 fi
 if ! docker ps -q -f name="^$NAME$" | grep -q .; then
-  docker run -d --rm --name "$NAME" --gpus all --ipc=host -p 127.0.0.1:8000:8000 \
+  CONTAINER=$(docker run -d --rm --name "$NAME" --gpus all --ipc=host -p 127.0.0.1:8000:8000 \
     -v "$HOME/.cache/huggingface:/root/.cache/huggingface" vllm/vllm-openai:v0.26.0 \
     stockmark/Stockmark-OCR --served-model-name Stockmark-OCR --dtype bfloat16 \
     --max-model-len 16384 --gpu-memory-utilization "${STOCKMARK_GPU_UTIL:-0.5}" --max-num-seqs 8 \
-    --limit-mm-per-prompt '{"image": 1, "video": 0}' > /dev/null
+    --limit-mm-per-prompt '{"image": 1, "video": 0}')
+  # Only the caller that actually created this container owns its cleanup.
+  [ -z "${STOCKMARK_OWNER_FILE:-}" ] || printf '%s\n' "$CONTAINER" > "$STOCKMARK_OWNER_FILE"
 fi
 i=0
 until curl -sf -m 5 http://127.0.0.1:8000/v1/models > /dev/null; do

@@ -23,7 +23,7 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import catalog_pages, normalize_ruby, parse_pages, ruby_script  # noqa: E402
+from bookscan.text import catalog_pages, normalize_ruby, parse_pages, ruby_script  # noqa: E402
 
 RUBY_COLS = ['id', 'page', 'line_id', 'y0', 'y1', 'char_pos', 'raw_ruby', 'snippet', 'base', 'ruby']
 VALID_RUBY = re.compile(r'^[ぁ-ゖァ-ヺー・＝]+$')

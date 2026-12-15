@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>{title}</title>
+<style>
+body{{font:15px sans-serif;margin:1.5em;color:#222;background:#fff}}
+section{{border-top:2px solid #999;padding:.8em 0}}
+h2{{font-size:1.25em;margin:.2em 0}} .opts label{{margin-right:1.2em;font-size:1.1em}}
+.ex{{display:flex;flex-wrap:wrap;gap:14px;margin-top:.6em}}
+figure{{margin:0;border:1px solid #ccc;padding:6px;display:flex;gap:6px;align-items:flex-start}}
+figcaption{{font-size:13px;writing-mode:horizontal-tb;max-width:9em}}
+.disagree{{border-color:#d33}} textarea{{width:100%;height:14em;font-family:monospace}}
+#out{{position:sticky;bottom:0;background:#f4f4f4;padding:.6em;border-top:2px solid #999}}
+.done h2{{color:#777}}
+</style>
+<p><a href="{toc}">← 目次</a></p>
+<h1>{title}</h1>
+<p>濁点・半濁点だけが違うカタカナ語の組。各組で原本画像と同じつづりを選ぶ。<b>赤枠</b>はYomiTokuが別のつづりで読んだ箇所。
+「両方正しい」は別の語として両方を残す。「どちらも違う」は横の欄に正しい綴りを書く（その組の全箇所を直す）。画面下の「次の未確認」（キーは n、戻るは p）で、自動判定のない組を順に回れる。<b>自動</b>と書いた組は、語を切り出して読み直した結果で決めてある（選ばなければそのまま使う）。
+人が選んだものだけが下のTSV（a、b、choice）にまとまるので、コピーして <code>{human}</code> に保存し、作り直す。
+人の選択は常に自動判定より優先する。選択はこのブラウザにも一時保存される。</p>
+<p>{summary}</p>
+{sections}
+<div id="out"><a href="{toc}">目次</a> <button id="prev">↑ 前の未確認（p）</button> <button id="next">次の未確認 ↓（n）</button> <label><input type="checkbox" id="advance" checked>選んだら次の未確認へ進む</label> <button id="savecmd">保存コマンドをコピー</button>（端末に貼って実行すると {human} に保存） <button id="copy">TSVだけコピー</button> <span id="status"></span>
+<textarea id="tsv" readonly></textarea></div>
+<script>
+const PAIRS = {pairs};
+const KEY = 'voicing-review:' + document.title;
+let saved = {{}};
+try {{ saved = JSON.parse(localStorage.getItem(KEY) || '{{}}'); }} catch (e) {{}}
+function choice(i) {{
+  const el = document.querySelector('input[name="p' + i + '"]:checked');
+  return el ? el.value : 'undecided';
+}}
+function render() {{
+  // Only explicit choices are stored and exported, keyed by the pair.
+  const store = {{}};
+  const lines = ['a\tb\tchoice'];
+  const winners = new Set(), losers = new Set();
+  PAIRS.forEach((p, i) => {{
+    const v = choice(i);
+    document.getElementById('s' + i).classList.toggle('done', v !== 'undecided' || !!p.auto);
+    if (v === 'undecided') return;
+    if (p.kind === 'fix') {{
+      store['fix:' + p.id] = v;
+      lines.push(['fix:' + p.id, '', v].join('\t'));
+      return;
+    }}
+    const typed = document.getElementById('c' + i).value.trim();
+    if (v === 'custom' && !typed) return;
+    store[p.a + '/' + p.b] = v === 'custom' ? 'custom:' + typed : v;
+    const word = v === 'a' ? p.a : v === 'b' ? p.b : v === 'custom' ? typed : 'both';
+    lines.push([p.a, p.b, word].join('\t'));
+    if (v === 'a' || v === 'b') {{ winners.add(word); losers.add(word === p.a ? p.b : p.a); }}
+  }});
+  try {{ localStorage.setItem(KEY, JSON.stringify(store)); }} catch (e) {{}}
+  document.getElementById('tsv').value = lines.join('\n') + '\n';
+  const clash = [...winners].filter(t => losers.has(t));
+  document.getElementById('status').textContent = (lines.length - 1) + ' 組を人が選択（'
+    + PAIRS.filter(p => p.auto).length + ' 組は自動判定あり、' + PAIRS.filter(p => p.kind !== 'fix').length + ' 組中）'
+    + (clash.length ? '。矛盾（正しいと誤りの両方に選んだ語）: ' + clash.join('、') : '');
+}}
+PAIRS.forEach((p, i) => {{
+  let v = saved[p.kind === 'fix' ? 'fix:' + p.id : p.a + '/' + p.b] || p.human;
+  if (v && v.startsWith('custom:') && p.kind !== 'fix') {{ document.getElementById('c' + i).value = v.slice(7); v = 'custom'; }}
+  if (v) {{ const el = document.querySelector('input[name="p' + i + '"][value="' + v + '"]'); if (el) el.checked = true; }}
+}});
+document.addEventListener('change', render);
+document.addEventListener('input', render);
+const COUNT = PAIRS.length;
+const OPEN = i => choice(i) === 'undecided' && !PAIRS[i].auto;
+function isOpen(i) {{ return OPEN(i); }}
+function jump(from, dir) {{
+  for (let i = from + dir; i >= 0 && i < COUNT; i += dir) {{
+    if (isOpen(i)) {{ document.getElementById('s' + i).scrollIntoView({{behavior: 'smooth', block: 'start'}}); return; }}
+  }}
+  document.getElementById('status').textContent = dir > 0 ? 'この先に未確認はない' : 'この前に未確認はない';
+}}
+function current() {{
+  let at = -1;
+  for (let i = 0; i < COUNT; i++) {{
+    if (document.getElementById('s' + i).getBoundingClientRect().top <= 12) at = i; else break;
+  }}
+  return at;
+}}
+document.getElementById('next').addEventListener('click', () => jump(current(), 1));
+document.getElementById('prev').addEventListener('click', () => jump(Math.max(current(), 0), -1));
+document.querySelectorAll('a.go').forEach(a => a.addEventListener('click', e => {{ e.preventDefault(); jump(Number(a.dataset.n), 1); }}));
+document.addEventListener('keydown', e => {{
+  if (e.target.tagName === 'INPUT' && e.target.type === 'text' || e.target.tagName === 'TEXTAREA') return;
+  if (e.key === 'n') jump(current(), 1);
+  if (e.key === 'p') jump(Math.max(current(), 0), -1);
+}});
+document.addEventListener('change', e => {{
+  // After a choice, move on to the next item that still needs a look.
+  const m = e.target.name && e.target.name.match(/^[hp](\d+)$/);
+  if (m && e.target.value !== 'undecided' && document.getElementById('advance').checked) setTimeout(() => jump(Number(m[1]), 1), 150);
+}});
+
+const SAVE_PATH = {save_path};
+document.getElementById('savecmd').addEventListener('click', async () => {{
+  // One click: a shell command with the TSV inside (base64, so tabs and
+  // Japanese survive the terminal paste) that writes the file.
+  const tsv = document.getElementById('tsv').value;
+  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(tsv)));
+  const cmd = "echo '" + b64 + "' | base64 -d > " + SAVE_PATH;
+  try {{ await navigator.clipboard.writeText(cmd); }}
+  catch (e) {{ const area = document.getElementById('tsv'); area.value = cmd; area.select(); document.execCommand('copy'); render(); }}
+  document.getElementById('status').textContent += '（保存コマンドをコピーした。端末に貼って実行）';
+}});
+document.getElementById('copy').addEventListener('click', async () => {{
+  const area = document.getElementById('tsv');
+  try {{ await navigator.clipboard.writeText(area.value); }}
+  catch (e) {{ area.select(); document.execCommand('copy'); }}
+  document.getElementById('status').textContent += '（コピーした）';
+}});
+render();
+</script>
+</html>

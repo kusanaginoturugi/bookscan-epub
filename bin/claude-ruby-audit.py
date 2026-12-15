@@ -25,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby  # noqa: E402
+from bookscan.text import normalize_ruby  # noqa: E402
 
 PROMPT = """日本語の縦書きの本をスキャンして、OCRとローカルLLMでルビ（振り仮名）を取り出した。その検算をしてほしい。
 {tasks} の各行（1問）について、画像（image：ルビのあたりの切り抜き）を必ず Read で開いて見て、印刷されているとおりの「親文字」と「ルビ」を答えて。

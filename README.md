@@ -132,6 +132,7 @@ bin/sync-drive.sh push
 
 - `rclone copy --update`（新しい方が勝つ・削除しない）で `work/searchable`・`work/epub`・判定ディレクトリ・`output/` を同期する。
 - `ocr/`・`yomitoku/` は本ごとに `*.tar.gz` 化して転送し、未展開の本だけ `pull` 時に展開する。
+- 既存の OCR と取得予定のアーカイブが異なる場合は、本文 TSV の同期前に停止する。競合時の手順は [保守・検証](docs/maintenance.md) を参照。
 - `review/` も同期したい場合だけ `REVIEW=1` を付ける。
 
 ### 4. ドキュメントの HTML 化
@@ -157,6 +158,7 @@ bin/build-docs-html.sh
 
 ## 関連ドキュメント
 
+- [保守・検証と構成の評価](docs/maintenance.md) — `make check`、環境の固定、キャッシュ・同期の仕様と改善方針
 - [使用の手引き](docs/usage.md) — 1冊を検索可能PDF・ePub 3にする詳細な操作と補正ファイル一覧
 - [成果物の目次](artifacts.md) — 作成した検索可能PDF・ePub 3・レビュー画面へのリンク
 - [ePub化の設計メモ](docs/epub-plan.md) — 青空文庫形式・AozoraEpub3・ルビ設計の調査メモ

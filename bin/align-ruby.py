@@ -35,7 +35,8 @@ from sudachipy import Dictionary, SplitMode
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby, ruby_script  # noqa: E402
+from bookscan.tables import LINES, read_tsv
+from bookscan.text import normalize_ruby, ruby_script  # noqa: E402
 
 OUT_COLS = ['id', 'page', 'line_id', 'y0', 'y1', 'char_pos', 'raw_ruby', 'snippet', 'base', 'ruby',
             'tail', 'merged_into', 'method']
@@ -118,11 +119,6 @@ def context_readings(text):
                 out[(pos, pos + len(p))] = g
             pos += len(p)
     return out
-
-
-def load_tsv(path):
-    with path.open(newline='') as f:
-        return list(csv.DictReader(f, delimiter='\t'))
 
 
 class Line:
@@ -381,13 +377,13 @@ def main():
     reread = Reader(args.work_dir, args.source, args.device) if args.source else None
 
     lines = []          # reading order
-    for r in load_tsv(args.work_dir / 'lines.tsv'):
+    for r in read_tsv(args.work_dir / 'lines.tsv', required=LINES, optional=False):
         x0, y0, x1, y1 = (float(v) for v in r['box'].split(','))
         lines.append({'page': int(r['page']), 'line_id': int(r['line_id']), 'vertical': r['vertical'] == '1',
                       'x1': x1, 'y0': y0, 'y1': y1, 'text': r['final'].strip()})
 
     rows, seen = [], set()
-    for r in load_tsv(args.ruby_tsv):
+    for r in read_tsv(args.ruby_tsv, required=('id', 'page', 'line_id'), optional=False):
         if r['id'] in seen:
             continue
         seen.add(r['id'])

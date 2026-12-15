@@ -21,7 +21,7 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby, ruby_script  # noqa: E402
+from bookscan.text import normalize_ruby, ruby_script  # noqa: E402
 
 HUMAN_COLS = ['id', 'page', 'line_id', 'choice', 'base', 'ruby']
 HIRAGANA_RE = re.compile(r'[ぁ-ゖ]')

@@ -29,7 +29,7 @@ from PIL import ImageDraw
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
-from text_layer_utils import normalize_ruby, ruby_script  # noqa: E402
+from bookscan.text import normalize_ruby, ruby_script  # noqa: E402
 
 HUMAN_COLS = ['id', 'page', 'line_id', 'choice', 'answer']
 SAMPLE_COLS = ['id', 'page', 'line_id', 'y0', 'y1', 'raw_ruby']

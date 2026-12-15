@@ -19,8 +19,11 @@ def main():
     parser.add_argument('ocr_pdf', type=Path)
     parser.add_argument('output', type=Path)
     parser.add_argument('--catalog-source', help='original PDF filename in data/bookscan-catalog.tsv')
+    parser.add_argument('--replace', action='store_true', help='atomically replace an existing final PDF after validation')
     args = parser.parse_args()
-    if args.output.exists():
+    if args.output.resolve() in (args.sanitized.resolve(), args.ocr_pdf.resolve()):
+        parser.error('output must be separate from the inputs')
+    if args.output.exists() and not args.replace:
         parser.error(f'output already exists: {args.output}')
     source = PdfReader(args.sanitized)
     ocr = PdfReader(args.ocr_pdf)
@@ -57,7 +60,7 @@ def main():
     with partial.open('wb') as handle:
         writer.write(handle)
     result = PdfReader(partial)
-    if len(result.pages) != len(source.pages) or result.metadata.title != metadata.title:
+    if len(result.pages) != len(source.pages) or result.metadata.title != info.get('/Title'):
         raise ValueError('final PDF page count or title differs')
     if result.page_layout != '/TwoPageLeft' or result.trailer['/Root']['/OpenAction'][1] != '/Fit':
         raise ValueError('final PDF view settings are missing')
