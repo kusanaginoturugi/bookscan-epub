@@ -642,6 +642,9 @@ Drive（<code>gdrive:bookscan-epub/</code>）で同期する。作業開始前�
 <li><code>ocr/</code>・<code>yomitoku/</code> は本ごとに
 <code>*.tar.gz</code> 化して転送し、未展開の本だけ <code>pull</code>
 時に展開する。</li>
+<li>既存の OCR と取得予定のアーカイブが異なる場合は、本文 TSV
+の同期前に停止する。競合時の手順は <a
+href="docs/maintenance.html">保守・検証</a> を参照。</li>
 <li><code>review/</code> も同期したい場合だけ <code>REVIEW=1</code>
 を付ける。</li>
 </ul>
@@ -704,6 +707,8 @@ Drive（<code>gdrive:bookscan-epub/</code>）で同期する。作業開始前�
 </table>
 <h2 id="関連ドキュメント">関連ドキュメント</h2>
 <ul>
+<li><a href="docs/maintenance.html">保守・検証と構成の評価</a> —
+<code>make check</code>、環境の固定、キャッシュ・同期の仕様と改善方針</li>
 <li><a href="docs/usage.html">使用の手引き</a> — 1冊を検索可能PDF・ePub
 3にする詳細な操作と補正ファイル一覧</li>
 <li><a href="artifacts.html">成果物の目次</a> —

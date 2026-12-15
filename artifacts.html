@@ -182,6 +182,8 @@
 <li><a href="#検索可能pdfとレビューの目次"
 id="toc-検索可能pdfとレビューの目次">検索可能PDFとレビューの目次</a>
 <ul>
+<li><a href="#不確定世界の探偵物語2026-12-15"
+id="toc-不確定世界の探偵物語2026-12-15">不確定世界の探偵物語（2026-12-15）</a></li>
 <li><a href="#一晩の一括処理で14冊2026-12-13"
 id="toc-一晩の一括処理で14冊2026-12-13">一晩の一括処理で14冊（2026-12-13）</a></li>
 <li><a href="#傾き補正込みの4冊2026-11-10"
@@ -248,6 +250,50 @@ href="README.html">README</a>の「成果物の保管」の手順で
 して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（<code>/PageLayout /TwoPageLeft</code>）で、1ページ目をページ全体に合わせて開く（<code>/OpenAction</code>
 の <code>/Fit</code>）設定を持つ。Firefoxでの効き方は<a
 href="docs/progress.html">作業記録</a>のPDFの初期表示設定を参照。</p>
+<h2
+id="不確定世界の探偵物語2026-12-15">不確定世界の探偵物語（2026-12-15）</h2>
+<p>鏡明の連作（創元SF文庫）。人の判定なしで
+<code>bin/build-searchable-book.sh</code> と
+<code>bin/build-epub.sh</code>（11〜426ページ）を通し、解説の作品リストの年号（縦中横の2桁数字の脱落）と括弧の誤読58行を原本と照合して
+<code>overrides.tsv</code> で直した。作品リストと初出一覧の体裁は
+<code>work/epub/fukakutei-sekai-no-tantei-monogatari/finish.py</code>
+で整える（<code>build-epub.sh</code>
+のあとに実行）。処理時間・トークン・電気代の計測は
+<code>work/epub/fukakutei-sekai-no-tantei-monogatari/usage-report.md</code>。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/不確定世界の探偵物語%20-%20鏡明.pdf">検索可能PDF</a>・<a
+href="output/epub/不確定世界の探偵物語%20-%20鏡明.epub">ePub 3</a></td>
+<td>436ページ。ePub 3
+は11〜426ページ（本編8話・あとがき・解説・初出一覧、460ルビ、挿絵なし）、EPUBCheck
+5.4.0 でエラー・警告0</td>
+</tr>
+<tr>
+<td>レビュー</td>
+<td><a
+href="review/fukakutei-sekai-no-tantei-monogatari-voicing/index.html">パ／バ</a>・<a
+href="review/fukakutei-sekai-no-tantei-monogatari-judge/index.html">判断モデル</a>・<a
+href="review/fukakutei-sekai-no-tantei-monogatari-proofread/index.html">抜き取り検査</a>・<a
+href="review/fukakutei-sekai-no-tantei-monogatari-ruby/index.html">ルビ検算</a></td>
+<td>未レビュー。パ／バは46組中45組を自動判定（1組未決）、判断モデルは割れた48か所が未確定、ルビ検算は13件が未確認</td>
+</tr>
+</tbody>
+</table>
 <h2
 id="一晩の一括処理で14冊2026-12-13">一晩の一括処理で14冊（2026-12-13）</h2>
 <p><code>work/batch-20261213/run.sh</code> が <code>queue.tsv</code>

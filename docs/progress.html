@@ -345,6 +345,8 @@ id="toc-ルビを辞書で並べ直す2026-12-13">ルビを辞書で並べ直す
 id="toc-夜ルビの検算をローカルでどこまでできるか">2026-12-13
 夜：ルビの検算をローカルでどこまでできるか</a></li>
 </ul></li>
+<li><a href="#不確定世界の探偵物語を1冊通して計測2026-12-15"
+id="toc-不確定世界の探偵物語を1冊通して計測2026-12-15">『不確定世界の探偵物語』を1冊通して計測（2026-12-15）</a></li>
 <li><a href="#次の作業" id="toc-次の作業">次の作業</a></li>
 </ul></li>
 </ul>
@@ -2639,6 +2641,27 @@ LLM より先に、ルビの塊の切り分け（<code>extract-ruby.py</code> �
 Inkling-2-Mini（15.7GB）は、GPU に載り切らないので CPU
 と分けて動かす必要がある。Qwen4-35B-A3B は 32GB
 でメモリ（31GB）に載らない。</p></li>
+</ul>
+<h2
+id="不確定世界の探偵物語を1冊通して計測2026-12-15">『不確定世界の探偵物語』を1冊通して計測（2026-12-15）</h2>
+<p>処理時間・トークン・電気代を測りながら、人の判定なしで1冊を ePub 3
+まで通した（<code>NDLOCR_DEVICE=cuda</code>、ローカルLLMは
+gemma-4-12B）。検索可能PDFは23分、ePub は5分。数字は
+<code>work/epub/fukakutei-sekai-no-tantei-monogatari/usage-report.md</code>（Git管理外）。</p>
+<ul>
+<li>解説の作品リスト（420〜424ページ）で、縦中横の2桁の年号がほぼすべて欠けるか1桁になっていた（<code>年月号</code>、<code>8年6月号</code>
+など）。本文は漢数字なので影響なし。原本と照らして
+<code>overrides.tsv</code>
+で直した（括弧の誤読と合わせて58行）。縦中横の数字の脱落は、ほかの本の巻末リストでも起きている見込み。</li>
+<li>27ページの <code>なんて―」</code> は生の OCR
+では正しく、余白つき再認識の段で <code>」</code> が落ちていた。</li>
+<li>使用量の記録：このマシンのスクリプトはローカルLLMのトークン数を残さない。llama-server
+のジャーナル（<code>print_timing</code> の生成トークン数と、解放時の
+<code>n_tokens</code>）から1回ずつ数えた。Stockmark-OCR（vLLM、<code>--rm</code>
+のコンテナ）のトークン数は残らないので取れなかった。</li>
+<li>EPUBCheck
+はこのマシンに入っていない（<code>pacman -S epubcheck</code>
+で入る）。今回は公式パッケージの jar を取り出して使った。</li>
 </ul>
 <h2 id="次の作業">次の作業</h2>
 <ol type="1">

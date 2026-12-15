@@ -2,6 +2,15 @@
 
 このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「成果物の保管」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
 
+## 不確定世界の探偵物語（2026-12-15）
+
+鏡明の連作（創元SF文庫）。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（11〜426ページ）を通し、解説の作品リストの年号（縦中横の2桁数字の脱落）と括弧の誤読58行を原本と照合して `overrides.tsv` で直した。作品リストと初出一覧の体裁は `work/epub/fukakutei-sekai-no-tantei-monogatari/finish.py` で整える（`build-epub.sh` のあとに実行）。処理時間・トークン・電気代の計測は `work/epub/fukakutei-sekai-no-tantei-monogatari/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/不確定世界の探偵物語%20-%20鏡明.pdf)・[ePub 3](output/epub/不確定世界の探偵物語%20-%20鏡明.epub) | 436ページ。ePub 3 は11〜426ページ（本編8話・あとがき・解説・初出一覧、460ルビ、挿絵なし）、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/fukakutei-sekai-no-tantei-monogatari-voicing/index.html)・[判断モデル](review/fukakutei-sekai-no-tantei-monogatari-judge/index.html)・[抜き取り検査](review/fukakutei-sekai-no-tantei-monogatari-proofread/index.html)・[ルビ検算](review/fukakutei-sekai-no-tantei-monogatari-ruby/index.html) | 未レビュー。パ／バは46組中45組を自動判定（1組未決）、判断モデルは割れた48か所が未確定、ルビ検算は13件が未確認 |
+
 ## 一晩の一括処理で14冊（2026-12-13）
 
 `work/batch-20261213/run.sh` が `queue.tsv` の順に `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` を回し、12日23:52から13日7:36までに14冊を機械処理まで通した（1冊24〜46分、失敗0）。『アナンシ号の降下』は『ドリーム・パーク』、『プロテクター』は『時間外世界』、『インフィニティ・リミテッド（上）』は下巻の語を `VOCAB_FROM` で引き継いだ。『夏への扉』は今の手順での作り直し。人のレビューはまだで、完成品は人の判定なしの版。
