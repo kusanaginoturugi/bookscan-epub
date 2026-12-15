@@ -2,6 +2,7 @@
 # Start the agent for one row of data/build-assignments.tsv with its prompt file (prompts/NN-*.md).
 # usage: bin/run-build-prompt.sh ORDER [extra args for the agent CLI]
 #   ORDER is the order column (0a, 0b, 1, 2, ...). Set FORCE=1 to run a row assigned to another machine.
+#   BATCH=1 runs the agent non-interactively with every permission check bypassed (bin/run-build-batch.sh).
 set -eu
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { sed -n '2,4p' "$0"; exit 2; }
@@ -20,9 +21,17 @@ case $order in *[a-z]) num=$(printf '%03s' "$order" | tr ' ' 0) ;; *) num=$(prin
 prompt=$(ls prompts/"$num"-*.md)
 [ "$effort" = - ] && effort=
 echo "$prompt -> $agent $model ${effort:-default}" >&2
-case $agent in
-  claude) exec claude --model "$model" ${effort:+--effort "$effort"} "$@" "$(cat "$prompt")" ;;
-  agy) exec agy --model "$model${effort:+-$effort}" "$@" -i "$(cat "$prompt")" ;;
-  codex) exec codex -m "$model" ${effort:+-c model_reasoning_effort="$effort"} "$@" "$(cat "$prompt")" ;;
-  *) echo "unknown agent $agent" >&2; exit 1 ;;
-esac
+if [ "${BATCH:-}" = 1 ]; then
+  case $agent in
+    claude) exec claude -p --dangerously-skip-permissions --model "$model" ${effort:+--effort "$effort"} "$@" "$(cat "$prompt")" ;;
+    agy) exec agy --dangerously-skip-permissions --model "$model${effort:+-$effort}" "$@" -p "$(cat "$prompt")" ;;
+    codex) exec codex exec --dangerously-bypass-approvals-and-sandbox -m "$model" ${effort:+-c model_reasoning_effort="$effort"} "$@" "$(cat "$prompt")" ;;
+  esac
+else
+  case $agent in
+    claude) exec claude --model "$model" ${effort:+--effort "$effort"} "$@" "$(cat "$prompt")" ;;
+    agy) exec agy --model "$model${effort:+-$effort}" "$@" -i "$(cat "$prompt")" ;;
+    codex) exec codex -m "$model" ${effort:+-c model_reasoning_effort="$effort"} "$@" "$(cat "$prompt")" ;;
+  esac
+fi
+echo "unknown agent $agent" >&2; exit 1
