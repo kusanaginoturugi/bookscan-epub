@@ -2,6 +2,8 @@
 
 [`data/build-assignments.tsv`](../data/build-assignments.tsv) の1行ぶんを作らせるときに、管理エージェントの**新規セッション**へ貼り付ける指示。`{…}` を TSV の行と `data/bookscan-catalog.tsv` の値で埋める。先入観を与えないように、比較実験であることや採点の基準は伏せる。2026-12-15 の2冊（Opus 5.5、Neon Medium）に渡した指示と同じ形式で、モデル名だけを一般化した。
 
+`bin/make-build-prompts.py` で TSV の全行ぶんを `prompts/` に書き出し、`bin/run-build-prompt.sh NN` で起動する。テンプレートや割り当てを変えたら、書き出し直す。
+
 - `{AGENT}`：`Claude Code`、`Antigravity CLI`、`Codex CLI` のどれか
 - `{MODEL}`：画面に出る正式名（例：`Gemini 4 Hydrogen (Low)`、`Claude Sonnet 5.5`、`gpt-6.1-terra`）と effort
 

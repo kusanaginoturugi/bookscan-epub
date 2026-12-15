@@ -2,7 +2,7 @@
 
 ## 書籍の量産とモデル比較（2026-12-16〜）
 
-Opus 5.5・codex Sol・Gemini 4 Neon で1冊を ePub 3 まで作れることは分かっている。そこで、それより安いモデルと effort でどこまで作れるか、どこまで報告できるかを比べる。割り当ては [`data/build-assignments.tsv`](../data/build-assignments.tsv)、エージェントに渡す指示は [`docs/build-prompt.md`](build-prompt.md)。
+Opus 5.5・codex Sol・Gemini 4 Neon で1冊を ePub 3 まで作れることは分かっている。そこで、それより安いモデルと effort でどこまで作れるか、どこまで報告できるかを比べる。割り当ては [`data/build-assignments.tsv`](../data/build-assignments.tsv)、エージェントに渡す指示は、[`docs/build-prompt.md`](build-prompt.md) のテンプレートを `bin/make-build-prompts.py` で埋めた `prompts/NN-マシン-モデル[-effort].md`。起動は全行同じ形で、`bin/run-build-prompt.sh NN`（`NN` は `order`。`0a`・`1` など）。TSV の行からエージェント・モデル・effort を決め、プロンプトのファイルを読み込ませて新規セッションで起動する。割り当てと違うマシンでは止まる（`FORCE=1` で実行）。エージェントの CLI に渡す追加の引数は、番号のあとに書く。
 
 - **マシン**：13400F と gallsk。2台で並行して、各マシン1冊ずつ進める。`order` の小さい順に、自分のマシンの行を取る。
 - **パターン**：
