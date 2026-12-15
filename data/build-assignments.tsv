@@ -4,7 +4,7 @@ order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_sco
 0b	0	gallsk	agy	gemini-4-neon	medium	シャーロック・ホームズの宇宙戦争	sherlock-holmes-no-uchu-senso	0101-20150604103621799_check.pdf	340	todo		13400F（2026-12-15）との比較用の作り直し
 1	1	13400F	claude	claude-sonnet-5-5	low	遺伝子の使命	idenshi-no-shimei	0101-20150604101815623_check.pdf	356	todo		
 2	1	gallsk	claude	claude-haiku-5-5	low	インフィニティ・リミテッド（下）	infinity-lower	0101-20150604104739464_check.pdf	388	todo		
-3	1	13400F	agy	gemini-4-hydrogen	low	SFカーニバル	sf-carnival	0101-20150604091123811_check.pdf	running	todo		
+3	1	13400F	agy	gemini-4-hydrogen	low	SFカーニバル	sf-carnival	0101-20150604091123811_check.pdf	292	running		
 4	1	gallsk	codex	gpt-6.1-terra	low	暗黒星雲突破！	ankoku-seiun-toppa	0101-20150604113128820_check.pdf	216	todo		
 5	1	13400F	codex	gpt-6-luna	low	奴隷狩りの惑星	doreigari-no-wakusei	0101-20150604093338429_check.pdf	264	todo		
 6	1	gallsk	claude	claude-sonnet-5-5	medium	天の光はすべて星	ten-no-hikari	0101-20150604093213611_check.pdf	284	todo		
