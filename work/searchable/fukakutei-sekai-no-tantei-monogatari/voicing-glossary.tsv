@@ -1,5 +1,5 @@
 term	occurrences	variants	verified	note
-ブライス	178	プライス(99):auto	yes	
+ブライス	179	プライス(98):auto	yes	
 ギブスン	41	ギプスン(29):auto	yes	
 ノブ	4	ノプ(8):auto	yes	
 ボディ	10	ポディ(0):auto	yes	
@@ -8,6 +8,7 @@ term	occurrences	variants	verified	note
 ポリス	74	ボリス(2):auto	yes	
 ブレーキ	1	プレーキ(0):auto	yes	
 バム	2	パム(1):auto	yes	
+ズボン	7	ズポン(1):auto	yes	
 コピー	2	コビー(1):auto	yes	
 ギャンブリング	0	ギャンプリング(1):auto	yes	
 テーブル	22	テープル(1):auto	yes	
@@ -20,6 +21,7 @@ term	occurrences	variants	verified	note
 ブラウス	2	プラウス(1):auto	yes	
 プラチナブロンド	0	プラチナプロンド(1):auto	yes	
 ビール	2	ピール(1):auto	yes	
+ロビー	2	ロピー(1):auto	yes	
 ドアノブ	0	ドアノプ(2):auto	yes	
 パティ	131	バティ(18):auto	yes	
 ポイント	0	ボイント(1):auto	yes	
@@ -35,7 +37,6 @@ term	occurrences	variants	verified	note
 バートン	27	パートン(1):auto	yes	
 ブレッド	1	プレッド(1):auto	yes	
 ブタ	0	プタ(1):auto	yes	
-カプセル	6	カブセル(1):auto	yes	
 バクチ	1	パクチ(0):auto	yes	
 ブレードランナー	0	プレードランナー(2):auto	yes	
 タイムパラドックス	0	タイムバラドックス(1):auto	yes	

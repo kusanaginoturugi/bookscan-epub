@@ -1,5 +1,34 @@
 # 検索可能PDFとレビューの目次
 
+このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「3. 複数マシン間の同期（Google Drive）」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
+
+## 日曜日には宇宙人とお茶を（2026-12-16、gallsk、Sonnet 5.5 xhigh）
+
+火浦功の連作短編集（いしかわじゅん絵、ハヤカワ文庫JA）。batch の order 16 で、人の判定なしに `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` と `bin/build-epub.sh`（4〜321ページ、`--toc 9`）を通した。カラー口絵2ページは `figures.tsv`、第四話と番外篇の見出しは `headings.tsv` で入れた。節番号の誤読、落ちた♡、閉じ括弧、初出一覧などはエージェントが原本と照合して `overrides.tsv`（60行）に、ルビ19か所は `ruby-human.tsv` に入れた（人の判定ではない）。扉・白ページと奥付・広告は外した。計測は `work/epub/nichiyoubi-ni-wa-uchuujin-to-ocha-wo/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/日曜日には宇宙人とお茶を%20-%20火浦功.pdf)・[ePub 3](output/epub/日曜日には宇宙人とお茶を%20-%20火浦功.epub) | 328ページ。ePub 3 は4〜321ページ（第一話〜第七話・番外篇・解説、ルビ62、挿絵16（うちカラー口絵2）、見出し51件＝大9・節42。2段組の初出一覧はページ画像）、EPUBCheck エラー・警告0 |
+| レビュー | [パ／バ](review/nichiyoubi-ni-wa-uchuujin-to-ocha-wo-voicing/index.html)・[判断モデル](review/nichiyoubi-ni-wa-uchuujin-to-ocha-wo-judge/index.html)・[抜き取り検査](review/nichiyoubi-ni-wa-uchuujin-to-ocha-wo-proofread/index.html)・[ルビ検算](review/nichiyoubi-ni-wa-uchuujin-to-ocha-wo-ruby/index.html) | 人のレビューは未実施。判断モデルは割れた61か所が未確定、抜き取り検査は未実施。括弧不一致12件は、原本どおり段落をまたぐ台詞6組。傍点は再現していない |
+
+## 永遠なる天空の調（2026-12-16、gallsk、Haiku 5.5 High）
+
+K・S・ロビンスンの長編（内田昌之訳、創元SF文庫）。batch の order 12 で、人の判定なしに `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` と `bin/build-epub.sh`（11〜510ページ、`--toc 7`）を通した。解説（503〜510ページ）は本文に入れた。登場人物（4ページ）と奥付・広告は外した。計測は `work/epub/eien-naru-tenkuu-no-shirabe/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/永遠なる天空の調%20-%20K・S・ロビンスン.pdf)・[ePub 3](output/epub/永遠なる天空の調%20-%20K・S・ロビンスン.epub) | 516ページ。ePub 3 は11〜510ページ（前奏曲・第一章〜第九章・解説、ルビ1321、挿絵なし、目次11項目、見出し11件）、EPUBCheck エラー・警告0 |
+| レビュー | [パ／バ](review/eien-naru-tenkuu-no-shirabe-voicing/index.html)・[判断モデル](review/eien-naru-tenkuu-no-shirabe-judge/index.html)・[抜き取り検査](review/eien-naru-tenkuu-no-shirabe-proofread/index.html)・[ルビ検算](review/eien-naru-tenkuu-no-shirabe-ruby/index.html) | 人のレビューは未実施。判断モデルは判断した376か所のうち LLM の答えが割れた34か所が未確定、抜き取り検査は未実施。ルビ検算は34件が要確認（LLM の修正案は不確か）。括弧不一致は30件あり、未確認（ログに表示された10件のみ見た） |
+
+## 天の光はすべて星（2026-12-16、gallsk、Sonnet 5.5 Medium）
+
+フレドリック・ブラウン（田中融二訳、ハヤカワ文庫）。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（9〜276ページ、`--toc 5`）を通し、原本と照合した本文の補正を `overrides.tsv` に入れた。2行割注6か所とルビ2か所は `work/epub/ten-no-hikari/warichu-fix.py` で整える（`build-epub.sh` のあとに青空テキストへかけ、AozoraEpub3 をもう一度通す）。処理時間・トークン・電気代の計測は `work/epub/ten-no-hikari/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/天の光はすべて星%20-%20フレドリック・ブラウン.pdf)・[ePub 3](output/epub/天の光はすべて星%20-%20フレドリック・ブラウン.epub) | 284ページ。ePub 3 は9〜276ページ（1997〜2001年の5章と解説、40ルビ、挿絵なし、目次6項目）、EPUBCheck エラー・警告0 |
+| レビュー | [パ／バ](review/ten-no-hikari-voicing/index.html)・[判断モデル](review/ten-no-hikari-judge/index.html)・[抜き取り検査](review/ten-no-hikari-proofread/index.html)・[ルビ検算](review/ten-no-hikari-ruby/index.html)・[本文のLLM監査](review/ten-no-hikari-llm-audit/index.html) | 人のレビューは未実施。判断モデルは割れた12か所が未確定 |
+
 ## 奴隷狩りの惑星（2026-12-16）
 
 `bin/build-searchable-book.sh` と `bin/build-epub.sh` で機械処理。EPUB本文は15〜245ページ（1〜27章、ルビ84件、挿絵17点、目次27項目）。EPUBCheck 5.4.0 はエラー・警告0。人手レビュー未実施で、校正候補291件、ルビ監査14件、括弧不一致172件を残件として記録。計測報告は `work/epub/doreigari-no-wakusei/usage-report.md`。
@@ -7,8 +36,6 @@
 | 種類 | ファイル | 内容 |
 |---|---|---|
 | 完成品 | [検索可能PDF](output/searchable/奴隷狩りの惑星%20-%20A・バートラム・チャンドラー.pdf)・[ePub 3](output/epub/奴隷狩りの惑星%20-%20A・バートラム・チャンドラー.epub) | 264ページ。本文231ページ（15〜245ページ）、27章、84ルビ、挿絵17点、目次27項目。EPUBCheck 5.4.0 でエラー・警告0 |
-
-このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「成果物の保管」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
 
 ## 遺伝子の使命（2026-12-16）
 
@@ -28,14 +55,20 @@ L・M・ビジョルド（小木曽絢子訳、創元SF文庫）。人の判定�
 | 完成品 | [検索可能PDF](output/searchable/シャーロック・ホームズの宇宙戦争%20-%20マンリー・ウェイド・ウェルマン、ウェイド・ウェルマン.pdf)・[ePub 3](output/epub/シャーロック・ホームズの宇宙戦争%20-%20マンリー・ウェイド・ウェルマン、ウェイド・ウェルマン.epub) | 340ページ。ePub 3 は9〜328ページ（著者まえがき・序文・Ⅰ〜Ⅴ・付録・解説、44ルビ、挿絵なし、目次36項目）、EPUBCheck 5.4.0 でエラー・警告0 |
 | レビュー | [パ／バ](review/sherlock-holmes-no-uchu-senso-voicing/index.html)・[判断モデル](review/sherlock-holmes-no-uchu-senso-judge/index.html)・[抜き取り検査](review/sherlock-holmes-no-uchu-senso-proofread/index.html)・[ルビ検算](review/sherlock-holmes-no-uchu-senso-ruby/index.html) | 未レビュー。パ／バは42組すべて自動判定（ひらがな Stockmark 差分は6か所未決）、判断モデルは割れた32か所が未確定、ルビ検算は要確認0件 |
 
-## 不確定世界の探偵物語（2026-12-15）
+## インフィニティ・リミテッド（下）（2026-12-16、gallsk、Haiku 5.5 Low）
 
-鏡明の連作（創元SF文庫）。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（11〜426ページ）を通し、解説の作品リストの年号（縦中横の2桁数字の脱落）と括弧の誤読58行を原本と照合して `overrides.tsv` で直した。作品リストと初出一覧の体裁は `work/epub/fukakutei-sekai-no-tantei-monogatari/finish.py` で整える（`build-epub.sh` のあとに実行）。処理時間・トークン・電気代の計測は `work/epub/fukakutei-sekai-no-tantei-monogatari/usage-report.md`。
+| 項目 | 内容 |
+|---|---|
+| 完成品 | [検索可能PDF](output/searchable/インフィニティ・リミテッド（下）%20-%20ジェイムズ・P・ホーガン.pdf)・[ePub 3](output/epub/インフィニティ・リミテッド（下）%20-%20ジェイムズ・P・ホーガン.epub)（p.9〜381、EPUBCheck エラー・警告 0）。章見出しは未検出（ノンブルを誤認しないよう `--no-numeric-headings`）、パ／バ・判断モデル・抜き取り検査は人の確認待ち |
+
+## 不確定世界の探偵物語（2026-12-16 作り直し、gallsk）
+
+鏡明の連作（創元SF文庫）。2026-12-15 に 13400F で作った版（Drive の `work/batch-prev/13400F-20261215/` に退避）と比べるため、gallsk のバッチ（order 0a、Claude Opus 5.5）で最初から作り直した。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（11〜426ページ）を通し、解説の作品リストの年号（縦中横の2桁数字の脱落）と括弧の誤読60行を、Stockmark-OCR と YomiToku の読みの一致（`work/epub/fukakutei-sekai-no-tantei-monogatari/ocr-consensus.py`）で `overrides.tsv` に直した。作品リストと初出一覧の体裁は `work/epub/fukakutei-sekai-no-tantei-monogatari/finish.py` で整える（`build-epub.sh` のあとに実行）。処理時間・トークン・電気代の計測は `work/epub/fukakutei-sekai-no-tantei-monogatari/usage-report.md`。
 
 | 種類 | ファイル | 内容 |
 |---|---|---|
-| 完成品 | [検索可能PDF](output/searchable/不確定世界の探偵物語%20-%20鏡明.pdf)・[ePub 3](output/epub/不確定世界の探偵物語%20-%20鏡明.epub) | 436ページ。ePub 3 は11〜426ページ（本編8話・あとがき・解説・初出一覧、460ルビ、挿絵なし）、EPUBCheck 5.4.0 でエラー・警告0 |
-| レビュー | [パ／バ](review/fukakutei-sekai-no-tantei-monogatari-voicing/index.html)・[判断モデル](review/fukakutei-sekai-no-tantei-monogatari-judge/index.html)・[抜き取り検査](review/fukakutei-sekai-no-tantei-monogatari-proofread/index.html)・[ルビ検算](review/fukakutei-sekai-no-tantei-monogatari-ruby/index.html) | 未レビュー。パ／バは46組中45組を自動判定（1組未決）、判断モデルは割れた48か所が未確定、ルビ検算は13件が未確認 |
+| 完成品 | [検索可能PDF](output/searchable/不確定世界の探偵物語%20-%20鏡明.pdf)・[ePub 3](output/epub/不確定世界の探偵物語%20-%20鏡明.epub) | 436ページ。ePub 3 は11〜426ページ（本編8話・あとがき・解説・初出一覧、460ルビ、挿絵なし、目次10項目）、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/fukakutei-sekai-no-tantei-monogatari-voicing/index.html)・[判断モデル](review/fukakutei-sekai-no-tantei-monogatari-judge/index.html)・[抜き取り検査](review/fukakutei-sekai-no-tantei-monogatari-proofread/index.html)・[ルビ検算](review/fukakutei-sekai-no-tantei-monogatari-ruby/index.html) | 未レビュー。パ／バは47組中46組を自動判定（1組未決）、判断モデルは割れた28か所が未確定、ルビ検算は13件が未確認 |
 
 ## 一晩の一括処理で14冊（2026-12-13）
 
