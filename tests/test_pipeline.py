@@ -1,6 +1,7 @@
 import csv
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -172,7 +173,7 @@ class ArchiveChecks(Workspace):
 class DriveSync(Workspace):
     def setUp(self):
         super().setUp()
-        for name in ('sync-drive.sh', 'ocr-archive.py'):
+        for name in ('sync-drive.sh', 'ocr-archive.py', 'book-editions.py'):
             dest = self.root / 'local/bin' / name
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / 'bin' / name, dest)
@@ -205,6 +206,27 @@ class DriveSync(Workspace):
         result = self.sync('pull', '--dry-run')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertFalse((self.root / 'local/work/searchable/book/ocr').exists())
+
+    def test_selected_pair_uses_rank_in_both_directions(self):
+        editions = module('book-editions')
+        for side, rank in [('local', 30), ('remote', 10)]:
+            md5 = {}
+            for name in editions.files('書名 - Author'):
+                path = self.write(f'{side}/output/{name}', side)
+                md5[name] = editions.digest(path)
+            self.write(f'{side}/output/selected/書名 - Author.json',
+                       json.dumps(dict(source='book.pdf', priority=rank, md5=md5)))
+        self.write('remote/output/trial/normal.pdf', 'ordinary')
+        result = self.sync('pull')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'local/output/trial/normal.pdf').read_text(), 'ordinary')
+        result = self.sync('push')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for side in ('local', 'remote'):
+            for name in editions.files('書名 - Author'):
+                self.assertEqual((self.root / side / 'output' / name).read_text(), 'local')
+            record = self.root / side / 'output/selected/書名 - Author.json'
+            self.assertEqual(json.loads(record.read_text())['priority'], 30)
 
     def test_push_packs_then_checks(self):
         self.write('local/work/searchable/book/ocr/page.json', 'new')

@@ -64,6 +64,10 @@ mkdir -p "$WORK" "$OUT"
 TITLE=$(awk -F'\t' -v s="$SOURCE" '$1 == s { print $2 (($3 != "") ? " - " $3 : "") }' \
   "$BIN/../data/bookscan-catalog.tsv")
 [ -n "$TITLE" ] || { echo "not in catalog: $SOURCE" >&2; exit 1; }
+if [ -z "${MAX_PAGES:-}$GLOSSARY" ] && [ -f "$DATA_ROOT/output/selected/$TITLE.json" ]; then
+  echo "protected edition: $TITLE; build under a separate DATA_ROOT" >&2
+  exit 1
+fi
 
 ORIGINAL=$BOOKSCAN_PDF_DIR/$SOURCE
 SOURCE_KEY=$("$PY" -c 'import hashlib, sys

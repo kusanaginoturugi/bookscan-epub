@@ -130,7 +130,7 @@ git pull && bin/sync-drive.sh pull
 bin/sync-drive.sh push
 ```
 
-- `rclone copy --update`（新しい方が勝つ・削除しない）で `work/searchable`・`work/epub`・判定ディレクトリ・`output/` を同期する。
+- `rclone copy --update`（新しい方が勝つ・削除しない）で `work/searchable`・`work/epub`・判定ディレクトリ・`output/` を同期する。[ベンチで採用した完成品](docs/batch-redesign.md) はモデルの優先度で PDF と EPUB をまとめて選ぶ。
 - `ocr/`・`yomitoku/` は本ごとに `*.tar.gz` 化して転送し、未展開の本だけ `pull` 時に展開する。
 - 既存の OCR と取得予定のアーカイブが異なる場合は、本文 TSV の同期前に停止する。競合時の手順は [保守・検証](docs/maintenance.md) を参照。
 - `review/` も同期したい場合だけ `REVIEW=1` を付ける。

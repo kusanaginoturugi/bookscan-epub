@@ -14,6 +14,7 @@ import argparse
 import csv
 import difflib
 import json
+import os
 import re
 import shutil
 import statistics
@@ -337,7 +338,7 @@ def main():
                     ornaments |= parse_pages(r['page'])
                 else:
                     extra_figures.setdefault(int(r['page']), []).append(tuple(int(v) for v in r['box'].split(',')))
-    sr_dir = ROOT / 'work/600dpi' / args.work_dir.name / 'sr_x2_c0'
+    sr_dir = Path(os.environ.get('DATA_ROOT') or ROOT) / 'work/600dpi' / args.work_dir.name / 'sr_x2_c0'
     # Chapter titles OCR cannot read (white on black bars): work/searchable/SLUG/headings.tsv,
     # columns page and text; the heading opens that page.
     extra_headings = {}

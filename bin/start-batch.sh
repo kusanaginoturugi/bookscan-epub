@@ -8,7 +8,10 @@ set -eu
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { sed -n '2,6p' "$0"; exit 2; }
 machine=$1; shift
-mkdir -p work/batch
-rm -f work/batch/STOP
-MACHINE=$machine setsid nohup bin/run-build-batch.sh "$@" > work/batch/nohup.log 2>&1 < /dev/null &
-echo "batch for $machine started (pid $!); log: work/batch/batch.log"
+. bin/build-bench.sh
+batch_paths "$machine"
+if [ -n "${BENCH:-}" ] && [ $# -eq 0 ]; then echo "specify a bench phase" >&2; exit 2; fi
+mkdir -p "$dir"
+rm -f "$dir/STOP"
+MACHINE=$machine setsid nohup bin/run-build-batch.sh "$@" > "$dir/nohup.log" 2>&1 < /dev/null &
+echo "batch for $machine started (pid $!); log: $dir/batch.log"

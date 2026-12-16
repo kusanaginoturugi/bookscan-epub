@@ -8,18 +8,27 @@ set -eu
 cd "$(dirname "$0")/.."
 [ $# -ge 1 ] || { sed -n '2,4p' "$0"; exit 2; }
 order=$1; shift
-row=$(awk -F'\t' -v o="$order" '!/^#/ && $1 == o' data/build-assignments.tsv)
+. bin/build-bench.sh
+host=${MACHINE:-$(cat /etc/hostname 2>/dev/null || uname -n)}
+batch_paths "$host"
+row=$(awk -F'\t' -v o="$order" '!/^#/ && $1 == o' "$tsv")
 [ -n "$row" ] || { echo "no row with order $order" >&2; exit 1; }
 machine=$(printf '%s\n' "$row" | cut -f3)
 agent=$(printf '%s\n' "$row" | cut -f4)
 model=$(printf '%s\n' "$row" | cut -f5)
 effort=$(printf '%s\n' "$row" | cut -f6)
-host=${MACHINE:-$(cat /etc/hostname 2>/dev/null || uname -n)}
 if [ "$host" != "$machine" ] && [ "${FORCE:-}" != 1 ]; then
   echo "row $order is for $machine, this is $host (FORCE=1 to run anyway)" >&2; exit 1
 fi
-case $order in *[a-z]) num=$(printf '%03s' "$order" | tr ' ' 0) ;; *) num=$(printf '%02d' "$order") ;; esac
-prompt=$(ls prompts/"$num"-*.md)
+if [ -n "${BENCH:-}" ]; then
+  slug=$(printf '%s\n' "$row" | cut -f8)
+  bench_root "$host" "$model" "$effort" "$slug"
+  prompt=$DATA_ROOT/batch/$order.md
+  bin/make-build-prompts.py --bench-row "$tsv" "$order" > "$prompt"
+else
+  case $order in *[a-z]) num=$(printf '%03s' "$order" | tr ' ' 0) ;; *) num=$(printf '%02d' "$order") ;; esac
+  prompt=$(ls prompts/"$num"-*.md)
+fi
 [ "$effort" = - ] && effort=
 echo "$prompt -> $agent $model ${effort:-default}" >&2
 if [ "${BATCH:-}" = 1 ]; then

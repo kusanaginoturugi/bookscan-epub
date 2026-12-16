@@ -4,6 +4,7 @@
 
 `bin/make-build-prompts.py` で TSV の全行ぶんを `prompts/` に書き出し、`bin/run-build-prompt.sh NN` で起動する。テンプレートや割り当てを変えたら、書き出し直す。
 
+- `{保存方針}`：通常は Drive に同期。ベンチは指定された DATA_ROOT に保存し、同期しない。
 - `{AGENT}`：`Claude Code`、`Antigravity CLI`、`Codex CLI` のどれか
 - `{MODEL}`：画面に出る正式名（例：`Gemini 4 Hydrogen (Low)`、`Claude Sonnet 5.5`、`gpt-6.1-terra`）と effort
 
@@ -34,7 +35,7 @@
 6. 本文範囲、目次、章見出し、挿絵などを確認する。
 7. 縦書きEPUBを生成する。
 8. EPUBCheckを実行し、問題があれば修正する。
-9. 成果物をGoogle Driveに同期する。
+9. {保存方針}
 10. 処理時間、トークン消費量、電気代を集計して報告する。
 
 ## 処理方針

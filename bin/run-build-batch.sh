@@ -10,12 +10,16 @@
 # Each agent runs non-interactively (BATCH=1 bin/run-build-prompt.sh). The result of each book goes to
 # work/batch/results.tsv and its log to work/batch/ORDER.log; the status column of the TSV is updated.
 set -u
-cd "$(dirname "$0")/.."
-tsv=data/build-assignments.tsv
-dir=work/batch
-mkdir -p "$dir"
+cd "$(dirname "$0")/.." || exit 1
+. bin/build-bench.sh
 host=${MACHINE:-$(cat /etc/hostname 2>/dev/null || uname -n)}
 export MACHINE=$host
+batch_paths "$host"
+if [ -n "${BENCH:-}" ]; then
+  [ $# -gt 0 ] || { echo "specify a bench phase" >&2; exit 2; }
+  [ -z "${WAIT_SLUG:-}" ] || { echo "WAIT_SLUG only supports normal builds" >&2; exit 2; }
+fi
+mkdir -p "$dir" || exit 1
 timeout=${TIMEOUT:-4h}
 log() { echo "$(date '+%F %T') $*" | tee -a "$dir/batch.log"; }
 
@@ -47,22 +51,36 @@ for phase in $phases; do
     if [ -e "$dir/STOP" ]; then log "STOP found, quitting"; exit 0; fi
     row=$(awk -F'\t' -v o="$order" '!/^#/ && $1 == o' "$tsv")
     model=$(echo "$row" | cut -f5); effort=$(echo "$row" | cut -f6); slug=$(echo "$row" | cut -f8)
-    result_file=work/epub/$slug/build-result.txt
-    for d in work/searchable/$slug work/epub/$slug; do
+    root=. run_dir=$dir
+    if [ -n "${BENCH:-}" ]; then
+      bench_root "$host" "$model" "$effort" "$slug"
+      root=$DATA_ROOT run_dir=$DATA_ROOT/batch
+    fi
+    result_file=$root/work/epub/$slug/build-result.txt
+    for kind in searchable epub; do
+      d=$root/work/$kind/$slug
       if [ -e "$d" ]; then
-        prev=$dir/prev/$(date +%Y%m%d-%H%M%S)/$(dirname "$d")
-        mkdir -p "$prev" && mv "$d" "$prev/" && log "moved $d to $prev/"
+        prev=$run_dir/prev/$(date +%Y%m%d-%H%M%S)/work/$kind
+        mkdir -p "$prev" && mv "$d" "$prev/" || exit 1
+        log "moved $d to $prev/"
       fi
     done
     set_status "$order" running "batch $(date '+%F %T')"
     start=$(date '+%F %T'); log "start $order $model $effort $slug"
-    BATCH=1 timeout --kill-after=5m "$timeout" bin/run-build-prompt.sh "$order" < /dev/null > "$dir/$order.log" 2>&1
+    BATCH=1 timeout --kill-after=5m "$timeout" bin/run-build-prompt.sh "$order" < /dev/null > "$run_dir/$order.log" 2>&1
     code=$?; end=$(date '+%F %T')
-    if [ "$code" = 124 ] || [ "$code" = 137 ]; then result=timeout; detail="stopped after $timeout"
+    if [ "$code" = 124 ] || [ "$code" = 137 ]; then result="timeout"; detail="stopped after $timeout"
+    elif [ -n "${BENCH:-}" ] && [ "$code" != 0 ]; then result=failure; detail="agent exited with $code"
     elif [ -f "$result_file" ]; then result=$(sed -n 1p "$result_file"); detail=$(sed -n 2p "$result_file")
     else result=no-result; detail="agent exited without build-result.txt"; fi
+    if [ -n "${BENCH:-}" ] && [ "$result" = success ]; then
+      if ! python3 bin/book-editions.py select "$tsv" "$order" "$root" >> "$run_dir/$order.log" 2>&1; then
+        result=selection-failed
+        detail="check $run_dir/$order.log"
+      fi
+    fi
     printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$order" "$model" "$effort" "$slug" "$start" "$end" "$code" "$result" "$detail" >> "$dir/results.tsv"
-    if [ "$result" = success ]; then set_status "$order" done "batch $start - $end"
+    if [ "$result" = success ]; then set_status "$order" "done" "batch $start - $end"
     else set_status "$order" stopped "batch $result (exit $code): $detail"; fi
     log "end $order exit=$code result=$result"
   done

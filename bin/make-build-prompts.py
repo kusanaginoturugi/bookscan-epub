@@ -4,7 +4,9 @@
 Each file is docs/build-prompt.md's template filled with the row and data/bookscan-catalog.tsv.
 usage: bin/make-build-prompts.py
 """
+import argparse
 import csv
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -46,12 +48,32 @@ def prompt_name(row):
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--bench-row", nargs=2, metavar=("TSV", "ORDER"))
+    args = parser.parse_args()
     catalog = {r["source"]: r for r in rows(ROOT / "data/bookscan-catalog.tsv")}
     doc = (ROOT / "docs/build-prompt.md").read_text(encoding="utf-8")
     template = doc.split("````markdown\n", 1)[1].rsplit("````", 1)[0]
     out = ROOT / "prompts"
-    out.mkdir(exist_ok=True)
-    for row in rows(ROOT / "data/build-assignments.tsv"):
+    policy = "成果物をGoogle Driveに同期する。"
+    if args.bench_row:
+        path, order = args.bench_row
+        assignments = [r for r in rows(path) if r["order"] == order]
+        if len(assignments) != 1:
+            parser.error(f"expected one row for {order}")
+        root = os.environ["DATA_ROOT"]
+        policy = "成果物が指定の DATA_ROOT 内にあることを確認する。"
+        template = (
+            f"この作業では DATA_ROOT={root} を全コマンドで維持する。\n"
+            "work/・output/・review/ はすべて DATA_ROOT 配下を使う。通常の作業領域や"
+            "共有台帳・コードは変更しない。Git 操作と Drive 同期は禁止。"
+            "リポジトリの通常の運用手順よりこの指定を優先する。\n\n"
+            + template.replace("work/epub/", f"{root}/work/epub/")
+        )
+    else:
+        out.mkdir(exist_ok=True)
+        assignments = rows(ROOT / "data/build-assignments.tsv")
+    for row in assignments:
         book = catalog[row["source"]]
         text = template
         if not book["translator"]:
@@ -59,6 +81,7 @@ def main():
         if not book["series"]:
             text = text.replace("- 出版：{叢書}\n", "")
         for key, value in {
+            "{保存方針}": policy,
             "{書名}": row["title"], "{著者}": book["author"], "{訳者}": book["translator"],
             "{叢書}": book["series"], "{ページ数}": row["pages"], "{source}": row["source"],
             "{slug}": row["slug"], "{AGENT}": AGENTS[row["agent"]],
@@ -66,6 +89,9 @@ def main():
         }.items():
             text = text.replace(key, value)
         assert "{" not in text, (row["order"], text[text.index("{"):][:40])
+        if args.bench_row:
+            print(text, end="")
+            return
         (out / prompt_name(row)).write_text(text, encoding="utf-8")
         print(prompt_name(row))
 

@@ -2,7 +2,7 @@
 
 ## 書籍の量産とモデル比較（2026-12-16〜）
 
-次に回す前の見直し（同期の絞り込み、`bench/<マシン名>` でのベンチ、起動前のチェック）は [次のバッチの準備](batch-redesign.md)。
+次に回す前の見直し（同期の絞り込み、`bench/<マシン名>/<モデル名>/<effort>/<実験名>` でのベンチ、起動前のチェック）は [次のバッチの準備](batch-redesign.md)。
 
 Opus 5.5・codex Sol・Gemini 4 Neon で1冊を ePub 3 まで作れることは分かっている。そこで、それより安いモデルと effort でどこまで作れるか、どこまで報告できるかを比べる。割り当ては [`data/build-assignments.tsv`](../data/build-assignments.tsv)、エージェントに渡す指示は、[`docs/build-prompt.md`](build-prompt.md) のテンプレートを `bin/make-build-prompts.py` で埋めた `prompts/NN-マシン-モデル[-effort].md`。起動は全行同じ形で、`bin/run-build-prompt.sh NN`（`NN` は `order`。`0a`・`1` など）。TSV の行からエージェント・モデル・effort を決め、プロンプトのファイルを読み込ませて新規セッションで起動する。割り当てと違うマシンでは止まる（`FORCE=1` で実行）。エージェントの CLI に渡す追加の引数は、番号のあとに書く。人がいないときは `bin/run-build-batch.sh` で、そのマシンの `todo` の行を phase 順に1冊ずつ非対話で回す（全権限を許可、1冊4時間まで、`work/batch/STOP` で次の本の前に止まる）。エージェントは失敗したら報告を書いて終わり、`work/epub/SLUG/build-result.txt` に success／failure を残す。結果は `work/batch/results.tsv` とTSVの `status`。起動は `bin/start-batch.sh マシン名 [phase…]`（例：`bin/start-batch.sh gallsk`、phase 2 を外すなら `bin/start-batch.sh gallsk 0 1`）。マシン名はTSVの `machine` 列の名前で、ホスト名と違ってもよい。前の `work/searchable/SLUG`・`work/epub/SLUG` は `work/batch/prev/` へ退避してから作る。
 

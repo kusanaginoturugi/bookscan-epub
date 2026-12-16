@@ -27,34 +27,47 @@
 
 確かめること：中間ファイルを写さなくても、受け取った側で `bin/build-searchable-book.sh` が高くつく段（OCR・余白・Stockmark・LLM）を飛ばして作り直せるか。今は `*.done` と `*.state.json` で段を飛ばしているので、段ごとの完了の印を何で判断するかを決める（アーカイブと一緒に `*.done` を写す、など）。
 
-### 生成物は後勝ち
+### 完成品はモデルの優先度で選ぶ
 
-パイプラインは更新するたびに精度が上がるので、生成物は新しく作ったものを正とする（後勝ち）。どちらのマシンで作ったかは問わない。比べたいのはベンチのテスト結果で、それは `bench/` に残る（次節）。
+同じ原本から作った検索可能 PDF と EPUB は、通常の `output/` に1組だけ置く。ベンチの各版は比較用に残す。書き込み時刻は完成品の評価に使わない。
+
+- ベンチ用 TSV の末尾、14列目に `priority` を追加する。正の整数で大きいほど優先する。実験やマシンをまたいで同じ基準を使う。未指定なら比較用にだけ保存する。順位は割り当てたモデルと effort に対して人が決める。本文の正しさを自動採点する仕組みはない。
+- バッチが成功した本を `bin/book-editions.py` が確認する。PDF と EPUB が両方あり、EPUBCheck で警告・エラーがない場合に限り、新規または現在より上位の版を採用する。同順位・下位・既存版の順位不明は現状維持。検証失敗は `selection-failed` として記録する。
+- `output/selected/書名 - 著者.json` に採用した原本・モデル・effort・優先度・両ファイルのチェックサムを記録する。採用済みの本を作り直すときも別の `DATA_ROOT` を使う。本文や原本との一致は別途確認する。
+- `bin/sync-drive.sh` の pull と push でも同じ優先度を使う。管理対象の版は2ファイルを照合してから採用情報を送る。両側とも採用情報がない従来のファイルは従来どおり更新日時で同期する。複数マシンの push は同時に行わない。
+
+### OCR キャッシュの世代（今後の計画）
 
 - 今の `bin/sync-drive.sh` は、OCR のアーカイブの世代が食い違うと止まる（`bin/ocr-archive.py` の `OCR generation conflict`）。これを、新しいほうで置き換える動きに変える。
 - 世代を混ぜないことは守る。新しいアーカイブを受け取ったら、その本の展開済みの `ocr/`・`yomitoku/` と、そこから作った中間ファイルを丸ごと入れ替える。中間ファイルは同期しない（上の表）ので、受け取った側で新しい世代から作り直す。
 - 人の判定のファイル（`overrides.tsv`・`judge-human.tsv` など）は生成物ではないので、この入れ替えで消さない。
 
-## 2. ベンチを `bench/<マシン名>` に閉じ込める
+## 2. ベンチを `bench/<マシン名>/<モデル名>/<effort>/<実験名>` に閉じ込める
 
 ### 置き場所
 
-モデル比較のようなベンチは、ふだんの `work/`・`output/`・`review/` を使わず、リポジトリ直下の `bench/<マシン名>/` を `DATA_ROOT` にして作る。`bin/build-searchable-book.sh` と `bin/build-epub.sh` はもう `DATA_ROOT` で置き場所を切り替えられる（[OCRエンジン](ocr-engines.md)の worktree の例と同じ仕組み）。
+モデル比較のようなベンチは、ふだんの `work/`・`output/`・`review/` を使わず、リポジトリ直下の `bench/<マシン名>/<モデル名>/<effort>/<実験名>/` を `DATA_ROOT` にして作る。`bin/build-searchable-book.sh` と `bin/build-epub.sh` はもう `DATA_ROOT` で置き場所を切り替えられる（[OCRエンジン](ocr-engines.md)の worktree の例と同じ仕組み）。
 
 ```text
 bench/gallsk/
-  input   -> ../../input     （原本は共有、読むだけ）
-  vendor  -> ../../vendor
-  .venv-ndl -> ../../.venv-ndl
-  work/   output/   review/  （このマシンのベンチ専用）
-  batch/  （runner のログ・results.tsv・prev/）
+  _batch/trial/  （batch.log、nohup.log、results.tsv、STOP）
+  claude-haiku-5-5/low/trial/
+    input、vendor、.venv-ndl  （リポジトリ直下へのリンク）
+    work/   output/   review/
+    batch/  （order ごとのプロンプトとログ、prev/）
+  claude-sonnet-5-5/low/trial/
+    …同じ構成…
 ```
 
 - `bench/` は `.gitignore` に入れ、`bin/sync-drive.sh` も触らない（`work/` と `output/` しか見ない）。ほかのマシンとも Drive とも混ざらない。
-- 作り直しは `bench/<マシン名>/work/{searchable,epub}/SLUG` を消して始めるだけでよい。Drive から古い世代が戻ってくることはない。
+- 作り直しは `bench/<マシン名>/<モデル名>/<effort>/<実験名>/work/{searchable,epub}/SLUG` を消して始めるだけでよい。Drive から古い世代が戻ってくることはない。
 - 作業マシンのふだんの `work/` に途中の結果があっても、ベンチには影響しない（今回の `infinity-lower` などの扱いが要らなくなる）。
 
-`DATA_ROOT` を見ない箇所（`ROOT / 'input/…'` を直接読むスクリプト）は、原本を読むだけなので、symlink で同じものを指していれば問題ない。`build-aozora-text.py` の `work/600dpi` と `claude-ruby-index.py`・`ruby-bench.py` の `work/` は `DATA_ROOT` を見ない。ベンチの手順で使うかどうかを確かめる。
+### 実行方法
+
+1. `data/bench/trial/gallsk.tsv` などに、`data/build-assignments.tsv` と同じ列と末尾の `priority` を用意する。同じ本を比べる行では `source` と `slug` をそろえ、`order` を分ける。例えば同じ本の Haiku low に10、Sonnet low に20を指定すると、両方成功した場合は順序によらず Sonnet 版が残る。同一実験内の同一モデル・effort・書籍の重複は不可。effort が `-` の保存先は `default`。
+2. `BENCH=trial bin/start-batch.sh gallsk 1` で phase 1 を開始。ベンチでは phase が必須。プロンプトは行ごとにその場で生成し、通常の `prompts/` は使わない。単独で `BENCH=trial MACHINE=gallsk bin/run-build-prompt.sh 1` を起動した場合はベンチ内での製本のみで、採用処理はしない。
+3. `tail -f bench/gallsk/_batch/trial/batch.log` で進捗を確認し、`touch bench/gallsk/_batch/trial/STOP` で次の本の前に止める。再比較で全版を残すときは実験名を変える。`BENCH` 未指定の実行は従来の通常モード。
 
 ### 割り当てをマシンごとに分ける
 
@@ -66,10 +79,10 @@ data/bench/2026-12-xx/13400F.tsv
 ```
 
 - 書き込むのはそのマシンの runner だけ。2台で同じファイルを触らないので、Git で衝突しない。
-- 列は今の TSV と同じ（`machine` 列は要らなくなるが、集計のために残してもよい）。
+- `machine` 列はファイル名と一致させる。
 - runner はバッチの間はコミットしない。終わったら人が（またはマシンごとに）コミットする。
 
-### runner がやること・エージェントにさせないこと
+### runner の分担案（GPU 計測と事前確認は未実装）
 
 今回はエージェントが git・Drive・計測までやり、エージェントごとにふるまいが分かれた。ベンチの条件をそろえるため、環境まわりは runner（`bin/run-build-batch.sh` を改めたもの）が持つ。
 
@@ -78,16 +91,12 @@ data/bench/2026-12-xx/13400F.tsv
 | 起動前のチェック（次節） | runner |
 | `git pull`・`bin/sync-drive.sh` | runner が起動前に1回だけ。バッチの間は誰もしない |
 | 作業ディレクトリを空にする | runner（本ごと） |
-| 開始・終了時刻、GPU 電力の記録（`nvidia-smi` を5秒ごと） | runner（本ごと。`bench/<マシン名>/work/epub/SLUG/gpu-power.csv`） |
+| 開始・終了時刻、GPU 電力の記録（`nvidia-smi` を5秒ごと） | runner（本ごと。`bench/<マシン名>/<モデル名>/<effort>/<実験名>/work/epub/SLUG/gpu-power.csv`） |
 | 本を作る、校正・ルビ・EPUBCheck、報告を書く | エージェント |
 | コミット・push・Drive への同期・共有ファイル（`artifacts.md` など）の編集 | させない。プロンプトで禁止する |
-| `bin/` のコードの修正 | 許すがコミットしない。runner が本ごとに `git diff --stat` を記録し、あとで人が取り込むか決める |
+| `bin/` のコードの修正 | ベンチ中は変更しない |
 
-エージェントへの指示（`docs/build-prompt.md`）は、`DATA_ROOT=bench/<マシン名>` で動かすこと、git と Drive に触らないこと、計測は runner がしていることを書き換える。電気代は runner の `gpu-power.csv` から集計する。
-
-### phase を明示する
-
-`bin/start-batch.sh` は phase を省略できなくする。今回は gallsk を引数なしで起動して、phase 1 のコストを見る前に phase 2 へ入った。
+ベンチ用の指示は Git・Drive の操作を禁止する。現状の GPU 計測はまだエージェント側で行う。
 
 ## 3. 起動前のチェック
 
@@ -103,11 +112,7 @@ data/bench/2026-12-xx/13400F.tsv
 
 ## 4. 進め方
 
-1. `bench/` を `.gitignore` に入れ、`bench/<マシン名>` を作る仕組み（symlink）を足す。
-2. runner を `DATA_ROOT`・マシンごとの割り当て・GPU の記録に対応させ、`bin/start-batch.sh` で phase を必須にする。
-3. `bin/bench-preflight.sh` を作る。
-4. `docs/build-prompt.md` を書き換え、`bin/make-build-prompts.py` でプロンプトを作り直す。
-5. `bin/sync-drive.sh` を同期対象の表どおりに絞り、OCR の世代の食い違いで止めずに後勝ちで入れ替えるようにする。受け取った側で高くつく段が飛ばせることを、1冊で確かめる。
-6. 1冊・1マシンで試してから、2台で回す。
-
-ベンチ（2〜4）と同期の絞り込み（5）は別々に進められる。次のバッチに要るのはベンチのほう。
+1. GPU 計測を runner に移し、ベンチ用の指示も更新する。
+2. `bin/bench-preflight.sh` を作る。
+3. 同期対象の絞り込みと OCR キャッシュの世代管理を実装する。
+4. 1冊・1マシンで試してから、2台で回す。

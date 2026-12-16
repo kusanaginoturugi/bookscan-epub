@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copy the work of each book and output/ between this machine and Google Drive;
-# the newer file wins and nothing is deleted. Run `pull` before starting work and
+# selected books use model priority, other files use timestamps. Run `pull` before starting work and
 # `push` after, so both machines see the files Git cannot hold (book text).
 #
 # - work/searchable and work/epub, plus the verdict dirs (eval, judge,
@@ -110,6 +110,10 @@ for d in $WORK_DIRS; do
       --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' --exclude '*.tmp' "$@"
   fi
 done
-copy output "$@"
+if [ "$WAY" = pull ]; then
+  "$PY" bin/book-editions.py sync "$REMOTE/output" output "$@"
+elif [ -d output ]; then
+  "$PY" bin/book-editions.py sync output "$REMOTE/output" "$@"
+fi
 [ -z "${REVIEW:-}" ] || copy review "$@"
 [ "$WAY" = push ] || unpack
