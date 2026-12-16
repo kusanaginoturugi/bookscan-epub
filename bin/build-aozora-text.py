@@ -179,6 +179,8 @@ def main():
     parser.add_argument('--no-figures', action='store_true', help='leave figures out (their text stays as body)')
     parser.add_argument('--toc', help="contents pages, e.g. '9-11': left out of the text, and lines "
                         "matching their titles at the top of a page become chapter headings")
+    parser.add_argument('--no-numeric-headings', action='store_true',
+                        help="a bare number under the text is a page number (folio), not a chapter heading")
     args = parser.parse_args()
 
     ruby_by_line, ruby_disputes = load_ruby(args.ruby, args.ruby_decisions)
@@ -448,6 +450,8 @@ def main():
             chapter = (not heading and titles and (i <= 1 or len(ls_sorted) <= 4) and len(shown(l['text'])) <= 40
                        and matches_toc(l['text'], titles))
             heading = heading or chapter
+            if heading and args.no_numeric_headings and re.fullmatch(r'[0-9０-９]+', l['text']):
+                heading = False
             # The title of an essay or afterword: opens the page, with a byline next.
             if (not heading and i == 0 and len(shown(l['text'])) <= 25 and l['y0'] >= med_y0 + 75
                     and i + 1 < len(ls_sorted) and is_byline(ls_sorted[i + 1], med_y0, page_y1)):
