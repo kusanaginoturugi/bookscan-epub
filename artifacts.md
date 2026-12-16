@@ -1,6 +1,23 @@
 # 検索可能PDFとレビューの目次
 
+## 奴隷狩りの惑星（2026-12-16）
+
+`bin/build-searchable-book.sh` と `bin/build-epub.sh` で機械処理。EPUB本文は15〜245ページ（1〜27章、ルビ84件、挿絵17点、目次27項目）。EPUBCheck 5.4.0 はエラー・警告0。人手レビュー未実施で、校正候補291件、ルビ監査14件、括弧不一致172件を残件として記録。計測報告は `work/epub/doreigari-no-wakusei/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/奴隷狩りの惑星%20-%20A・バートラム・チャンドラー.pdf)・[ePub 3](output/epub/奴隷狩りの惑星%20-%20A・バートラム・チャンドラー.epub) | 264ページ。本文231ページ（15〜245ページ）、27章、84ルビ、挿絵17点、目次27項目。EPUBCheck 5.4.0 でエラー・警告0 |
+
 このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「成果物の保管」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
+
+## 遺伝子の使命（2026-12-16）
+
+L・M・ビジョルド（小木曽絢子訳、創元SF文庫）。人の判定なしで `bin/build-searchable-book.sh` と `bin/build-epub.sh`（8〜344ページ）を通し、本文の誤読9行を原本と照合して `overrides.tsv` で、ルビはローカルLLMの検算結果と原本の切り出しから `ruby-human.tsv` で直した。処理時間・トークン・電気代の計測は `work/epub/idenshi-no-shimei/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/遺伝子の使命%20-%20L・M・ビジョルド.pdf)・[ePub 3](output/epub/遺伝子の使命%20-%20L・M・ビジョルド.epub) | 356ページ。ePub 3 は8〜344ページ（献辞・1〜15章・訳者あとがき、600ルビ、挿絵なし、目次16項目）、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/idenshi-no-shimei-voicing/index.html)・[判断モデル](review/idenshi-no-shimei-judge/index.html)・[抜き取り検査](review/idenshi-no-shimei-proofread/index.html)・[ルビ検算](review/idenshi-no-shimei-ruby/index.html) | 人のレビューはなし。ルビ検算23件はエージェントが原本の切り出しを見て決めた |
 
 ## シャーロック・ホームズの宇宙戦争（2026-12-15）
 

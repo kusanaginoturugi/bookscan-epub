@@ -182,6 +182,10 @@
 <li><a href="#検索可能pdfとレビューの目次"
 id="toc-検索可能pdfとレビューの目次">検索可能PDFとレビューの目次</a>
 <ul>
+<li><a href="#奴隷狩りの惑星2026-12-16"
+id="toc-奴隷狩りの惑星2026-12-16">奴隷狩りの惑星（2026-12-16）</a></li>
+<li><a href="#遺伝子の使命2026-12-16"
+id="toc-遺伝子の使命2026-12-16">遺伝子の使命（2026-12-16）</a></li>
 <li><a href="#シャーロックホームズの宇宙戦争2026-12-15"
 id="toc-シャーロックホームズの宇宙戦争2026-12-15">シャーロック・ホームズの宇宙戦争（2026-12-15）</a></li>
 <li><a href="#不確定世界の探偵物語2026-12-15"
@@ -239,6 +243,38 @@ id="toc-epubpdf-振り分けの確認2026-12-03">EPUB/PDF
 </ul>
 </nav>
 <h1 id="検索可能pdfとレビューの目次">検索可能PDFとレビューの目次</h1>
+<h2 id="奴隷狩りの惑星2026-12-16">奴隷狩りの惑星（2026-12-16）</h2>
+<p><code>bin/build-searchable-book.sh</code> と
+<code>bin/build-epub.sh</code>
+で機械処理。EPUB本文は15〜245ページ（1〜27章、ルビ84件、挿絵17点、目次27項目）。EPUBCheck
+5.4.0
+はエラー・警告0。人手レビュー未実施で、校正候補291件、ルビ監査14件、括弧不一致172件を残件として記録。計測報告は
+<code>work/epub/doreigari-no-wakusei/usage-report.md</code>。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/奴隷狩りの惑星%20-%20A・バートラム・チャンドラー.pdf">検索可能PDF</a>・<a
+href="output/epub/奴隷狩りの惑星%20-%20A・バートラム・チャンドラー.epub">ePub
+3</a></td>
+<td>264ページ。本文231ページ（15〜245ページ）、27章、84ルビ、挿絵17点、目次27項目。EPUBCheck
+5.4.0 でエラー・警告0</td>
+</tr>
+</tbody>
+</table>
 <p>このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（<code>output/</code>
 のPDF、<code>review/</code>
 のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle
@@ -252,6 +288,48 @@ href="README.html">README</a>の「成果物の保管」の手順で
 して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（<code>/PageLayout /TwoPageLeft</code>）で、1ページ目をページ全体に合わせて開く（<code>/OpenAction</code>
 の <code>/Fit</code>）設定を持つ。Firefoxでの効き方は<a
 href="docs/progress.html">作業記録</a>のPDFの初期表示設定を参照。</p>
+<h2 id="遺伝子の使命2026-12-16">遺伝子の使命（2026-12-16）</h2>
+<p>L・M・ビジョルド（小木曽絢子訳、創元SF文庫）。人の判定なしで
+<code>bin/build-searchable-book.sh</code> と
+<code>bin/build-epub.sh</code>（8〜344ページ）を通し、本文の誤読9行を原本と照合して
+<code>overrides.tsv</code>
+で、ルビはローカルLLMの検算結果と原本の切り出しから
+<code>ruby-human.tsv</code> で直した。処理時間・トークン・電気代の計測は
+<code>work/epub/idenshi-no-shimei/usage-report.md</code>。</p>
+<table>
+<colgroup>
+<col style="width: 33%" />
+<col style="width: 33%" />
+<col style="width: 33%" />
+</colgroup>
+<thead>
+<tr>
+<th>種類</th>
+<th>ファイル</th>
+<th>内容</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>完成品</td>
+<td><a
+href="output/searchable/遺伝子の使命%20-%20L・M・ビジョルド.pdf">検索可能PDF</a>・<a
+href="output/epub/遺伝子の使命%20-%20L・M・ビジョルド.epub">ePub
+3</a></td>
+<td>356ページ。ePub 3
+は8〜344ページ（献辞・1〜15章・訳者あとがき、600ルビ、挿絵なし、目次16項目）、EPUBCheck
+5.4.0 でエラー・警告0</td>
+</tr>
+<tr>
+<td>レビュー</td>
+<td><a href="review/idenshi-no-shimei-voicing/index.html">パ／バ</a>・<a
+href="review/idenshi-no-shimei-judge/index.html">判断モデル</a>・<a
+href="review/idenshi-no-shimei-proofread/index.html">抜き取り検査</a>・<a
+href="review/idenshi-no-shimei-ruby/index.html">ルビ検算</a></td>
+<td>人のレビューはなし。ルビ検算23件はエージェントが原本の切り出しを見て決めた</td>
+</tr>
+</tbody>
+</table>
 <h2
 id="シャーロックホームズの宇宙戦争2026-12-15">シャーロック・ホームズの宇宙戦争（2026-12-15）</h2>
 <p>マンリー・ウェイド・ウェルマン＆ウェイド・ウェルマン（深町眞理子訳、創元推理文庫）。人の判定なしで

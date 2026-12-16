@@ -2,15 +2,15 @@
 order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_score	note
 0a	0	gallsk	claude	claude-opus-5-5	-	不確定世界の探偵物語	fukakutei-sekai-no-tantei-monogatari	0101-20150604113409691_check.pdf	436	todo		13400F（2026-12-15）との比較用の作り直し
 0b	0	gallsk	agy	gemini-4-neon	medium	シャーロック・ホームズの宇宙戦争	sherlock-holmes-no-uchu-senso	0101-20150604103621799_check.pdf	340	todo		13400F（2026-12-15）との比較用の作り直し
-1	1	13400F	claude	claude-sonnet-5-5	low	遺伝子の使命	idenshi-no-shimei	0101-20150604101815623_check.pdf	356	todo		
+1	1	13400F	claude	claude-sonnet-5-5	low	遺伝子の使命	idenshi-no-shimei	0101-20150604101815623_check.pdf	356	done		batch 2026-12-16 10:28:07 - 2026-12-16 11:15:22
 2	1	gallsk	claude	claude-haiku-5-5	low	インフィニティ・リミテッド（下）	infinity-lower	0101-20150604104739464_check.pdf	388	todo		
-3	1	13400F	agy	gemini-4-hydrogen	low	SFカーニバル	sf-carnival	0101-20150604091123811_check.pdf	292	running		
+3	1	13400F	agy	gemini-4-hydrogen	low	SFカーニバル	sf-carnival	0101-20150604091123811_check.pdf	292	done		manual run 2026-12-16 (before the batch); usage-report.md in work/epub/sf-carnival
 4	1	gallsk	codex	gpt-6.1-terra	low	暗黒星雲突破！	ankoku-seiun-toppa	0101-20150604113128820_check.pdf	216	todo		
-5	1	13400F	codex	gpt-6-luna	low	奴隷狩りの惑星	doreigari-no-wakusei	0101-20150604093338429_check.pdf	264	todo		
+5	1	13400F	codex	gpt-6-luna	low	奴隷狩りの惑星	doreigari-no-wakusei	0101-20150604093338429_check.pdf	264	done		batch 2026-12-16 11:15:22 - 2026-12-16 12:10:24
 6	1	gallsk	claude	claude-sonnet-5-5	medium	天の光はすべて星	ten-no-hikari	0101-20150604093213611_check.pdf	284	todo		
-7	1	13400F	claude	claude-haiku-5-5	medium	地球の静止する日	chikyu-no-seishi-suru-hi	0101-20150604104853268_check.pdf	436	todo		
+7	1	13400F	claude	claude-haiku-5-5	medium	地球の静止する日	chikyu-no-seishi-suru-hi	0101-20150604104853268_check.pdf	436	done		batch 2026-12-16 12:10:24 - 2026-12-16 13:17:55
 8	1	gallsk	agy	gemini-4-hydrogen	medium	人狼原理	jinrou-genri	0101-20150604104507395_check.pdf	292	todo		
-9	1	13400F	codex	gpt-6.1-terra	medium	宇宙戦闘機アルファ・バグ	uchu-sentouki-alpha-bug	0101-20150604091815296_check.pdf	404	todo		
+9	1	13400F	codex	gpt-6.1-terra	medium	宇宙戦闘機アルファ・バグ	uchu-sentouki-alpha-bug	0101-20150604091815296_check.pdf	404	stopped		batch failure (exit 0): GPU連続電力計測が開始直後に終了し、積算電力量と電気代を算出できない
 10	1	gallsk	codex	gpt-6-luna	medium	お前が悪い！	omae-ga-warui	0101-20150604114458933_check.pdf	324	todo		
 11	2	13400F	claude	claude-sonnet-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo		
 12	2	gallsk	claude	claude-haiku-5-5	high	永遠なる天空の調	eien-naru-tenkuu-no-shirabe	0101-20150604102745351_check.pdf	516	todo		
