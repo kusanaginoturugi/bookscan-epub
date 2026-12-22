@@ -50,6 +50,60 @@ class Workspace(unittest.TestCase):
         return path
 
 
+class RubyCheck(Workspace):
+    """bin/check-ruby.sh and the condition build-epub.sh runs it on, with the tools stubbed."""
+
+    def tool(self, path, body):
+        self.write(path, '#!/bin/sh\n' + body).chmod(0o755)
+
+    def setUp(self):
+        super().setUp()
+        self.tool('.venv-ndl/bin/python', 'echo "$(basename "$1") $*" >> "$DATA_ROOT/calls"\n'
+                  'case "$*" in *"$FAIL_ON"*) [ -z "$FAIL_ON" ] || exit 1 ;; esac\n')
+        for name in ('agy', 'claude', 'java'):
+            self.tool(f'path/{name}', 'exit 0\n')
+        self.write('vendor/AozoraEpub3/AozoraEpub3.jar', '')
+        self.write('work/searchable/book/lines.tsv', '')
+        self.write('work/epub/book/ruby.tsv', '')
+        source = (ROOT / 'data/bookscan-catalog.tsv').read_text().splitlines()[1].split('\t')[0]
+        self.source = source
+
+    def build(self, fail_on='', **env):
+        env = dict(os.environ, DATA_ROOT=str(self.root), FAIL_ON=fail_on, JAVA=str(self.root / 'path/java'),
+                   PATH=f"{self.root / 'path'}:{os.environ['PATH']}", **env)
+        for name in ('SKIP_RUBY', 'RUBY_CHECK', 'SKIP_RUBY_CHECK'):
+            if name not in env:
+                env.pop(name, None)
+        done = subprocess.run([str(ROOT / 'bin/build-epub.sh'), self.source, 'book', '--start-page', '3', '--end-page', '9'],
+                              capture_output=True, text=True, env=env)
+        calls = (self.root / 'calls').read_text()
+        (self.root / 'calls').unlink()
+        return done, calls
+
+    def test_new_book_runs_all_stages_with_its_page_range(self):
+        done, calls = self.build()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('--start-page 3 --end-page 9 --title', calls)
+        for stage in ('--runner agy --model Gemini Hydrogen (Medium)', '--confirm-of gemini-hydrogen-medium',
+                      '--split-of sonnet,gemini-hydrogen-medium', '--vote sonnet,gemini-hydrogen-medium,opus --write'):
+            self.assertIn(stage, calls)
+        self.assertLess(calls.index('--vote'), calls.index('import-ruby-decisions.py'))
+
+    def test_checked_and_text_only_builds_do_not_ask_models(self):
+        self.assertNotIn('claude-ruby-index', self.build(SKIP_RUBY='1')[1])
+        self.assertNotIn('claude-ruby-index', self.build(SKIP_RUBY_CHECK='1')[1])
+        self.write('work/epub/book/ruby-human.tsv', '')
+        self.assertNotIn('claude-ruby-index', self.build()[1])
+        self.assertIn('claude-ruby-index', self.build(RUBY_CHECK='1', SKIP_RUBY='1')[1])
+
+    def test_failed_check_writes_no_vote_and_still_builds(self):
+        done, calls = self.build(fail_on='--confirm-of')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn('--vote', calls)
+        self.assertIn('build-aozora-text.py', calls)
+        self.assertIn('ruby check did not finish', done.stderr)
+
+
 class RubyDecisions(Workspace):
     header = 'id\tpage\tline_id\tchar_pos\tbase\truby\n'
 

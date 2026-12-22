@@ -99,7 +99,7 @@ bin/build-epub.sh "$SOURCE" hoshi-wo-tsugu-mono
 bin/build-epub.sh 0101-20150604091458299_check.pdf kyojin-tachi-no-hoshi --end-page 471
 ```
 
-- 中では、ルビの抽出（`extract-ruby.py`）→ ルビの並べ直し（`align-ruby.py`）→ 青空文庫形式のテキスト（`build-aozora-text.py`）→ AozoraEpub3 の順に動く。
+- 中では、ルビの抽出（`extract-ruby.py`）→ ルビの並べ直し（`align-ruby.py`）→ 新しい本はルビのモデル検算（`check-ruby.sh`）→ 青空文庫形式のテキスト（`build-aozora-text.py`）→ AozoraEpub3 の順に動く。
 - ルビの並べ直し（`align-ruby.py`）は、`ruby.tsv` のルビの塊を辞書（SudachiPy。`.venv-ndl` に `uv pip install sudachipy sudachidict-core`）で親文字に合わせ直し、`ruby-aligned.tsv` に書く。隣り合う塊（次の行の頭の塊も）をつないだ読みが、近くの漢字の並びの読み（文の中での読み、辞書にある別の読み、字ごとの読みの組み合わせ）と合えば、その並びを親文字にする。1語のルビが割れた塊（状況：じよう＋きよう）はつなぎ、行をまたぐ語（今｜日）は `｜今` と `日《きよう》` に書き分ける（段落で行をつなぐと ｜今日《きよう》 になる）。1つの塊に2語分あれば分ける（天井《てんじよう》を仰《あお》）。英字の語に1字ずつ付いたルビ（OEDIPA：エ・ディ・イ・パ）は、語の高さのルビの列を3つの認識モデルで読み直して1つのルビにし、本の中で読みをそろえ、親文字を全角にする（｜ＯＥＤＩＰＡ《エデイパ》）。辞書で決まらない塊は `ruby.tsv` のLLMの答えを使う。数秒で終わり、`build-epub.sh` が毎回通す（`SKIP_RUBY=1` でも）。
 - ルビの抜き取り検査：`bin/build-ruby-sample.py work/searchable/SLUG work/epub/SLUG/ruby-aligned.tsv work/epub/SLUG/ruby-sample.tsv review/SLUG-ruby-sample/index.html --source $SOURCE --start-page N --end-page M` で、本文の範囲から無作為に200の塊を選び、原本の切り出しと今の ePub のルビを並べた画面を作る。正しい「親文字《ルビ》」を選ぶか書いて保存する（`ruby-sample-human.tsv`）。`--score 名前=ルビのTSV`（繰り返せる）で、その答えに対する正解率と外れを出す。
 - AozoraEpub3 の XHTML テンプレートは `xml:lang="ja"` しか出さないので、`build-epub.sh` が実行のたびに `vendor/AozoraEpub3/template/item/xhtml/*.vm` へ `lang="ja"` を足す。`lang` しか見ないリーダーでも中国語の字形にならないようにするため。
@@ -128,6 +128,19 @@ L1421: mismatch close 」 (top=None) | ...　知るものかね」...
 ```
 
 `L` の数字はテキストファイルの行番号。原本を見て、OCR の誤りなら `overrides.tsv` に補正を足して検索可能PDFから作り直す。原本どおり（会話が段落をまたぐなど）なら、そのままでよい。
+
+### ルビのモデル検算
+
+新しい本（`work/epub/SLUG/` に `ruby-human.tsv` も `ruby-claude.tsv` もない本）では、`build-epub.sh` が `bin/check-ruby.sh` を自動で通す。
+
+1. ルビの一覧（`review/SLUG-ruby-index/index.html`）を作り、怪しい組（同じ親文字に別のルビ、同じルビが別の親文字、辞書で未確認）を選ぶ。
+2. Gemini Hydrogen（`agy`）が原本の切り抜きを見て答える。Sonnet は、Gemini が機械と違う答えを出した所と辞書で未確認の所を見る。2つが割れた所だけ Opus が見る。
+3. 2つ以上が同じ答えならそれを `work/epub/SLUG/ruby-claude.tsv` に書く。決まらなかった箇所の id は最後に出るので、一覧の画面で人が決める。
+
+- 答えは `work/judge/SLUG-index-モデル名/answers.tsv` に残り、途中で止まっても続きから聞く。
+- 検算が最後まで行かなかったときは、機械のルビのまま ePub を作って警告を出す。`RUBY_CHECK=1 SKIP_RUBY=1 bin/build-epub.sh …` でやり直す。
+- 既存の本にかけるのも `RUBY_CHECK=1`。使わないなら `SKIP_RUBY_CHECK=1`。`SKIP_RUBY=1` だけの作り直し（全冊の一括再ビルド）では走らない。
+- `agy` のモデル名は変わることがある。`agy --model x -p x` で今の名前を見て、`RUBY_CHECK_GEMINI` で渡す（既定 `Gemini Hydrogen (Medium)`）。
 
 ### ルビ検算レビュー
 

@@ -3,6 +3,7 @@
 # usage: bin/build-epub.sh SOURCE.pdf SLUG [extra args for build-aozora-text.py]
 # With no extra args, the args recorded for SLUG in data/epub-books.tsv are used.
 set -eu
+UNCHECKED=
 
 BIN=$(cd "$(dirname "$0")" && pwd)
 DATA_ROOT=${DATA_ROOT:-$(dirname "$BIN")}
@@ -46,6 +47,14 @@ if [ -e "$RUBY" ]; then
   "$PY" -W ignore "$BIN/align-ruby.py" "$WORK" "$RUBY" "$EPUB_WORK/ruby-aligned.tsv" --source "$SOURCE" \
     --device "$(cat "$WORK/device" 2>/dev/null || echo cpu)"
   RUBY=$EPUB_WORK/ruby-aligned.tsv
+  # A new book's rubies (nobody has decided any yet) are checked against the page images by
+  # models. RUBY_CHECK=1 checks any book, SKIP_RUBY_CHECK=1 none; a failed check leaves the
+  # ePub with the machine's rubies.
+  if [ -z "${SKIP_RUBY_CHECK:-}" ] && { [ -n "${RUBY_CHECK:-}" ] || { [ -z "${SKIP_RUBY:-}" ] &&
+      [ ! -e "$EPUB_WORK/ruby-claude.tsv" ] && [ ! -e "$EPUB_WORK/ruby-human.tsv" ]; }; }; then
+    echo "[$(date +%T)] check ruby: $TITLE"
+    "$BIN/check-ruby.sh" "$SOURCE" "$SLUG" "$@" || UNCHECKED=1
+  fi
   # Tie a person's (ruby-human.tsv) and the models' (ruby-claude.tsv) rubies to their places.
   "$PY" "$BIN/import-ruby-decisions.py" "$EPUB_WORK"
   set -- --ruby "$RUBY" --ruby-decisions "$EPUB_WORK/ruby-decisions.tsv" "$@"
@@ -66,3 +75,5 @@ echo "[$(date +%T)] run AozoraEpub3"
   "$JAVA" -cp AozoraEpub3.jar AozoraEpub3 -enc UTF-8 -i "$BIN/../data/aozoraepub3.ini" -c "$COVER" -of -d "$OUT" "$TXT"
 )
 echo "[$(date +%T)] done: $OUT/$TITLE.epub"
+[ -z "${UNCHECKED:-}" ] ||
+  echo "warning: ruby check did not finish; rubies are the machine's. Run again with RUBY_CHECK=1 SKIP_RUBY=1" >&2

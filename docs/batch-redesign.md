@@ -54,7 +54,7 @@ bench/gallsk/
 - 作り直しは `bench/<マシン名>/work/{searchable,epub}/SLUG` を消して始めるだけでよい。Drive から古い世代が戻ってくることはない。
 - 作業マシンのふだんの `work/` に途中の結果があっても、ベンチには影響しない（今回の `infinity-lower` などの扱いが要らなくなる）。
 
-`DATA_ROOT` を見ない箇所（`ROOT / 'input/…'` を直接読むスクリプト）は、原本を読むだけなので、symlink で同じものを指していれば問題ない。`build-aozora-text.py` の `work/600dpi` と `claude-ruby-index.py`・`ruby-bench.py` の `work/` は `DATA_ROOT` を見ない。ベンチの手順で使うかどうかを確かめる。
+`DATA_ROOT` を見ない箇所（`ROOT / 'input/…'` を直接読むスクリプト）は、原本を読むだけなので、symlink で同じものを指していれば問題ない。`build-aozora-text.py` の `work/600dpi` と `ruby-bench.py` の `work/` は `DATA_ROOT` を見ない。ベンチの手順で使うかどうかを確かめる。
 
 ### 割り当てをマシンごとに分ける
 

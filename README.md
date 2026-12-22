@@ -42,7 +42,7 @@ flowchart LR
 閲覧用PDF（背景・傾き補正） → NDLOCR-Lite → 余白つき再認識 → YomiToku → Stockmark-OCR → パ／バ判定（確率差＋LLM） → 判断モデル（NDL vs YomiToku） → 文字層再構築 → 書誌設定 → 抜き取り検査。
 
 ePub 3 の内部パイプライン（`bin/build-epub.sh`）：
-ルビ抽出（`extract-ruby.py`） → 辞書によるルビ並べ直し（`align-ruby.py`） → 決定レイヤー統合（`import-ruby-decisions.py`） → 青空文庫形式テキスト生成（`build-aozora-text.py`） → AozoraEpub3 変換。
+ルビ抽出（`extract-ruby.py`） → 辞書によるルビ並べ直し（`align-ruby.py`） → 新しい本はモデル検算（`check-ruby.sh`） → 決定レイヤー統合（`import-ruby-decisions.py`） → 青空文庫形式テキスト生成（`build-aozora-text.py`） → AozoraEpub3 変換。
 
 ## 環境準備
 
@@ -105,7 +105,8 @@ bin/build-epub.sh "$SOURCE" kyojin-tachi-no-hoshi --start-page 8 --end-page 471
 
 - 出力先は `output/epub/書名 - 著者.epub`（中間テキストは `work/epub/SLUG/`）。
 - 各本の引数は `data/epub-books.tsv` に記録してあり、第3引数以降を省略するとそこから自動で読み込まれる。
-- ルビ抽出を飛ばして本文・見出し・字下げ・図版だけ再生成するには `SKIP_RUBY=1` を付ける。
+- 新しい本（`ruby-human.tsv` も `ruby-claude.tsv` もない本）では、怪しいルビを原本の画像と照らすモデル検算（`bin/check-ruby.sh`、Gemini → Sonnet → Opus の多数決）も自動で走る。`agy` と `claude` のログインが要る。飛ばすなら `SKIP_RUBY_CHECK=1`、既存の本にもかけるなら `RUBY_CHECK=1`。
+- ルビ抽出を飛ばして本文・見出し・字下げ・図版だけ再生成するには `SKIP_RUBY=1` を付ける（モデル検算も走らない）。
 
 ```sh
 # data/epub-books.tsv 登録済みの全冊を一括再ビルド（ルビは既存キャッシュを使用）
@@ -118,7 +119,7 @@ done
 - **見出し**：章番号（OCR誤読の連番修復つき）・`第一章〇〇`・`1 タイトル`・部見出し・`プロローグ`/`訳者あとがき` 等に加え、先頭20ページ以内の `目次` ページを自動検出して章タイトルを照合（`--toc` で手動指定、`--toc none` で無効化）。白抜きロゴなど OCR 不能な章扉は `work/searchable/SLUG/headings.tsv` で補完。
 - **字下げ**：2〜10字下げのブロック（手紙・電文・詩・引用等）を `［＃ここからＮ字下げ］`〜`［＃ここで字下げ終わり］` で出力。下端揃えの署名・出典は `［＃地付き］` / `［＃地からＮ字上げ］`。
 - **図版**：NDLOCR-Lite の `図版` と YomiToku の `figures` を統合して挿絵（`［＃挿絵（…）入る］`）とキャプションを出力。取りこぼしや全面カラー口絵は `work/searchable/SLUG/figures.tsv` で指定可能。
-- **ルビ**：`extract-ruby.py`（PARSeq＋LLM）→ `align-ruby.py`（SudachiPy）→ `import-ruby-decisions.py`（人手・モデル判定レイヤー）で付与。ルビ検算は `bin/audit-ruby.py`、抜き取り検査は `bin/build-ruby-sample.py`。
+- **ルビ**：`extract-ruby.py`（PARSeq＋LLM）→ `align-ruby.py`（SudachiPy）→ `check-ruby.sh`（新しい本のモデル検算）→ `import-ruby-decisions.py`（人手・モデル判定レイヤー）で付与。ルビ検算は `bin/audit-ruby.py`、抜き取り検査は `bin/build-ruby-sample.py`。
 
 ### 3. 複数マシン間の同期（Google Drive）
 
