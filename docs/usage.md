@@ -45,6 +45,7 @@ NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 - 初回は OCR（NDLOCR-Lite）→ 余白つき再認識 → YomiToku → Stockmark-OCR → パ／バ → 判断モデル → 文字層 → 書誌設定 → 機械処理のみの版 → 抜き取り検査、の順に全部走る。
 - 最後にレビュー画面の場所と、まだ人が見ていない箇所の数が出る。
 - 済んだ段は飛ばす。パ／バ・判断モデル・文字層は、入力の中身が変わったときだけ作り直す。
+- GPU を使う段の前に、llama-server（`LLM_URL` がこのマシンのとき）に載っているモデルを全部降ろし、終わったら載せ直す（`bin/gpu-models.py`。`build-epub.sh` のルビ抽出も同じ）。12GB の GPU では、常駐のモデルがあると Stockmark-OCR や判断用の LLM が載らないため。その間、音声入力などほかのプログラムがモデルを呼ぶと載り直し、段が失敗することがある。そのときは同じコマンドで続きから再開する。ほかのモデルが GPU をふさいでいて載せ直せなかったときは、`could not load again` の警告にモデル名が出る。途中で強制終了して載せ直せなかった分は、次に同じ本を実行したときに戻る。
 - 1冊は最初と同じデバイス（`cpu`/`cuda`）で通す。違うと止まる。
 - 試運転は `MAX_PAGES=8` を付ける（作業ディレクトリは `SLUG-first8` になる）。
 
@@ -56,6 +57,7 @@ NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 | `VOCAB_FROM=前作のSLUG` | 同じシリーズの前作のカタカナ語を「本の中の語」の規則に足す（コンマ区切りで複数） |
 | `SKIP_YOMITOKU=1` / `SKIP_JUDGE=1` | その段を使わない（最初の実行で決まり、あとから変えられない） |
 | `SKIP_STOCKMARK=1` | パ／バの段に Stockmark-OCR を使わない（いつでも変えられる。変えるとパ／バの段から作り直す） |
+| `KEEP_MODELS=1` | llama-server に載っているモデルを降ろさない（下記） |
 | `UPGRADE=1` | 古い作業ディレクトリに新しい段を通す |
 
 ### レビューして再実行する
@@ -99,10 +101,11 @@ bin/build-epub.sh "$SOURCE" hoshi-wo-tsugu-mono
 bin/build-epub.sh 0101-20150604091458299_check.pdf kyojin-tachi-no-hoshi --end-page 471
 ```
 
-- 中では、ルビの抽出（`extract-ruby.py`）→ ルビの並べ直し（`align-ruby.py`）→ 青空文庫形式のテキスト（`build-aozora-text.py`）→ AozoraEpub3 の順に動く。
+- 中では、ルビの抽出（`extract-ruby.py`）→ ルビの並べ直し（`align-ruby.py`）→ 新しい本はルビのモデル検算（`check-ruby.sh`）→ 青空文庫形式のテキスト（`build-aozora-text.py`）→ AozoraEpub3 の順に動く。
 - ルビの並べ直し（`align-ruby.py`）は、`ruby.tsv` のルビの塊を辞書（SudachiPy。`.venv-ndl` に `uv pip install sudachipy sudachidict-core`）で親文字に合わせ直し、`ruby-aligned.tsv` に書く。隣り合う塊（次の行の頭の塊も）をつないだ読みが、近くの漢字の並びの読み（文の中での読み、辞書にある別の読み、字ごとの読みの組み合わせ）と合えば、その並びを親文字にする。1語のルビが割れた塊（状況：じよう＋きよう）はつなぎ、行をまたぐ語（今｜日）は `｜今` と `日《きよう》` に書き分ける（段落で行をつなぐと ｜今日《きよう》 になる）。1つの塊に2語分あれば分ける（天井《てんじよう》を仰《あお》）。英字の語に1字ずつ付いたルビ（OEDIPA：エ・ディ・イ・パ）は、語の高さのルビの列を3つの認識モデルで読み直して1つのルビにし、本の中で読みをそろえ、親文字を全角にする（｜ＯＥＤＩＰＡ《エデイパ》）。辞書で決まらない塊は `ruby.tsv` のLLMの答えを使う。数秒で終わり、`build-epub.sh` が毎回通す（`SKIP_RUBY=1` でも）。
 - ルビの抜き取り検査：`bin/build-ruby-sample.py work/searchable/SLUG work/epub/SLUG/ruby-aligned.tsv work/epub/SLUG/ruby-sample.tsv review/SLUG-ruby-sample/index.html --source $SOURCE --start-page N --end-page M` で、本文の範囲から無作為に200の塊を選び、原本の切り出しと今の ePub のルビを並べた画面を作る。正しい「親文字《ルビ》」を選ぶか書いて保存する（`ruby-sample-human.tsv`）。`--score 名前=ルビのTSV`（繰り返せる）で、その答えに対する正解率と外れを出す。
 - AozoraEpub3 の XHTML テンプレートは `xml:lang="ja"` しか出さないので、`build-epub.sh` が実行のたびに `vendor/AozoraEpub3/template/item/xhtml/*.vm` へ `lang="ja"` を足す。`lang` しか見ないリーダーでも中国語の字形にならないようにするため。
+- 画像だけのページは、リーダーが本文を縦書きに固定しても画面の幅に収まるように、`build-epub.sh` が `vendor/AozoraEpub3/template/item/style/book-style.css` に画像ページ用の指定を足す（1回だけ）。ないと、yomikake の縦書き表示で画像の左端が切れる。画面より縦長の画像は、高さに合わせて縮む。
 - 完成品は `output/epub/書名 - 著者.epub`、途中のテキストは `work/epub/SLUG/書名 - 著者.txt`、表紙は原本1ページ目から `cover.jpg` を作る。
 - 3番目以降の引数は `build-aozora-text.py` に渡る。`--start-page`・`--end-page` で本文に入れるページを絞る。奥付や出版社の広告目録が入ると、括弧不一致が大量に出る（『巨人たちの星』は 226件 → 471ページまでに絞って6件）。
 - 本ごとの引数は `data/epub-books.tsv` に記録してある。3番目以降の引数を付けずに実行すると、そこに書いた引数が使われる。新しい本を ePub にしたら、使った引数をここに足す。全冊の作り直しは `tail -n +3 data/epub-books.tsv | while IFS="$(printf '\t')" read src slug args; do SKIP_RUBY=1 bin/build-epub.sh "$src" "$slug"; done`。
@@ -129,6 +132,19 @@ L1421: mismatch close 」 (top=None) | ...　知るものかね」...
 
 `L` の数字はテキストファイルの行番号。原本を見て、OCR の誤りなら `overrides.tsv` に補正を足して検索可能PDFから作り直す。原本どおり（会話が段落をまたぐなど）なら、そのままでよい。
 
+### ルビのモデル検算
+
+新しい本（`work/epub/SLUG/` に `ruby-human.tsv` も `ruby-claude.tsv` もない本）では、`build-epub.sh` が `bin/check-ruby.sh` を自動で通す。
+
+1. ルビの一覧（`review/SLUG-ruby-index/index.html`）を作り、怪しい組（同じ親文字に別のルビ、同じルビが別の親文字、辞書で未確認）を選ぶ。
+2. Gemini Hydrogen（`agy`）が原本の切り抜きを見て答える。Sonnet は、Gemini が機械と違う答えを出した所と辞書で未確認の所を見る。2つが割れた所だけ Opus が見る。
+3. 2つ以上が同じ答えならそれを `work/epub/SLUG/ruby-claude.tsv` に書く。決まらなかった箇所の id は最後に出るので、一覧の画面で人が決める。
+
+- 答えは `work/judge/SLUG-index-モデル名/answers.tsv` に残り、途中で止まっても続きから聞く。
+- 検算が最後まで行かなかったときは、機械のルビのまま ePub を作って警告を出す。`RUBY_CHECK=1 SKIP_RUBY=1 bin/build-epub.sh …` でやり直す。
+- 既存の本にかけるのも `RUBY_CHECK=1`。使わないなら `SKIP_RUBY_CHECK=1`。`SKIP_RUBY=1` だけの作り直し（全冊の一括再ビルド）では走らない。
+- `agy` のモデル名は変わることがある。`agy --model x -p x` で今の名前を見て、`RUBY_CHECK_GEMINI` で渡す（既定 `Gemini Hydrogen (Medium)`）。
+
 ### ルビ検算レビュー
 
 抽出したルビをローカルLLMで検算し、原本の2倍の切り出しつきで確認する画面を作る。
@@ -143,6 +159,7 @@ S=hoshi-wo-tsugu-mono
 - LLM が怪しいとした箇所と、親文字にひらがなが混じる・ルビの縦幅が親文字に足りないなど機械的に怪しい箇所が並ぶ。
 - 判定は Gemini Flash（agy）か Claude Sonnet（`claude -p --model sonnet`）に任せる（2026-12-04 から。それまでは人、または Flash と目視で確定していた）。Sonnet は人の判定291問で87.3%（`work/judge-bench/ruby/`、問題・プロンプト・採点 `score.py`。外れの半分は親文字の範囲など決め方の違い）。濁点・半濁点と、ひらがなの「へ」をカタカナにする誤りがあるので、そこは画像で見直す。Flash が切り出しを見て選んだ keep／fix／drop を `work/epub/SLUG/ruby-human.tsv` に保存し、`build-epub.sh` を再実行する（`ruby-human.tsv` があれば自動で使う）。画面の「保存コマンドをコピー」でも同じ形式で保存できる。
 - 画面だけ作り直すなら `--from-audit`（LLMに聞き直さない）。
+- OCR がルビの塊ごと落とした所は、画面にもモデル検算にも出ない。`work/epub/SLUG/ruby-human.tsv` に `choice` を `add`、`id` を `add:ページ:行:字の位置`（行の本文で0から数える）にした行を足すと、そこにルビが入る。行をまたぐ語は `tail` に次の行へ出る字数を書く。
 
 ## 3. 本文の LLM 監査（任意）
 

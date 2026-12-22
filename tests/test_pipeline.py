@@ -1,4 +1,5 @@
 import csv
+import http.server
 import importlib.util
 import io
 import json
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +53,67 @@ class Workspace(unittest.TestCase):
         return path
 
 
+class RubyCheck(Workspace):
+    """bin/check-ruby.sh and the condition build-epub.sh runs it on, with the tools stubbed."""
+
+    def tool(self, path, body):
+        self.write(path, '#!/bin/sh\n' + body).chmod(0o755)
+
+    def setUp(self):
+        super().setUp()
+        self.tool('.venv-ndl/bin/python', 'echo "$(basename "$1") $*" >> "$DATA_ROOT/calls"\n'
+                  'case "$*" in *"$FAIL_ON"*) [ -z "$FAIL_ON" ] || exit 1 ;; esac\n')
+        for name in ('agy', 'claude', 'java'):
+            self.tool(f'path/{name}', 'exit 0\n')
+        self.write('vendor/AozoraEpub3/AozoraEpub3.jar', '')
+        self.write('work/searchable/book/lines.tsv', '')
+        self.write('work/epub/book/ruby.tsv', '')
+        source = (ROOT / 'data/bookscan-catalog.tsv').read_text().splitlines()[1].split('\t')[0]
+        self.source = source
+
+    def build(self, fail_on='', **env):
+        env = dict(os.environ, DATA_ROOT=str(self.root), FAIL_ON=fail_on, JAVA=str(self.root / 'path/java'),
+                   PATH=f"{self.root / 'path'}:{os.environ['PATH']}", **env)
+        for name in ('SKIP_RUBY', 'RUBY_CHECK', 'SKIP_RUBY_CHECK'):
+            if name not in env:
+                env.pop(name, None)
+        done = subprocess.run([str(ROOT / 'bin/build-epub.sh'), self.source, 'book', '--start-page', '3', '--end-page', '9'],
+                              capture_output=True, text=True, env=env)
+        calls = (self.root / 'calls').read_text()
+        (self.root / 'calls').unlink()
+        return done, calls
+
+    def test_new_book_runs_all_stages_with_its_page_range(self):
+        done, calls = self.build()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn('--start-page 3 --end-page 9 --title', calls)
+        for stage in ('--runner agy --model Gemini Hydrogen (Medium)', '--confirm-of gemini-hydrogen-medium',
+                      '--split-of sonnet,gemini-hydrogen-medium', '--vote sonnet,gemini-hydrogen-medium,opus --write'):
+            self.assertIn(stage, calls)
+        self.assertLess(calls.index('--vote'), calls.index('import-ruby-decisions.py'))
+
+    def test_image_page_css_is_added_once(self):
+        css = self.write('vendor/AozoraEpub3/template/item/style/book-style.css', 'body {}\n')
+        for _ in range(2):
+            self.assertEqual(self.build(SKIP_RUBY='1')[0].returncode, 0)
+        self.assertTrue(css.read_text().startswith('body {}\n'))
+        self.assertEqual(css.read_text().count('body.p-image .main,'), 1)
+
+    def test_checked_and_text_only_builds_do_not_ask_models(self):
+        self.assertNotIn('claude-ruby-index', self.build(SKIP_RUBY='1')[1])
+        self.assertNotIn('claude-ruby-index', self.build(SKIP_RUBY_CHECK='1')[1])
+        self.write('work/epub/book/ruby-human.tsv', '')
+        self.assertNotIn('claude-ruby-index', self.build()[1])
+        self.assertIn('claude-ruby-index', self.build(RUBY_CHECK='1', SKIP_RUBY='1')[1])
+
+    def test_failed_check_writes_no_vote_and_still_builds(self):
+        done, calls = self.build(fail_on='--confirm-of')
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn('--vote', calls)
+        self.assertIn('build-aozora-text.py', calls)
+        self.assertIn('ruby check did not finish', done.stderr)
+
+
 class RubyDecisions(Workspace):
     header = 'id\tpage\tline_id\tchar_pos\tbase\truby\n'
 
@@ -71,6 +134,16 @@ class RubyDecisions(Workspace):
         self.write('ruby-aligned.tsv', 'wrong\theader\n')
         self.assertNotEqual(self.run_import().returncode, 0)
         self.assertEqual(out.read_text(), 'keep me')
+
+    def test_added_ruby_needs_no_block(self):
+        self.write('ruby-aligned.tsv', self.header)
+        self.write('ruby-human.tsv', 'id\tchoice\tbase\truby\ttail\nadd:12:3:7\tadd\t席捲\tせつけん\t1\n')
+        for _ in range(2):
+            self.assertEqual(self.run_import().returncode, 0)
+            with (self.root / 'ruby-decisions.tsv').open() as f:
+                row, = csv.DictReader(f, delimiter='\t')
+            self.assertEqual((row['choice'], row['page'], row['line_id'], row['char_pos'], row['tail']),
+                             ('set', '12', '3', '7', '1'))
 
     def test_decision_stays_at_original_place_after_realignment(self):
         aligned = self.write('ruby-aligned.tsv', self.header + '1\t2\t3\t0\t東京\tとうきょう\n')
@@ -234,6 +307,85 @@ class DriveSync(Workspace):
         result = self.sync('push')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'remote/work/searchable/book/ocr.tar.gz').exists())
+
+
+class GpuModels(Workspace):
+    """bin/gpu-models.py against a stand-in for llama-server's router."""
+
+    def setUp(self):
+        super().setUp()
+        self.models = models = {'always-on': 'loaded', 'small': 'loaded', 'judge': 'loaded', 'idle': 'unloaded'}
+        self.calls = calls = []
+        self.too_big = too_big = set()  # their process dies while loading
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, body):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def do_GET(self):
+                self.answer({'data': [{'id': k, 'status': {'value': v}} for k, v in models.items()]})
+                for name in [k for k, v in models.items() if v == 'loading']:
+                    models[name] = 'unloaded' if name in too_big else 'loaded'
+
+            def do_POST(self):
+                name = json.loads(self.rfile.read(int(self.headers['Content-Length'])))['model']
+                calls.append((self.path, name))
+                models[name] = 'loading' if self.path == '/models/load' else 'unloaded'
+                self.answer({'success': True})
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.server.server_port}/v1'
+
+    def run_models(self, action, *extra, url=None, **env):
+        done = subprocess.run([sys.executable, str(ROOT / 'bin/gpu-models.py'), action, str(self.root / 'state'),
+                               '--url', url or self.url, '--llm', 'judge', *extra], capture_output=True, text=True,
+                              env={**{k: v for k, v in os.environ.items() if k != 'KEEP_MODELS'}, **env})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def on(self):
+        return {k for k, v in self.models.items() if v == 'loaded'}
+
+    def test_unloads_all_and_loads_again_all_but_the_judge(self):
+        self.run_models('free')
+        self.assertEqual(self.on(), set())
+        self.models['judge'] = 'loaded'
+        self.models['small'] = 'loaded'  # another program asked for it in the middle of the build
+        self.run_models('free', '--keep', 'judge')
+        self.assertEqual(self.on(), {'judge'})
+        self.run_models('restore')
+        self.assertEqual(self.on(), {'always-on', 'small'})
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_says_which_models_did_not_come_back(self):
+        self.run_models('free')
+        self.models['idle'] = 'loaded'  # another program's model fills the GPU meanwhile
+        self.too_big.add('always-on')
+        out = self.run_models('restore')
+        self.assertIn('loaded again: small\n', out)
+        self.assertIn('could not load again: always-on (also on the GPU: idle)', out)
+        self.assertEqual(self.on(), {'small', 'idle'})
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_left_alone_when_asked_or_not_on_this_machine(self):
+        self.run_models('free', KEEP_MODELS='1')
+        self.run_models('free', url='http://llm.example:8080/v1')
+        self.run_models('restore')
+        self.assertEqual(self.calls, [])
+
+    def test_no_server_is_not_an_error(self):
+        self.run_models('free', url='http://127.0.0.1:9/v1')
+        self.write('state', 'always-on\n')
+        self.assertIn('warning', self.run_models('restore', url='http://127.0.0.1:9/v1'))
+        self.assertTrue((self.root / 'state').exists())
 
 
 class StockmarkCleanup(Workspace):

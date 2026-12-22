@@ -15,15 +15,16 @@ ruby-human.tsv (build-aozora-text.py reads it under ruby-human.tsv), and lists t
 places for a person.
 
 usage: claude-ruby-index.py SLUG [--runner claude|agy] [--model sonnet] [--parts 4] [--limit N] [--eval] [--write]
-       claude-ruby-index.py SLUG --runner agy --model "Gemini 4 Hydrogen (Medium)"         (stage 1: filtered sus)
-       claude-ruby-index.py SLUG --model sonnet --confirm-of gemini-4-hydrogen-medium      (stage 2: diffs + unconfirmed)
-       claude-ruby-index.py SLUG --model opus --split-of sonnet,gemini-4-hydrogen-medium   (stage 3: third opinion)
-       claude-ruby-index.py SLUG --vote sonnet,gemini-4-hydrogen-medium,opus --write       (two agreeing win)
+       claude-ruby-index.py SLUG --runner agy --model "Gemini Hydrogen (Medium)"         (stage 1: filtered sus)
+       claude-ruby-index.py SLUG --model sonnet --confirm-of gemini-hydrogen-medium      (stage 2: diffs + unconfirmed)
+       claude-ruby-index.py SLUG --model opus --split-of sonnet,gemini-hydrogen-medium   (stage 3: third opinion)
+       claude-ruby-index.py SLUG --vote sonnet,gemini-hydrogen-medium,opus --write       (two agreeing win)
 """
 
 import argparse
 import csv
 import json
+import os
 import random
 import re
 import subprocess
@@ -33,6 +34,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+DATA_ROOT = Path(os.environ.get('DATA_ROOT') or ROOT)     # work/ and review/
 sys.path.insert(0, str(ROOT / 'bin'))
 from bookscan.text import normalize_ruby, ruby_script  # noqa: E402
 
@@ -134,10 +136,14 @@ def build_contact_sheets(chunk, work, batch_no, per_sheet):
     """Pack up to per_sheet crop images side-by-side with qid headers; returns updated chunk."""
     from PIL import Image, ImageDraw, ImageFont
     pad, hdr = 10, 26
-    try:
-        font = ImageFont.truetype('/usr/share/fonts/TTF/DejaVuSans-Bold.ttf', 16)
-    except OSError:
-        font = ImageFont.load_default()
+    font = None
+    for name in ('DejaVuSans-Bold.ttf', 'DejaVuSansMNerdFont-Bold.ttf'):     # ttf-dejavu, ttf-dejavu-nerd
+        try:
+            font = ImageFont.truetype(f'/usr/share/fonts/TTF/{name}', 16)
+            break
+        except OSError:
+            pass
+    font = font or ImageFont.load_default(16)
     updated = []
     for k in range(0, len(chunk), per_sheet):
         sub = chunk[k:k + per_sheet]
@@ -167,7 +173,7 @@ def main():
     parser.add_argument('slug')
     parser.add_argument('--parts', type=int, default=4)
     parser.add_argument('--model', default='sonnet',
-                        help='claude: sonnet / opus; agy: e.g. "Gemini 4 Neon (Medium)", "Gemini 4 Hydrogen (Medium)"')
+                        help='claude: sonnet / opus; agy: e.g. "Gemini Neon (Medium)", "Gemini Hydrogen (Medium)"')
     parser.add_argument('--runner', choices=('claude', 'agy'), default='claude',
                         help='claude -p, or agy -p (Antigravity CLI, its own tool permissions)')
     parser.add_argument('--limit', type=int, help='ask at most N places (a seeded sample)')
@@ -180,16 +186,16 @@ def main():
                         help='stage-1 model (as in --vote): skip dict-confirmed places where it already matched the machine')
     parser.add_argument('--eval', action='store_true')
     parser.add_argument('--write', action='store_true')
-    parser.add_argument('--vote', help='models whose answers to put together, e.g. sonnet,gemini-4-hydrogen-medium,opus: '
+    parser.add_argument('--vote', help='models whose answers to put together, e.g. sonnet,gemini-hydrogen-medium,opus: '
                         'with --write, an answer two of them give is taken; the rest go to a person')
     parser.add_argument('--split-of', help='two models (as in --vote): ask only the places where they differ or one is UNSURE')
     args = parser.parse_args()
 
-    epub = ROOT / 'work/epub' / args.slug
-    review = ROOT / f'review/{args.slug}-ruby-index'
+    epub = DATA_ROOT / 'work/epub' / args.slug
+    review = DATA_ROOT / f'review/{args.slug}-ruby-index'
     groups = json.loads(re.search(r'^const GROUPS = (.*);$', (review / 'index.html').read_text(), re.M).group(1))
     rows = {r['id']: r for r in load_tsv(epub / 'ruby-aligned.tsv')}
-    lines = {(r['page'], r['line_id']): r['final'] for r in load_tsv(ROOT / f'work/searchable/{args.slug}/lines.tsv')}
+    lines = {(r['page'], r['line_id']): r['final'] for r in load_tsv(DATA_ROOT / f'work/searchable/{args.slug}/lines.tsv')}
     human_path = epub / 'ruby-human.tsv'
     human = {r['id']: r for r in load_tsv(human_path)} if human_path.exists() else {}
 
@@ -209,7 +215,7 @@ def main():
             places.append(p)
     places = [p for p in places if p['id'] in rows and (review / 'crops' / (p['id'].replace(':', '_').replace('+', 'p') + '.jpg')).exists()]
     def model_answers(name):
-        path = ROOT / 'work/judge' / f'{args.slug}-index-{name}' / 'answers.tsv'
+        path = DATA_ROOT / 'work/judge' / f'{args.slug}-index-{name}' / 'answers.tsv'
         return {r['id']: parse(r['answer']) for r in load_tsv(path)} if path.exists() else {}
 
     def worth_asking(p):
@@ -253,7 +259,7 @@ def main():
         else:
             places = places[:args.limit]
 
-    work = ROOT / ('work/judge/' + args.slug + '-index-' + dir_name(args.model))
+    work = DATA_ROOT / ('work/judge/' + args.slug + '-index-' + dir_name(args.model))
     work.mkdir(parents=True, exist_ok=True)
     answers_path = work / 'answers.tsv'
     answers = {r['id']: r for r in load_tsv(answers_path)} if answers_path.exists() else {}
@@ -398,6 +404,9 @@ def main():
             w.writeheader()
             w.writerows(out_rows)
         print(f'{len(out_rows)} changes -> {path}; {len(unsure)} UNSURE for a person: {" ".join(unsure)}')
+
+    if tasks and len(asked) < len(places):
+        sys.exit(f'{len(places) - len(asked)} places not answered; run again to ask them')
 
 
 if __name__ == '__main__':
