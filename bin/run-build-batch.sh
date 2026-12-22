@@ -4,6 +4,8 @@
 #   WAIT_SLUG=SLUG   first wait until another run of SLUG ends (its usage-report.md unchanged for 10 min,
 #                    or nothing under work/*/SLUG changed for 60 min)
 #   TIMEOUT=4h       wall-clock limit per book
+#   STALL=20         stop a book when neither its log nor its work/ files changed for this many minutes
+#                    (a stuck agent, a hung command); the batch goes on with the next book
 #   MACHINE=NAME     this machine's name in the TSV (default: hostname)
 #   touch work/batch/STOP to stop before the next book.
 # Earlier work/searchable/SLUG and work/epub/SLUG are moved to work/batch/prev/ so every book starts fresh.
@@ -21,6 +23,20 @@ if [ -n "${BENCH:-}" ]; then
 fi
 mkdir -p "$dir" || exit 1
 timeout=${TIMEOUT:-4h}
+stall=${STALL:-20}
+# A bad value would fail every book at once (GNU timeout takes 90m, not 1h30m).
+timeout "$timeout" true 2>/dev/null || { echo "TIMEOUT=$timeout is not a duration timeout accepts (e.g. 90m, 4h)" >&2; exit 2; }
+case $stall in ''|*[!0-9]*) echo "STALL=$stall is not a number of minutes" >&2; exit 2 ;; esac
+agent=
+# The agent runs in its own session: stopping the batch, or a stall, ends all of its processes.
+stop_agent() {
+  [ -n "$agent" ] || return 0
+  kill -TERM -- "-$agent" 2>/dev/null
+  i=0; while [ $i -lt 30 ] && kill -0 -- "-$agent" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+  kill -KILL -- "-$agent" 2>/dev/null
+}
+trap 'stop_agent; exit 143' TERM
+trap 'stop_agent; exit 130' INT
 log() { echo "$(date '+%F %T') $*" | tee -a "$dir/batch.log"; }
 
 set_status() {  # ORDER STATUS NOTE
@@ -67,9 +83,19 @@ for phase in $phases; do
     done
     set_status "$order" running "batch $(date '+%F %T')"
     start=$(date '+%F %T'); log "start $order $model $effort $slug"
-    BATCH=1 timeout --kill-after=5m "$timeout" bin/run-build-prompt.sh "$order" < /dev/null > "$run_dir/$order.log" 2>&1
-    code=$?; end=$(date '+%F %T')
-    if [ "$code" = 124 ] || [ "$code" = 137 ]; then result="timeout"; detail="stopped after $timeout"
+    BATCH=1 setsid timeout --kill-after=5m "$timeout" bin/run-build-prompt.sh "$order" < /dev/null > "$run_dir/$order.log" 2>&1 &
+    agent=$! stalled= tick=0
+    while kill -0 "$agent" 2>/dev/null; do
+      sleep 1; tick=$((tick + 1))
+      if [ $((tick % 60)) = 0 ] && kill -0 "$agent" 2>/dev/null &&
+        quiet_for "$stall" "$run_dir/$order.log" "$root/work/searchable/$slug" "$root/work/epub/$slug"; then
+        log "no progress on $order for $stall min, stopping it"
+        stalled=1; stop_agent; break
+      fi
+    done
+    wait "$agent"; code=$?; agent=; end=$(date '+%F %T')
+    if [ -n "$stalled" ]; then result=stalled; detail="no progress for $stall min"
+    elif [ "$code" = 124 ] || [ "$code" = 137 ]; then result="timeout"; detail="stopped after $timeout"
     elif [ -n "${BENCH:-}" ] && [ "$code" != 0 ]; then result=failure; detail="agent exited with $code"
     elif [ -f "$result_file" ]; then result=$(sed -n 1p "$result_file"); detail=$(sed -n 2p "$result_file")
     else result=no-result; detail="agent exited without build-result.txt"; fi

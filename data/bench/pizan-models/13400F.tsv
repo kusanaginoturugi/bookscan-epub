@@ -1,15 +1,15 @@
-# ピザンの危機を、Opus・Neon・Helium・Astra より安いモデルの low/medium/high で比べる（2026-12-23）。Sonnet high（order 11）と luna-retest が比較相手。priority は空：Sonnet 版を置き換えない。古い世代（gpt-5.6 など）は使わない。effort ごとに一巡する
+# ピザンの危機を、Opus・Neon・Helium・Astra より安いモデルの low/medium/high で比べる（2026-12-23）。Sonnet high（order 11）と luna-retest が比較相手。priority は空：Sonnet 版を置き換えない。古い世代（gpt-5.6 など）は使わない。low→medium→high の順に effort ごとに一巡する
 order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_score	note	priority
-1	2	13400F	codex	gpt-6.1-terra	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-2	2	13400F	codex	gpt-6.2-sol	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-3	2	13400F	claude	claude-haiku-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-4	2	13400F	agy	gemini-4-hydrogen	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+1	2	13400F	codex	gpt-6.1-terra	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+2	2	13400F	codex	gpt-6.2-sol	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+3	2	13400F	claude	claude-haiku-5-5	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+4	2	13400F	agy	gemini-4-hydrogen	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
 5	2	13400F	codex	gpt-6.1-terra	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
 6	2	13400F	codex	gpt-6.2-sol	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
 7	2	13400F	claude	claude-haiku-5-5	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
 8	2	13400F	agy	gemini-4-hydrogen	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
 9	2	13400F	codex	gpt-6-luna	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-10	2	13400F	codex	gpt-6.1-terra	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-11	2	13400F	codex	gpt-6.2-sol	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-12	2	13400F	claude	claude-haiku-5-5	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-13	2	13400F	agy	gemini-4-hydrogen	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+10	2	13400F	codex	gpt-6.1-terra	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+11	2	13400F	codex	gpt-6.2-sol	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+12	2	13400F	claude	claude-haiku-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+13	2	13400F	agy	gemini-4-hydrogen	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
