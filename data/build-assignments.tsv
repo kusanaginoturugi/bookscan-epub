@@ -12,13 +12,13 @@ order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_sco
 8	1	gallsk	agy	gemini-4-hydrogen	medium	人狼原理	jinrou-genri	0101-20150604104507395_check.pdf	292	done		batch 2026-12-16 12:25:25 - 2026-12-16 13:02:28
 9	1	13400F	codex	gpt-6.1-terra	medium	宇宙戦闘機アルファ・バグ	uchu-sentouki-alpha-bug	0101-20150604091815296_check.pdf	404	stopped		batch failure (exit 0): GPU連続電力計測が開始直後に終了し、積算電力量と電気代を算出できない
 10	1	gallsk	codex	gpt-6-luna	medium	お前が悪い！	omae-ga-warui	0101-20150604114458933_check.pdf	324	stopped		batch no-result (exit 0): agent exited without build-result.txt
-11	2	13400F	claude	claude-sonnet-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo		
+11	2	13400F	claude	claude-sonnet-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-22 22:56:05 - 2026-12-22 23:39:15
 12	2	gallsk	claude	claude-haiku-5-5	high	永遠なる天空の調	eien-naru-tenkuu-no-shirabe	0101-20150604102745351_check.pdf	516	done		batch 2026-12-16 13:02:43 - 2026-12-16 14:49:09
-13	2	13400F	agy	gemini-4-hydrogen	high	スロー・バード	slow-bird	0101-20150604094259573_check.pdf	420	todo		
+13	2	13400F	agy	gemini-4-hydrogen	high	スロー・バード	slow-bird	0101-20150604094259573_check.pdf	420	done		batch 2026-12-22 23:39:15 - 2026-12-23 00:30:08
 14	2	gallsk	codex	gpt-6.1-terra	high	時間泥棒	jikan-dorobou	0101-20150604105123153_check.pdf	196	stopped		batch failure (exit 0): Stockmark OCR起動確認: サーバーが起動中に終了、詳細ログ取得不能
-15	2	13400F	codex	gpt-6-luna	high	12人の指名打者 野球小説傑作選	juuni-nin-no-shimei-dasha	0101-20150604113834611_check.pdf	324	todo		
+15	2	13400F	codex	gpt-6-luna	high	12人の指名打者 野球小説傑作選	juuni-nin-no-shimei-dasha	0101-20150604113834611_check.pdf	324	stopped		batch failure (exit 0): Google Drive同期（pull/push）がrcloneの転送段階で応答停止。成果物はローカル生成済みだがDrive同期未完了。
 16	2	gallsk	claude	claude-sonnet-5-5	xhigh	日曜日には宇宙人とお茶を	nichiyoubi-ni-wa-uchuujin-to-ocha-wo	0101-20150604104617657_check.pdf	328	done		batch 2026-12-16 14:50:26 - 2026-12-16 16:25:41
-17	2	13400F	claude	claude-haiku-5-5	xhigh	モンスター伝説	monster-densetsu	0101-20150604103308771_check.pdf	260	todo		
+17	2	13400F	claude	claude-haiku-5-5	xhigh	モンスター伝説	monster-densetsu	0101-20150604103308771_check.pdf	260	done		batch 2026-12-23 00:57:10 - 2026-12-23 01:52:35
 18	2	gallsk	agy	gemini-4-hydrogen	xhigh	月世界へ行く	gessekai-e-iku	0101-20150604092230980_check.pdf	276	todo		
-19	2	13400F	codex	gpt-6.1-terra	xhigh	暗黒星雲のかなたに	ankoku-seiun-no-kanata-ni	0101-20150604102221635_check.pdf	364	todo		
+19	2	13400F	codex	gpt-6.1-terra	xhigh	暗黒星雲のかなたに	ankoku-seiun-no-kanata-ni	0101-20150604102221635_check.pdf	364	done		batch 2026-12-23 01:52:35 - 2026-12-23 02:24:42
 20	2	gallsk	codex	gpt-6-luna	xhigh	愛はさだめ、さだめは死	ai-wa-sadame-sadame-wa-shi	0101-20150604094424047_check.pdf	404	todo		

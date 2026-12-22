@@ -2,6 +2,33 @@
 
 このページは、このリポジトリで作った成果物への入口。本のページ画像や本文を含むもの（`output/` のPDF、`review/` のレビュー画面、OCRの全文、判断モデルの回答の履歴、正解サンプル、抜き取り検査の正解など）は著作物を含むのでGitに入れていない。これらのリンクは、手元の作業ディレクトリ（とGoogle Drive）でだけ開ける。本文を含まない作業ファイル（辞書・語彙、人の判定と補正のTSV、検索語、集計の一部）はGitに入れてあり、GitHubでも開ける（対象は `.gitignore` に名前で列挙）。『時間泥棒』など傾き補正込みの4冊の成果物は、別のマシン（自宅）で作ったもので、このマシンにはない。`output/` のPDFはGoogle Driveの `bookscan-epub/output/` にも置いてある。リンクが切れていたら、[README](README.md)の「3. 複数マシン間の同期（Google Drive）」の手順で `rclone copy` して戻す。完成品と試験版のPDFは、ページ単位の奇数ページ見開き（`/PageLayout /TwoPageLeft`）で、1ページ目をページ全体に合わせて開く（`/OpenAction` の `/Fit`）設定を持つ。Firefoxでの効き方は[作業記録](docs/progress.md)のPDFの初期表示設定を参照。
 
+## モンスター伝説（2026-12-23、13400F、Claude Haiku 5.5 xhigh）
+
+ロバート・ブロックほか（仁賀克雄 編・訳、ソノラマ文庫海外シリーズ①）。batch の order 17 で、人の判定なしに `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` と `SKIP_RUBY_CHECK=1 bin/build-epub.sh`（7〜253ページ、`--toc 5-6`）を通した。ルビの外部モデル検算は、書籍処理に外部 LLM を使わない方針のため走らせていない。作品題は `headings.tsv` で入れ、扉の挿絵のページ（7・163・175）は全頁画像にした（`figures.tsv`）。p.252 の1語は原本の OCR（raw）を採用する `overrides.tsv` で直した。訳者欄の「訳訳」を避けるため、`data/bookscan-catalog.tsv` の訳者欄を「仁賀克雄 編・」にした。計測は `work/epub/monster-densetsu/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/モンスター伝説%20-%20ロバート・ブロックほか.pdf)・[ePub 3](output/epub/モンスター伝説%20-%20ロバート・ブロックほか.epub) | 260ページ。ePub 3 は7〜253ページ（作品7編・解説）、挿絵7、見出し17件（作品7・解説・章9）、ルビ391、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/monster-densetsu-voicing/index.html)・[判断モデル](review/monster-densetsu-judge/index.html)・[抜き取り検査](review/monster-densetsu-proofread/index.html)・[本文LLM監査](review/monster-densetsu-llm-audit/index.html) | 人のレビューは未実施。パ／バは80組のうち12組が未確定、判断モデルは204件が未確認、抜き取り検査は未実施。本文LLM監査の候補14件のうち高信頼の1件（p.252）のみ反映。章見出し（第一章〜第九章）は射手座の下に入らず大見出しのまま |
+
+## スロー・バード（2026-12-23、13400F、Gemini 4 Hydrogen High）
+
+イアン・ワトスン（佐藤高子ほか訳、ハヤカワ文庫SF〈867〉）。batch の order 13 で、人の判定なしに `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` と `bin/build-epub.sh`（9〜415ページ、`--toc 5-6`）を通した。2行割注と同一列縦積み・タイトル訳者分離を `bin/build-aozora-text.py` で処理し、「パパ→バパ」・2行割注内誤読・著作リスト番号などを `overrides.tsv`（67行）と `char-map.tsv`（摑・嚙）で修正、ルビ検算（442組中36件フラグ）を原本切り抜きで確認し `ruby-human.tsv`（40件）で確定した。計測は `work/epub/slow-bird/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/スロー・バード%20-%20イアン・ワトスン.pdf)・[ePub 3](output/epub/スロー・バード%20-%20イアン・ワトスン.epub) | 420ページ。ePub 3 は9〜415ページ（序文・短編14編・解説、482ルビ、挿絵0、目次16項目）、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/slow-bird-voicing/index.html)・[判断モデル](review/slow-bird-judge/index.html)・[抜き取り検査](review/slow-bird-proofread/index.html)・[ルビ検算](review/slow-bird-ruby/index.html) | 人のレビューはなし。判断モデルの割れた48か所とパ／バの未決5組＋ひらがな2件は未確定、抜き取り検査は未採点 |
+
+## 連帯惑星ピザンの危機（2026-12-22、13400F、Sonnet 5.5 high）
+
+高千穂遙（ソノラマ文庫〈93〉、クラッシャージョウ1）。batch の order 11 で、人の判定なしに `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` と `bin/build-epub.sh`（9〜254ページ、`--toc 5-8`）を通した。余白つき再認識が「ピザン」を「ビザン」に倒した219か所ほか、原本と照合した誤読を `overrides.tsv`（236行）と `char-map.tsv`（摑・嚙・弾）で直し、ルビは `ruby-human.tsv`（9件）で確定した。節の題が行の途中に置かれる組みのため、`bin/build-aozora-text.py` に目次と一致する孤立行を見出しにする判定と、行頭の点列を場面転換にする判定を足した。処理時間・トークン・電気代の計測は `work/epub/rentai-wakusei-pizan-no-kiki/usage-report.md`。
+
+| 種類 | ファイル | 内容 |
+|---|---|---|
+| 完成品 | [検索可能PDF](output/searchable/連帯惑星ピザンの危機%20-%20高千穂遙.pdf)・[ePub 3](output/epub/連帯惑星ピザンの危機%20-%20高千穂遙.epub) | 260ページ。ePub 3 は9〜254ページ（部の番号1〜5と節の題28、60ルビ、全面挿絵15点、目次33項目）、EPUBCheck 5.4.0 でエラー・警告0 |
+| レビュー | [パ／バ](review/rentai-wakusei-pizan-no-kiki-voicing/index.html)・[判断モデル](review/rentai-wakusei-pizan-no-kiki-judge/index.html)・[抜き取り検査](review/rentai-wakusei-pizan-no-kiki-proofread/index.html)・[ルビ検算](review/rentai-wakusei-pizan-no-kiki-ruby/index.html) | 人のレビューはなし。判断モデルの割れた14か所とパ／バの未決4組は未確定、抜き取り検査は未採点 |
+
 ## 日曜日には宇宙人とお茶を（2026-12-16、gallsk、Sonnet 5.5 xhigh）
 
 火浦功の連作短編集（いしかわじゅん絵、ハヤカワ文庫JA）。batch の order 16 で、人の判定なしに `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh` と `bin/build-epub.sh`（4〜321ページ、`--toc 9`）を通した。カラー口絵2ページは `figures.tsv`、第四話と番外篇の見出しは `headings.tsv` で入れた。節番号の誤読、落ちた♡、閉じ括弧、初出一覧などはエージェントが原本と照合して `overrides.tsv`（60行）に、ルビ19か所は `ruby-human.tsv` に入れた（人の判定ではない）。扉・白ページと奥付・広告は外した。計測は `work/epub/nichiyoubi-ni-wa-uchuujin-to-ocha-wo/usage-report.md`。
