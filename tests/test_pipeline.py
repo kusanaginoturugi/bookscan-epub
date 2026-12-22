@@ -307,6 +307,60 @@ class DriveSync(Workspace):
         result = self.sync('push')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'remote/work/searchable/book/ocr.tar.gz').exists())
+        manifest = self.root / 'remote/work/searchable/.ocr-manifests/book.ocr.tsv'
+        self.assertEqual(manifest.read_text().split('\t')[0], 'page.json')
+
+    def test_repacking_gives_the_same_bytes(self):
+        self.write('local/work/searchable/book/ocr/page.json', 'new')
+        done = self.write('local/work/searchable/book/ocr.done', '')
+        archive = self.root / 'local/work/searchable/book/ocr.tar.gz'
+        sums = []
+        for stamp in (2_000_000_000, 2_000_000_100):
+            os.utime(done, (stamp, stamp))
+            if archive.exists():
+                os.utime(archive, (stamp - 50, stamp - 50))
+            result = self.sync('push')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            sums.append(archive.read_bytes())
+        self.assertEqual(sums[0], sums[1])
+
+    def remote_book(self, text='new'):
+        """A book pushed with its manifest, then its remote archive made unreadable:
+        a pull that downloads it fails, so success means it decided from the manifest."""
+        self.write('local/work/searchable/book/ocr/page.json', text)
+        self.write('local/work/searchable/book/ocr.done', '')
+        self.assertEqual(self.sync('push').returncode, 0)
+        archive = self.root / 'remote/work/searchable/book/ocr.tar.gz'
+        stamp = archive.stat().st_mtime
+        archive.write_bytes(b'not a tar')
+        os.utime(archive, (stamp, stamp))
+        return archive
+
+    def test_matching_manifest_needs_no_download(self):
+        self.remote_book()
+        result = self.sync('pull')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('download', result.stdout)
+
+    def test_manifest_alone_finds_a_conflict(self):
+        self.remote_book()
+        shutil.rmtree(self.root / 'local/work/searchable')
+        self.write('local/work/searchable/book/ocr/page.json', 'other')
+        lines = self.write('local/work/searchable/book/lines.tsv', 'old lines')
+        self.write('remote/work/searchable/book/lines.tsv', 'new lines')
+        result = self.sync('pull')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('generation conflict', result.stderr)
+        self.assertEqual(lines.read_text(), 'old lines')
+
+    def test_manifest_older_than_its_archive_is_not_trusted(self):
+        archive = self.remote_book()
+        # Another machine's older sync-drive.sh replaced the archive but not the manifest.
+        self.archive('remote/work/searchable/book/ocr.tar.gz', 'newer')
+        os.utime(archive, (2_100_000_000, 2_100_000_000))
+        result = self.sync('pull')
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('generation conflict', result.stderr)
 
 
 class GpuModels(Workspace):

@@ -7,7 +7,9 @@
 #   judge-bench, format-triage). Older study dirs stay local.
 # - ocr/ and yomitoku/ go as one ocr.tar.gz / yomitoku.tar.gz per book (thousands
 #   of page files, fixed once *.done exists); pull unpacks them for books
-#   that have no ocr/ or yomitoku/ here yet.
+#   that have no ocr/ or yomitoku/ here yet. Each archive has a manifest of its
+#   contents in work/searchable/.ocr-manifests/SLUG.STAGE.tsv: pull compares
+#   manifests and Drive's md5s and downloads only the archives it needs.
 # - Work PDFs (sanitized, text layers, *.prev) are left out: the pipeline remakes
 #   them from the original PDF and ocr/.
 # - review/ only with REVIEW=1: it is thousands of images and can be rebuilt.
@@ -57,8 +59,14 @@ pack() {
       [ ! -e "$t" ] || [ "$w$s.done" -nt "$t" ] || continue
       echo "[$(date +%T)] pack $t"
       [ -z "$DRY" ] || continue
-      tar -czf "$t.tmp" -C "$w" "$s" || { rm -f "$t.tmp"; exit 1; }
+      # Same contents give the same bytes, so Drive's md5 can tell archives apart.
+      tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --format=gnu \
+        -cf "$t.tar.tmp" -C "$w" "$s" && gzip -n < "$t.tar.tmp" > "$t.tmp" ||
+        { rm -f "$t.tar.tmp" "$t.tmp"; exit 1; }
+      rm -f "$t.tar.tmp"
       mv "$t.tmp" "$t"
+      slug=$(basename "$w")
+      "$PY" bin/ocr-archive.py manifest "$t" "$s" "work/searchable/.ocr-manifests/$slug.$s.tsv"
     done
   done
 }
@@ -82,29 +90,47 @@ unpack() {
 if [ "$WAY" = pull ] && [ -z "$DRY" ]; then
   # Stage only archives. A conflict must stop before lines.tsv, keys or done
   # markers are copied; otherwise a build could combine two OCR generations.
-  "$PY" bin/ocr-archive.py work/searchable work/searchable
+  "$PY" bin/ocr-archive.py local work/searchable
   if remote_exists "$REMOTE/work/searchable"; then
-    STAGED=$(mktemp -d)
-    trap 'rm -rf "$STAGED"' EXIT
+    TMP=$(mktemp -d)
+    STAGED=$TMP/staged
+    trap 'rm -rf "$TMP"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
+    mkdir "$STAGED" "$TMP/incoming"
     echo "[$(date +%T)] check incoming OCR archives"
-    rclone copy --stats 0 --include '/*/ocr.tar.gz' --include '/*/yomitoku.tar.gz' \
-      "$REMOTE/work/searchable" "$STAGED" "$@"
-    "$PY" bin/ocr-archive.py work/searchable "$STAGED"
-    # Install exactly the checked archives, then exclude them from the metadata
-    # transfer so it cannot fetch a different generation a second time.
-    rclone copy --update --stats 0 "$STAGED" work/searchable
+    # Manifests and md5s only; an archive is downloaded when this machine lacks it
+    # or, for an archive pushed before manifests existed, when its bytes differ.
+    if remote_exists "$REMOTE/work/searchable/.ocr-manifests"; then
+      rclone copy --stats 0 "$REMOTE/work/searchable/.ocr-manifests" "$TMP/incoming/.ocr-manifests"
+    fi
+    rclone lsf -R --files-only --format pth --separator "$(printf '\t')" \
+      --include '/*/ocr.tar.gz' --include '/*/yomitoku.tar.gz' --include '/.ocr-manifests/*' \
+      "$REMOTE/work/searchable" > "$TMP/remote.tsv"
+    "$PY" bin/ocr-archive.py plan work/searchable "$TMP/incoming" "$TMP/remote.tsv" "$TMP/wanted"
+    if [ -s "$TMP/wanted" ]; then
+      echo "[$(date +%T)] download $(wc -l < "$TMP/wanted") OCR archives"
+      rclone copy --stats 0 --files-from "$TMP/wanted" "$REMOTE/work/searchable" "$STAGED" "$@"
+      while read -r name; do
+        m=.ocr-manifests/$(dirname "$name").$(basename "$name" .tar.gz).tsv
+        [ ! -e "$TMP/incoming/$m" ] || { mkdir -p "$STAGED/.ocr-manifests"; cp -p "$TMP/incoming/$m" "$STAGED/$m"; }
+      done < "$TMP/wanted"
+      "$PY" bin/ocr-archive.py verify work/searchable "$STAGED"
+      # Install exactly the checked archives, then exclude them from the metadata
+      # transfer so it cannot fetch a different generation a second time.
+      rclone copy --update --stats 0 "$STAGED" work/searchable
+    fi
   fi
 elif [ "$WAY" = push ]; then
   pack
-  [ -n "$DRY" ] || "$PY" bin/ocr-archive.py work/searchable work/searchable
+  [ -n "$DRY" ] || "$PY" bin/ocr-archive.py local work/searchable
 fi
 for d in $WORK_DIRS; do
   if [ "$d" = searchable ] && [ -n "${STAGED:-}" ]; then
     copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
       --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' \
-      --exclude '*.tmp' --exclude '/*/ocr.tar.gz' --exclude '/*/yomitoku.tar.gz' "$@"
+      --exclude '*.tmp' --exclude '/*/ocr.tar.gz' --exclude '/*/yomitoku.tar.gz' \
+      --exclude '/.ocr-manifests/**' "$@"
   else
     copy "work/$d" --exclude '*.pdf' --exclude '*.prev' --exclude '/*/ocr/**' \
       --exclude '/*/yomitoku/**' --exclude '/*/.ocr.tmp/**' --exclude '/*/.yomitoku.tmp/**' --exclude '*.tmp' "$@"
