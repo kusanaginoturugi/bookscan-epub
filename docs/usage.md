@@ -109,6 +109,7 @@ bin/build-epub.sh 0101-20150604091458299_check.pdf kyojin-tachi-no-hoshi --end-p
 - 完成品は `output/epub/書名 - 著者.epub`、途中のテキストは `work/epub/SLUG/書名 - 著者.txt`、表紙は原本1ページ目から `cover.jpg` を作る。
 - 3番目以降の引数は `build-aozora-text.py` に渡る。`--start-page`・`--end-page` で本文に入れるページを絞る。奥付や出版社の広告目録が入ると、括弧不一致が大量に出る（『巨人たちの星』は 226件 → 471ページまでに絞って6件）。
 - 本ごとの引数は `data/epub-books.tsv` に記録してある。3番目以降の引数を付けずに実行すると、そこに書いた引数が使われる。新しい本を ePub にしたら、使った引数をここに足す。全冊の作り直しは `tail -n +3 data/epub-books.tsv | while IFS="$(printf '\t')" read src slug args; do SKIP_RUBY=1 bin/build-epub.sh "$src" "$slug"; done`。
+- できた ePub の一覧（原本PDF・作業名・書名・著者・ePub の作成日）は `data/epub-list.tsv`。`bin/sync-drive.sh pull` で `output/epub/` をそろえてから `bin/list-epubs.sh` で作り直す。日付は ePub ファイルの更新日時（最後に作った日）。
 - ルビの抽出には、その本の NDLOCR-Lite の結果（`work/searchable/SLUG/ocr/*.xml`）が**全ページ分**要る。消えていたり一部しかなかったりすると、抽出が止まるか、そのページのルビが抜ける。ルビを作り直さずに本文だけ作り直すなら `SKIP_RUBY=1` を付ける（抽出を飛ばし、既存の `ruby.tsv`・`ruby-human.tsv` があればそれを使う）。
 - `ruby.tsv` は箇所ごとにキャッシュされ、再実行では聞き直さない。
 - 見出し：章番号・`第一章〇〇`・`1 高等政策`・プロローグ・エピローグ・解説などは `［＃大見出し］`。ページ先頭の「第一部〇〇」（25字以内、目次の点線なし）は部の見出しになり、部のある本では部とプロローグなどを大見出し、章番号や章タイトルを中見出しにする（部がなく「第一章〇〇」の下に数字の節がある本も同様に入れ子にする）。部の扉と1章が同じページなら、そのあいだで改ページしない。
