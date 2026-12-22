@@ -67,7 +67,9 @@ def main():
             f"この作業では DATA_ROOT={root} を全コマンドで維持する。\n"
             "work/・output/・review/ はすべて DATA_ROOT 配下を使う。通常の作業領域や"
             "共有台帳・コードは変更しない。Git 操作と Drive 同期は禁止。"
-            "リポジトリの通常の運用手順よりこの指定を優先する。\n\n"
+            "リポジトリの通常の運用手順よりこの指定を優先する。\n"
+            "DATA_ROOT 配下の work/ が空なのは正常で、パイプラインを最初から実行して作る。"
+            "通常の work/ に同じ本の別の版があっても、それは比較用なので見ずに進める。\n\n"
             + template.replace("work/epub/", f"{root}/work/epub/")
         )
     else:
