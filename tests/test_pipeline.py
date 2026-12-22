@@ -89,6 +89,13 @@ class RubyCheck(Workspace):
             self.assertIn(stage, calls)
         self.assertLess(calls.index('--vote'), calls.index('import-ruby-decisions.py'))
 
+    def test_image_page_css_is_added_once(self):
+        css = self.write('vendor/AozoraEpub3/template/item/style/book-style.css', 'body {}\n')
+        for _ in range(2):
+            self.assertEqual(self.build(SKIP_RUBY='1')[0].returncode, 0)
+        self.assertTrue(css.read_text().startswith('body {}\n'))
+        self.assertEqual(css.read_text().count('body.p-image .main {'), 1)
+
     def test_checked_and_text_only_builds_do_not_ask_models(self):
         self.assertNotIn('claude-ruby-index', self.build(SKIP_RUBY='1')[1])
         self.assertNotIn('claude-ruby-index', self.build(SKIP_RUBY_CHECK='1')[1])

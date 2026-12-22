@@ -69,6 +69,25 @@ for vm in "$DATA_ROOT"/vendor/AozoraEpub3/template/item/xhtml/*.vm; do
   grep -qE '^ ?xml:lang="ja"$' "$vm" && sed -i -E 's/^( ?)xml:lang="ja"$/\1lang="ja" xml:lang="ja"/' "$vm" || true
 done
 
+# Image-only pages are horizontal, but a reader that forces html and body vertical (yomikake)
+# leaves the image's max-width:100% without a width to refer to, and its left edge is cut off.
+# Set the direction on .main too, so the image always fits the page's width.
+CSS=$DATA_ROOT/vendor/AozoraEpub3/template/item/style/book-style.css
+if [ -e "$CSS" ] && ! grep -q 'bookscan-epub: image pages' "$CSS"; then
+  cat >> "$CSS" <<'EOF'
+
+/* bookscan-epub: image pages stay horizontal and fit the page */
+body.p-image .main {
+  -webkit-writing-mode: horizontal-tb;
+  -epub-writing-mode:   horizontal-tb;
+  writing-mode:         horizontal-tb;
+}
+body.p-image .fit {
+  max-height: 100vh;
+}
+EOF
+fi
+
 echo "[$(date +%T)] run AozoraEpub3"
 (
   cd "$DATA_ROOT/vendor/AozoraEpub3"
