@@ -71,18 +71,21 @@ done
 
 # Image-only pages are horizontal, but a reader that forces html and body vertical (yomikake)
 # leaves the image's max-width:100% without a width to refer to, and its left edge is cut off.
-# Set the direction on .main too, so the image always fits the page's width.
+# Set the direction on .main too, so the image always fits the page's width. (Some image
+# pages have no p-image class, only .hltr; .main.vrtl is a centred page of vertical text.)
 CSS=$DATA_ROOT/vendor/AozoraEpub3/template/item/style/book-style.css
 if [ -e "$CSS" ] && ! grep -q 'bookscan-epub: image pages' "$CSS"; then
   cat >> "$CSS" <<'EOF'
 
 /* bookscan-epub: image pages stay horizontal and fit the page */
-body.p-image .main {
+body.p-image .main,
+.hltr .main:not(.vrtl) {
   -webkit-writing-mode: horizontal-tb;
   -epub-writing-mode:   horizontal-tb;
   writing-mode:         horizontal-tb;
 }
-body.p-image .fit {
+body.p-image .fit,
+.hltr .fit {
   max-height: 100vh;
 }
 EOF
