@@ -45,6 +45,8 @@
 #              these, and the judge does not ask about comma or period forms
 #   WORK/skip-pages.txt  pages left out of both reviews, e.g. 312-322 (back-matter
 #              catalogs are found automatically; the text layer keeps all pages)
+#   KEEP_MODELS=1  do not unload the models loaded in llama-server (they are otherwise
+#              unloaded while a stage needs the GPU and loaded again at the end)
 #   UPGRADE=1  run the new stages on a work dir made before them (it is otherwise
 #              left as it was)
 set -eu
@@ -105,16 +107,24 @@ fi
 LLM_URL=${LLM_URL:-http://127.0.0.1:8080/v1}
 LLM_MODEL=${LLM_MODEL:-dahara1/gemma-4-12B-it-qat-UD-japanese-imatrix:Q4_K_XL}
 fail() { echo "$*" >&2; exit 1; }
-# The judge's LLM (about 8GB) left loaded in llama-server makes CUDA OCR and
-# word crops fail to allocate; unload that one model (others are left alone).
-free_gpu() {
-  [ "$DEVICE" = cuda ] || return 0
-  curl -sf -m 5 "$LLM_URL/models" 2>/dev/null |
-    grep -q "\"id\":\"$LLM_MODEL\"[^}]*\"value\":\"loaded\"" || return 0
-  curl -sf -m 60 -X POST "${LLM_URL%/v1}/models/unload" -H 'Content-Type: application/json' \
-    -d "{\"model\":\"$LLM_MODEL\"}" > /dev/null && echo "[$(date +%T)] unloaded $LLM_MODEL from the GPU"
+# Models loaded in llama-server leave no room for CUDA OCR, Stockmark-OCR or the judge's
+# LLM: each stage that needs the GPU unloads them first, and they are loaded again at the end.
+GPU_STATE=$WORK/gpu-models.tmp
+free_gpu() {  # [--keep MODEL]
+  "$PY" "$BIN/gpu-models.py" free "$GPU_STATE" --url "$LLM_URL" --llm "$LLM_MODEL" "$@" || true
 }
-free_gpu
+STOCKMARK_OWNER_FILE=$WORK/stockmark-owner.tmp
+cleanup_stockmark() {
+  if [ -s "$STOCKMARK_OWNER_FILE" ]; then
+    "$BIN/stockmark-server.sh" stop "$(cat "$STOCKMARK_OWNER_FILE")"
+    rm -f "$STOCKMARK_OWNER_FILE"
+  fi
+}
+cleanup() {
+  cleanup_stockmark || true
+  [ ! -e "$GPU_STATE" ] ||
+    "$PY" "$BIN/gpu-models.py" restore "$GPU_STATE" --url "$LLM_URL" --llm "$LLM_MODEL" || true
+}
 
 # Stage inputs, required outputs and completion policy are defined in bookscan.pipeline.
 stage_state() {
@@ -133,6 +143,11 @@ stage_needed() {
 STOCKMARK_ENABLED=on
 [ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ] || STOCKMARK_ENABLED=off
 
+rm -f "$STOCKMARK_OWNER_FILE"
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 echo "[$(date +%T)] prepare $TITLE"
 if stage_needed prepare; then
   "$PY" "$BIN/prepare-trial-pdf.py" "$SOURCE" "$SANITIZED" \
@@ -143,6 +158,7 @@ PAGES=$("$PY" -c 'import sys; from pypdf import PdfReader; print(len(PdfReader(s
 
 echo "[$(date +%T)] ocr $PAGES pages"
 if stage_needed ocr; then
+  [ "$DEVICE" = cpu ] || free_gpu
   mkdir -p "$WORK/ocr"
   "$PY" "$NDLOCR_SRC/ocr.py" --sourcepdf "$ORIGINAL" --output "$WORK/ocr" \
     --pdf-output "$WORK/original-ocr.pdf" --pdf-render-dpi 300 --device "$DEVICE" > "$WORK/ocr.log" 2>&1
@@ -157,6 +173,7 @@ fi
 
 echo "[$(date +%T)] margin re-recognition"
 if stage_needed margin; then
+  [ "$DEVICE" = cpu ] || free_gpu
   rm -f "$WORK/margin.tsv"
   "$PY" "$BIN/margin-recognize.py" "$WORK/margin.tsv" --pdf "$ORIGINAL" \
     --ocr-dir "$WORK/ocr" --ocr-stem "$OCR_STEM" --device "$DEVICE" > "$WORK/margin.log" 2>&1 ||
@@ -201,6 +218,7 @@ REVIEW=$DATA_ROOT/review/$(basename "$WORK")
 if [ "$USE_YOMITOKU" = on ] && stage_needed yomitoku; then
   echo "[$(date +%T)] yomitoku"
   [ -x "$YOMITOKU" ] || fail "YomiToku not found at $YOMITOKU (set YOMITOKU, or SKIP_YOMITOKU=1)"
+  [ "$DEVICE" = cpu ] || free_gpu
   mkdir -p "$WORK/yomitoku"
   "$YOMITOKU" "$ORIGINAL" -f json -o "$WORK/yomitoku" -d "$DEVICE" --dpi 300 --ignore_ruby \
     > "$WORK/yomitoku.log" 2>&1 || fail "YomiToku failed; see $WORK/yomitoku.log"
@@ -221,19 +239,9 @@ if [ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ]; then
     # With no server running, start one here and stop it after reading: it
     # and the local LLM do not fit on a 12GB card together.
     if ! curl -sf -m 10 "$STOCKMARK_URL/models" > /dev/null; then
-      # Arm cleanup before startup: readiness failure may leave a container up.
-      STOCKMARK_OWNER_FILE=$WORK/stockmark-owner.tmp
+      # The EXIT trap also covers startup: readiness failure may leave a container up.
       export STOCKMARK_OWNER_FILE
-      rm -f "$STOCKMARK_OWNER_FILE"
-      cleanup_stockmark() {
-        if [ -s "$STOCKMARK_OWNER_FILE" ]; then
-          "$BIN/stockmark-server.sh" stop "$(cat "$STOCKMARK_OWNER_FILE")"
-          rm -f "$STOCKMARK_OWNER_FILE"
-        fi
-      }
-      trap cleanup_stockmark EXIT
-      trap 'exit 130' INT
-      trap 'exit 143' TERM
+      free_gpu
       "$BIN/stockmark-server.sh" > "$WORK/stockmark.log" 2>&1 ||
         fail "no Stockmark-OCR server at $STOCKMARK_URL and bin/stockmark-server.sh failed (set STOCKMARK_URL, or SKIP_STOCKMARK=1)"
       STOCKMARK_STARTED=1
@@ -242,7 +250,6 @@ if [ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ]; then
       >> "$WORK/stockmark.log" 2>&1 || fail "Stockmark-OCR failed; see $WORK/stockmark.log"
     if [ -n "${STOCKMARK_STARTED:-}" ]; then
       cleanup_stockmark
-      trap - EXIT INT TERM
     fi
     stage_state record stockmark
   fi
@@ -264,6 +271,7 @@ if [ -z "$GLOSSARY" ]; then
     echo "[$(date +%T)] voicing"
     [ -z "$VOICING_LLM" ] || curl -sf -m 10 "$LLM_URL/models" > /dev/null ||
       fail "no LLM server at $LLM_URL (start llama-server, set LLM_URL, or SKIP_JUDGE=1)"
+    [ "$DEVICE" = cpu ] && [ -z "$VOICING_LLM" ] || free_gpu
     # shellcheck disable=SC2086
     "$PY" "$BIN/build-voicing-review.py" "$ORIGINAL" "$WORK/ocr" "$REVIEW-voicing" --ocr-stem "$OCR_STEM" \
       --recognized "$WORK/margin.tsv" $YOMI_ARGS $STOCK_ARGS $SKIP_ARGS --auto-crop --device "$DEVICE" $VOICING_LLM \
@@ -312,6 +320,7 @@ if [ "$USE_JUDGE" = on ] && [ -z "$GLOSSARY" ]; then
     echo "[$(date +%T)] judge"
     curl -sf -m 10 "$LLM_URL/models" > /dev/null ||
       fail "no LLM server at $LLM_URL (start llama-server, set LLM_URL, or SKIP_JUDGE=1)"
+    free_gpu --keep "$LLM_MODEL"
     "$PY" "$BIN/judge-ocr-disagreements.py" "$ORIGINAL" "$WORK/ocr" "$WORK/yomitoku" "$WORK/judge" \
       "$REVIEW-judge" --ocr-stem "$OCR_STEM" --recognized "$WORK/margin.tsv" \
       --glossary "$VOICING_GLOSSARY" --human "$WORK/judge-human.tsv" $SKIP_ARGS $WORD_ARGS $VOCAB_ARGS $OVR_ARGS $PUNCT_ARGS \
@@ -358,6 +367,7 @@ if [ -z "$GLOSSARY" ] && [ -e "$M/voicing-glossary.tsv" ]; then
   if [ "$USE_JUDGE" = on ]; then
     if stage_needed machine-judge; then
       echo "[$(date +%T)] judge (machine only)"
+      free_gpu --keep "$LLM_MODEL"
       "$PY" "$BIN/judge-ocr-disagreements.py" "$ORIGINAL" "$WORK/ocr" "$WORK/yomitoku" "$M/judge" "$M/judge-review" \
         --ocr-stem "$OCR_STEM" --recognized "$WORK/margin.tsv" --glossary "$M/voicing-glossary.tsv" \
         --word-corrections "$M/voicing-corrections.tsv" --skip-catalog --history "$WORK/judge/history.tsv" \
