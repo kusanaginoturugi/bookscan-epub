@@ -40,7 +40,19 @@ RUBY=$EPUB_WORK/ruby.tsv
 # SKIP_RUBY=1 keeps the ruby.tsv already extracted (rebuilding only the text).
 if [ -z "${SKIP_RUBY:-}" ]; then
   echo "[$(date +%T)] extract ruby: $TITLE"
+  # The ruby step's LLM needs the GPU: unload what llama-server has loaded and load it
+  # again when done (KEEP_MODELS=1 leaves the models alone).
+  gpu_models() {
+    "$PY" "$BIN/gpu-models.py" "$1" "$EPUB_WORK/gpu-models.tmp" --url http://127.0.0.1:8080/v1 \
+      --llm dahara1/gemma-4-12B-it-qat-UD-japanese-imatrix:Q4_K_XL || true
+  }
+  trap 'gpu_models restore' EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  gpu_models free
   "$PY" "$BIN/extract-ruby.py" "$WORK" "$RUBY" --source "$SOURCE"
+  gpu_models restore
+  trap - EXIT INT TERM
 fi
 if [ -e "$RUBY" ]; then
   # Join split ruby blocks and fix their bases on the dictionary's readings.

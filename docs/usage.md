@@ -45,6 +45,7 @@ NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 - 初回は OCR（NDLOCR-Lite）→ 余白つき再認識 → YomiToku → Stockmark-OCR → パ／バ → 判断モデル → 文字層 → 書誌設定 → 機械処理のみの版 → 抜き取り検査、の順に全部走る。
 - 最後にレビュー画面の場所と、まだ人が見ていない箇所の数が出る。
 - 済んだ段は飛ばす。パ／バ・判断モデル・文字層は、入力の中身が変わったときだけ作り直す。
+- GPU を使う段の前に、llama-server（`LLM_URL` がこのマシンのとき）に載っているモデルを全部降ろし、終わったら載せ直す（`bin/gpu-models.py`。`build-epub.sh` のルビ抽出も同じ）。12GB の GPU では、常駐のモデルがあると Stockmark-OCR や判断用の LLM が載らないため。その間、音声入力などほかのプログラムがモデルを呼ぶと載り直し、段が失敗することがある。そのときは同じコマンドで続きから再開する。途中で強制終了して載せ直せなかった分は、次に同じ本を実行したときに戻る。
 - 1冊は最初と同じデバイス（`cpu`/`cuda`）で通す。違うと止まる。
 - 試運転は `MAX_PAGES=8` を付ける（作業ディレクトリは `SLUG-first8` になる）。
 
@@ -56,6 +57,7 @@ NDLOCR_DEVICE=cuda bin/build-searchable-book.sh "$SOURCE" hoshi-wo-tsugu-mono
 | `VOCAB_FROM=前作のSLUG` | 同じシリーズの前作のカタカナ語を「本の中の語」の規則に足す（コンマ区切りで複数） |
 | `SKIP_YOMITOKU=1` / `SKIP_JUDGE=1` | その段を使わない（最初の実行で決まり、あとから変えられない） |
 | `SKIP_STOCKMARK=1` | パ／バの段に Stockmark-OCR を使わない（いつでも変えられる。変えるとパ／バの段から作り直す） |
+| `KEEP_MODELS=1` | llama-server に載っているモデルを降ろさない（下記） |
 | `UPGRADE=1` | 古い作業ディレクトリに新しい段を通す |
 
 ### レビューして再実行する

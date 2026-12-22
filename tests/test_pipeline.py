@@ -1,6 +1,8 @@
 import csv
+import http.server
 import importlib.util
 import io
+import json
 import os
 from pathlib import Path
 import shutil
@@ -8,6 +10,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -283,6 +286,72 @@ class DriveSync(Workspace):
         result = self.sync('push')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.root / 'remote/work/searchable/book/ocr.tar.gz').exists())
+
+
+class GpuModels(Workspace):
+    """bin/gpu-models.py against a stand-in for llama-server's router."""
+
+    def setUp(self):
+        super().setUp()
+        self.models = models = {'always-on': 'loaded', 'small': 'loaded', 'judge': 'loaded', 'idle': 'unloaded'}
+        self.calls = calls = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def answer(self, body):
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(json.dumps(body).encode())
+
+            def do_GET(self):
+                self.answer({'data': [{'id': k, 'status': {'value': v}} for k, v in models.items()]})
+
+            def do_POST(self):
+                name = json.loads(self.rfile.read(int(self.headers['Content-Length'])))['model']
+                calls.append((self.path, name))
+                models[name] = 'loaded' if self.path == '/models/load' else 'unloaded'
+                self.answer({'success': True})
+
+        self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
+        self.addCleanup(self.server.server_close)
+        self.addCleanup(self.server.shutdown)
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+        self.url = f'http://127.0.0.1:{self.server.server_port}/v1'
+
+    def run_models(self, action, *extra, url=None, **env):
+        done = subprocess.run([sys.executable, str(ROOT / 'bin/gpu-models.py'), action, str(self.root / 'state'),
+                               '--url', url or self.url, '--llm', 'judge', *extra], capture_output=True, text=True,
+                              env={**{k: v for k, v in os.environ.items() if k != 'KEEP_MODELS'}, **env})
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return done.stdout
+
+    def on(self):
+        return {k for k, v in self.models.items() if v == 'loaded'}
+
+    def test_unloads_all_and_loads_again_all_but_the_judge(self):
+        self.run_models('free')
+        self.assertEqual(self.on(), set())
+        self.models['judge'] = 'loaded'
+        self.models['small'] = 'loaded'  # another program asked for it in the middle of the build
+        self.run_models('free', '--keep', 'judge')
+        self.assertEqual(self.on(), {'judge'})
+        self.run_models('restore')
+        self.assertEqual(self.on(), {'always-on', 'small'})
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_left_alone_when_asked_or_not_on_this_machine(self):
+        self.run_models('free', KEEP_MODELS='1')
+        self.run_models('free', url='http://llm.example:8080/v1')
+        self.run_models('restore')
+        self.assertEqual(self.calls, [])
+
+    def test_no_server_is_not_an_error(self):
+        self.run_models('free', url='http://127.0.0.1:9/v1')
+        self.write('state', 'always-on\n')
+        self.assertIn('warning', self.run_models('restore', url='http://127.0.0.1:9/v1'))
+        self.assertTrue((self.root / 'state').exists())
 
 
 class StockmarkCleanup(Workspace):
