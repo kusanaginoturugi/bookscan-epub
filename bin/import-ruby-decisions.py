@@ -17,17 +17,22 @@ ruby-decisions.tsv columns:
   mbase    the base the machine had for the block (empty for a block joined to another)
   base, ruby, tail          the decision's ruby (tail: characters of the base on the next line)
 
+A ruby the OCR has no block for goes into ruby-human.tsv as choice "add", with the id
+add:PAGE:LINE_ID:CHAR_POS (CHAR_POS counts from 0 in the line's text).
+
 usage: import-ruby-decisions.py work/epub/SLUG
 """
 
 import argparse
+import re
 import sys
 from pathlib import Path
 
 from bookscan.tables import read_tsv, write_tsv, RUBY_ALIGNED, RUBY_DECISIONS
 
 COLS = RUBY_DECISIONS
-CHOICE = {'fix': 'set', 'custom': 'set', 'drop': 'drop', 'ok': 'confirm', 'keep': 'confirm'}
+CHOICE = {'add': 'set', 'fix': 'set', 'custom': 'set', 'drop': 'drop', 'ok': 'confirm', 'keep': 'confirm'}
+ADDED = re.compile(r'add:(\d+):(\d+):(\d+)')
 
 
 def signature(d):
@@ -68,6 +73,9 @@ def main():
                 kept += 1
                 continue
             r = rows.get(h['id'])
+            m = ADDED.fullmatch(h['id'])
+            if h['choice'] == 'add' and m:
+                r = dict(zip(('page', 'line_id', 'char_pos'), m.groups()))
             if not r:
                 orphans.append(f'{source} {h["id"]} {h.get("choice")} {h.get("base")}《{h.get("ruby")}》')
                 if prev:

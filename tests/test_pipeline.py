@@ -125,6 +125,16 @@ class RubyDecisions(Workspace):
         self.assertNotEqual(self.run_import().returncode, 0)
         self.assertEqual(out.read_text(), 'keep me')
 
+    def test_added_ruby_needs_no_block(self):
+        self.write('ruby-aligned.tsv', self.header)
+        self.write('ruby-human.tsv', 'id\tchoice\tbase\truby\ttail\nadd:12:3:7\tadd\t席捲\tせつけん\t1\n')
+        for _ in range(2):
+            self.assertEqual(self.run_import().returncode, 0)
+            with (self.root / 'ruby-decisions.tsv').open() as f:
+                row, = csv.DictReader(f, delimiter='\t')
+            self.assertEqual((row['choice'], row['page'], row['line_id'], row['char_pos'], row['tail']),
+                             ('set', '12', '3', '7', '1'))
+
     def test_decision_stays_at_original_place_after_realignment(self):
         aligned = self.write('ruby-aligned.tsv', self.header + '1\t2\t3\t0\t東京\tとうきょう\n')
         self.write('ruby-human.tsv', 'id\tchoice\tbase\truby\n1\tfix\t東京\tとうきょう\n')
