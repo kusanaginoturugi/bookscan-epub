@@ -12,6 +12,7 @@ import tarfile
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'bin'))
@@ -35,6 +36,10 @@ class Workspace(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='bookscan-test-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        # bin/gpu-models.py moves voice-input's ASR: keep every test away from the real one.
+        env = mock.patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root / 'no-run'))
+        env.start()
+        self.addCleanup(env.stop)
 
     def write(self, path, content):
         path = self.root / path
@@ -431,9 +436,56 @@ class GpuModels(Workspace):
 
     def test_left_alone_when_asked_or_not_on_this_machine(self):
         self.run_models('free', KEEP_MODELS='1')
+        self.assertFalse((self.root / 'state').exists())
         self.run_models('free', url='http://llm.example:8080/v1')
-        self.run_models('restore')
+        self.run_models('restore', url='http://llm.example:8080/v1')
         self.assertEqual(self.calls, [])
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_the_builds_own_llm_is_unloaded_even_when_nothing_else_was(self):
+        for name in self.models:
+            self.models[name] = 'unloaded'
+        self.run_models('free')
+        self.models['judge'] = 'loaded'  # the build asks for its LLM
+        self.run_models('restore')
+        self.assertEqual(self.on(), set())
+        self.assertFalse((self.root / 'state').exists())
+
+    def fake_asr(self, device, setting=None):
+        """A voice-input ASR on DEVICE, with voice-inputctl that records its calls."""
+        run = self.root / 'run/voice-input'
+        run.mkdir(parents=True, exist_ok=True)
+        (run / 'asr-device').write_text(device + '\n')
+        if setting:
+            self.write('config/voice-input/asr-device', setting + '\n')
+        ctl = self.write('bin/voice-inputctl', '#!/bin/sh\necho "$*" >> "$CALLS"\n'
+                         'echo "$3" > "$XDG_RUNTIME_DIR/voice-input/asr-device"\n')
+        ctl.chmod(0o755)
+        return {'XDG_RUNTIME_DIR': str(self.root / 'run'), 'XDG_CONFIG_HOME': str(self.root / 'config'),
+                'PATH': f'{self.root / "bin"}:{os.environ["PATH"]}', 'CALLS': str(self.root / 'ctl-calls')}
+
+    def test_asr_on_the_gpu_moves_to_the_cpu_and_back(self):
+        env = self.fake_asr('cuda', 'auto')
+        out = self.run_models('free', **env)
+        self.assertIn('moved voice-input ASR to the CPU', out)
+        self.run_models('free', '--keep', 'judge', **env)  # a later stage: already on the CPU
+        self.run_models('restore', **env)
+        self.assertEqual((self.root / 'ctl-calls').read_text(), 'asr device cpu\nasr device auto\n')
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_scripts_make_room_around_their_own_calls(self):
+        sys.path.insert(0, str(ROOT / 'bin'))
+        from bookscan.gpu import gpu_room
+        with gpu_room(self.root / 'state', self.url + '/chat/completions', 'judge'):
+            self.assertEqual(self.on(), {'judge'})
+        self.assertEqual(self.on(), {'always-on', 'small'})
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_asr_on_the_cpu_is_left_alone(self):
+        env = self.fake_asr('cpu')
+        self.run_models('free', **env)
+        self.run_models('restore', **env)
+        self.assertFalse((self.root / 'ctl-calls').exists())
 
     def test_no_server_is_not_an_error(self):
         self.run_models('free', url='http://127.0.0.1:9/v1')

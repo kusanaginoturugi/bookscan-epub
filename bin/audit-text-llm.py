@@ -21,6 +21,9 @@ from pathlib import Path
 from PIL import Image
 import pypdfium2
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bookscan.gpu import gpu_room  # noqa: E402
+
 DEFAULT_URL = 'http://127.0.0.1:8080/v1/chat/completions'
 DEFAULT_MODEL = 'dahara1/gemma-4-12B-it-qat-UD-japanese-imatrix:Q4_K_XL'
 
@@ -510,90 +513,91 @@ def main():
             args.audit_tsv.parent.mkdir(parents=True, exist_ok=True)
             write_header = not args.audit_tsv.exists()
             doc = pypdfium2.PdfDocument(str(args.pdf))
-            t_start = time.time()
-            try:
-                with args.audit_tsv.open('a', newline='', encoding='utf-8') as handle:
-                    writer = csv.DictWriter(handle, AUDIT_COLS, delimiter='\t', lineterminator='\n')
-                    if write_header:
-                        writer.writeheader()
-                    for p in todo:
-                        plines = by_page[p]
-                        page_text = ''.join(ln['final'] for ln in plines)
-                        t0 = time.time()
-                        try:
-                            raw = post_chat(args.url, args.model, [
-                                {'role': 'user', 'content': DETECT_PROMPT.format(text=page_text)},
-                            ], max_tokens=256)
-                        except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                            print(f'p.{p}: LLM error: {exc}', file=sys.stderr)
-                            continue
-                        items = [it for it in parse_json_array(raw) if isinstance(it, dict) and it.get('suspect')]
-                        dt1 = time.time() - t0
-                        if not items:
-                            row = {c: '' for c in AUDIT_COLS}
-                            row.update({'page': str(p), 'line_id': '-1', 'status': 'clean'})
-                            writer.writerow(row)
-                            audit_rows.append(row)
-                            handle.flush()
-                            print(f'p.{p:3d} ({dt1:4.2f}s): clean', flush=True)
-                            continue
-
-                        pimg = doc[p - 1].render(scale=300 / 72).to_pil().convert('RGB')
-                        diffs = 0
-                        for it in items:
-                            snippet = str(it.get('snippet', ''))
-                            suspect = str(it.get('suspect', ''))
-                            ln, cidx = locate_in_lines(plines, snippet, suspect)
-                            if ln is None:
+            with gpu_room(args.audit_tsv.parent / 'gpu-models-audit.tmp', args.url, args.model):
+                t_start = time.time()
+                try:
+                    with args.audit_tsv.open('a', newline='', encoding='utf-8') as handle:
+                        writer = csv.DictWriter(handle, AUDIT_COLS, delimiter='\t', lineterminator='\n')
+                        if write_header:
+                            writer.writeheader()
+                        for p in todo:
+                            plines = by_page[p]
+                            page_text = ''.join(ln['final'] for ln in plines)
+                            t0 = time.time()
+                            try:
+                                raw = post_chat(args.url, args.model, [
+                                    {'role': 'user', 'content': DETECT_PROMPT.format(text=page_text)},
+                                ], max_tokens=256)
+                            except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                                print(f'p.{p}: LLM error: {exc}', file=sys.stderr)
+                                continue
+                            items = [it for it in parse_json_array(raw) if isinstance(it, dict) and it.get('suspect')]
+                            dt1 = time.time() - t0
+                            if not items:
                                 row = {c: '' for c in AUDIT_COLS}
-                                row.update({'page': str(p), 'line_id': '-1', 'status': 'unlocated',
-                                            'snippet': snippet, 'suspect': suspect})
+                                row.update({'page': str(p), 'line_id': '-1', 'status': 'clean'})
                                 writer.writerow(row)
                                 audit_rows.append(row)
+                                handle.flush()
+                                print(f'p.{p:3d} ({dt1:4.2f}s): clean', flush=True)
                                 continue
-                            lid = int(ln['line_id'])
-                            txt = ln['final']
-                            window = txt[max(0, cidx - 5):min(len(txt), cidx + len(suspect) + 5)]
-                            crop = crop_vertical_window(pimg, ln['box'], cidx, len(txt), len(suspect))
-                            buf = io.BytesIO()
-                            crop.save(buf, format='PNG')
-                            b64 = base64.b64encode(buf.getvalue()).decode('ascii')
-                            try:
-                                vlm_raw = post_chat(args.url, args.model, [{
-                                    'role': 'user',
-                                    'content': [
-                                        {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + b64}},
-                                        {'type': 'text', 'text': VLM_PROMPT.format(window=window, suspect=suspect)},
-                                    ],
-                                }], max_tokens=128)
-                            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                                print(f'p.{p}:{lid}: VLM error: {exc}', file=sys.stderr)
-                                continue
-                            res = parse_json_obj(vlm_raw)
-                            actual = str(res.get('actual', ''))
-                            fix_char = str(res.get('fix_char', ''))
-                            real_diff = is_real_diff(window, suspect, actual, fix_char)
-                            proposed = build_proposed_line(txt, cidx, suspect, fix_char) if real_diff else txt
-                            mmatch, mnote = check_margin_match(margins.get((p, lid)), proposed, suspect, fix_char)
-                            status = 'diff' if real_diff else 'vlm_ok'
-                            if real_diff:
-                                diffs += 1
-                            row = {
-                                'page': str(p), 'line_id': str(lid), 'status': status,
-                                'snippet': snippet, 'suspect': suspect, 'window': window,
-                                'vlm_actual': actual, 'fix_char': fix_char,
-                                'proposed_line': proposed,
-                                'margin_match': '1' if mmatch else '0',
-                                'margin_note': mnote,
-                                'ocr_line': txt,
-                            }
-                            writer.writerow(row)
-                            audit_rows.append(row)
-                        handle.flush()
-                        print(f'p.{p:3d} ({dt1:4.2f}s): {len(items)} flagged -> {diffs} diff', flush=True)
-            finally:
-                doc.close()
-            print(f'Scanned {len(todo)} pages in {time.time() - t_start:.1f}s -> {args.audit_tsv}', flush=True)
+
+                            pimg = doc[p - 1].render(scale=300 / 72).to_pil().convert('RGB')
+                            diffs = 0
+                            for it in items:
+                                snippet = str(it.get('snippet', ''))
+                                suspect = str(it.get('suspect', ''))
+                                ln, cidx = locate_in_lines(plines, snippet, suspect)
+                                if ln is None:
+                                    row = {c: '' for c in AUDIT_COLS}
+                                    row.update({'page': str(p), 'line_id': '-1', 'status': 'unlocated',
+                                                'snippet': snippet, 'suspect': suspect})
+                                    writer.writerow(row)
+                                    audit_rows.append(row)
+                                    continue
+                                lid = int(ln['line_id'])
+                                txt = ln['final']
+                                window = txt[max(0, cidx - 5):min(len(txt), cidx + len(suspect) + 5)]
+                                crop = crop_vertical_window(pimg, ln['box'], cidx, len(txt), len(suspect))
+                                buf = io.BytesIO()
+                                crop.save(buf, format='PNG')
+                                b64 = base64.b64encode(buf.getvalue()).decode('ascii')
+                                try:
+                                    vlm_raw = post_chat(args.url, args.model, [{
+                                        'role': 'user',
+                                        'content': [
+                                            {'type': 'image_url', 'image_url': {'url': 'data:image/png;base64,' + b64}},
+                                            {'type': 'text', 'text': VLM_PROMPT.format(window=window, suspect=suspect)},
+                                        ],
+                                    }], max_tokens=128)
+                                except (urllib.error.URLError, TimeoutError, OSError) as exc:
+                                    print(f'p.{p}:{lid}: VLM error: {exc}', file=sys.stderr)
+                                    continue
+                                res = parse_json_obj(vlm_raw)
+                                actual = str(res.get('actual', ''))
+                                fix_char = str(res.get('fix_char', ''))
+                                real_diff = is_real_diff(window, suspect, actual, fix_char)
+                                proposed = build_proposed_line(txt, cidx, suspect, fix_char) if real_diff else txt
+                                mmatch, mnote = check_margin_match(margins.get((p, lid)), proposed, suspect, fix_char)
+                                status = 'diff' if real_diff else 'vlm_ok'
+                                if real_diff:
+                                    diffs += 1
+                                row = {
+                                    'page': str(p), 'line_id': str(lid), 'status': status,
+                                    'snippet': snippet, 'suspect': suspect, 'window': window,
+                                    'vlm_actual': actual, 'fix_char': fix_char,
+                                    'proposed_line': proposed,
+                                    'margin_match': '1' if mmatch else '0',
+                                    'margin_note': mnote,
+                                    'ocr_line': txt,
+                                }
+                                writer.writerow(row)
+                                audit_rows.append(row)
+                            handle.flush()
+                            print(f'p.{p:3d} ({dt1:4.2f}s): {len(items)} flagged -> {diffs} diff', flush=True)
+                finally:
+                    doc.close()
+                print(f'Scanned {len(todo)} pages in {time.time() - t_start:.1f}s -> {args.audit_tsv}', flush=True)
 
     # Filter audit_rows to requested/non-skipped pages
     audit_rows = [

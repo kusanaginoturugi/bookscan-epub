@@ -16,8 +16,12 @@ import csv
 import json
 import re
 import time
+import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bookscan.gpu import gpu_room  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 SHEETS = ROOT / "work/format-triage/sheets"  # default; --sheets overrides
@@ -79,19 +83,20 @@ def main() -> int:
         with args.out.open() as f:
             done = {r["source"] for r in csv.DictReader(f, delimiter="\t") if r["verdict"] != "error"}
     new = not args.out.exists()
-    with args.out.open("a") as out:
-        if new:
-            out.write("source\ttitle\tverdict\treason\tseconds\n")
-        for b in books:
-            if b["source"] in done:
-                continue
-            t0 = time.perf_counter()
-            r = ask(args.url, args.model, sheets / b["sheet"], args.timeout)
-            dt = time.perf_counter() - t0
-            reason = str(r.get("reason", "")).replace("\t", " ").replace("\n", " ")
-            out.write(f"{b['source']}\t{b['title']}\t{r['verdict']}\t{reason}\t{dt:.1f}\n")
-            out.flush()
-            print(f"{r['verdict']:6} {dt:5.1f}s  {b['title']}", flush=True)
+    with gpu_room(args.out.parent / "gpu-models.tmp", args.url, args.model):
+        with args.out.open("a") as out:
+            if new:
+                out.write("source\ttitle\tverdict\treason\tseconds\n")
+            for b in books:
+                if b["source"] in done:
+                    continue
+                t0 = time.perf_counter()
+                r = ask(args.url, args.model, sheets / b["sheet"], args.timeout)
+                dt = time.perf_counter() - t0
+                reason = str(r.get("reason", "")).replace("\t", " ").replace("\n", " ")
+                out.write(f"{b['source']}\t{b['title']}\t{r['verdict']}\t{reason}\t{dt:.1f}\n")
+                out.flush()
+                print(f"{r['verdict']:6} {dt:5.1f}s  {b['title']}", flush=True)
     return 0
 
 

@@ -3,9 +3,15 @@
 
 The OCR models, Stockmark-OCR (about 6GB) and the judge's LLM (about 8GB) do not fit on a
 12GB card next to a model that is always loaded. `free` unloads every loaded model but
---keep and notes the names in STATE; `restore` unloads the build's own LLM, loads the noted
-models again and removes STATE. A server that is not on this machine, or not running, is
-left alone, and so is everything with KEEP_MODELS=1. Failures only print a warning.
+--keep and notes the names in STATE; `restore` unloads the build's own LLM (also when
+nothing else was noted), loads the noted models again and removes STATE. A server that is
+not on this machine, or not running, is left alone.
+
+voice-input's ASR server is moved too: when it runs on the GPU ($XDG_RUNTIME_DIR/voice-input/
+asr-device says cuda), `free` switches it to the CPU with `voice-inputctl asr device cpu`
+and notes its setting; `restore` puts the setting back. Voice input keeps working meanwhile.
+
+KEEP_MODELS=1 leaves everything alone. Failures only print a warning.
 
 usage: gpu-models.py free STATE --url URL --llm MODEL [--keep MODEL]
        gpu-models.py restore STATE --url URL --llm MODEL
@@ -13,6 +19,8 @@ usage: gpu-models.py free STATE --url URL --llm MODEL [--keep MODEL]
 import argparse
 import json
 import os
+import shutil
+import subprocess
 import time
 import urllib.parse
 import urllib.request
@@ -56,6 +64,64 @@ def load(base, names):
         time.sleep(0.5)
 
 
+ASR_NOTE = 'voice-input-asr-device='
+
+
+def asr_on_gpu():
+    runtime = os.environ.get('XDG_RUNTIME_DIR')
+    device = Path(runtime, 'voice-input', 'asr-device') if runtime else None
+    return (device is not None and device.exists() and device.read_text().strip() == 'cuda'
+            and shutil.which('voice-inputctl') is not None)
+
+
+def asr_setting():
+    config = Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config', 'voice-input', 'asr-device')
+    return (config.read_text().strip() if config.exists() else '') or 'auto'
+
+
+def set_asr(device):
+    result = subprocess.run(['voice-inputctl', 'asr', 'device', device], capture_output=True, text=True)
+    if result.returncode:
+        print(f'warning: voice-inputctl asr device {device}: {result.stderr.strip()}')
+    return result.returncode == 0
+
+
+def llama(args, noted, save):
+    """Unload (free) or put back (restore) llama-server's models. Return False to keep STATE."""
+    if urllib.parse.urlsplit(args.url).hostname not in ('127.0.0.1', 'localhost', '::1'):
+        return True
+    base = args.url.rstrip('/').removesuffix('/v1')
+    try:
+        now = loaded(base)
+    except (OSError, ValueError, KeyError) as error:
+        if args.action == 'restore' and noted:
+            print(f'warning: cannot reach {base} to load {", ".join(noted)} again: {error}')
+            return False  # keep STATE: the next run of the same book tries again
+        return True
+    try:
+        if args.action == 'free':
+            names = [name for name in now if name != args.keep]
+            noted += [name for name in names if name != args.llm and name not in noted]
+            save()
+            unload(base, names)
+            if names:
+                print(f'[{time.strftime("%T")}] unloaded from the GPU: {", ".join(names)}')
+        else:
+            unload(base, [args.llm] if args.llm in now else [])
+            failed = load(base, [name for name in noted if name not in now])
+            back = [name for name in noted if name not in failed]
+            if back:
+                print(f'[{time.strftime("%T")}] loaded again: {", ".join(back)}')
+            if failed:
+                others = [name for name in loaded(base) if name not in noted]
+                print(f'warning: could not load again: {", ".join(failed)}'
+                      + (f' (also on the GPU: {", ".join(others)})' if others else ''))
+    except (OSError, ValueError, KeyError) as error:
+        print(f'warning: {args.action} models at {base}: {error}')
+        return False
+    return True
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('free', 'restore'))
@@ -66,40 +132,32 @@ def main():
     args = parser.parse_args()
     if os.environ.get('KEEP_MODELS'):
         return
-    if urllib.parse.urlsplit(args.url).hostname not in ('127.0.0.1', 'localhost', '::1'):
+    if args.action == 'restore' and not args.state.exists():
         return
-    base = args.url.rstrip('/').removesuffix('/v1')
-    noted = args.state.read_text().splitlines() if args.state.exists() else []
-    if args.action == 'restore' and not noted:
+    lines = args.state.read_text().splitlines() if args.state.exists() else []
+    asr = [line for line in lines if line.startswith(ASR_NOTE)]
+    noted = [line for line in lines if not line.startswith(ASR_NOTE)]
+
+    def save():
+        args.state.write_text(''.join(f'{line}\n' for line in asr + noted))
+
+    if args.action == 'free':
+        if not asr and asr_on_gpu():
+            setting = asr_setting()
+            if set_asr('cpu'):
+                asr = [ASR_NOTE + setting]
+                print(f'[{time.strftime("%T")}] moved voice-input ASR to the CPU')
+        save()  # restore runs while the file exists, to unload the build's own LLM
+        llama(args, noted, save)
         return
-    try:
-        now = loaded(base)
-    except (OSError, ValueError, KeyError) as error:
-        if noted:
-            print(f'warning: cannot reach {base} to load {", ".join(noted)} again: {error}')
-        return
-    try:
-        if args.action == 'free':
-            names = [name for name in now if name != args.keep]
-            new = [name for name in names if name != args.llm and name not in noted]
-            if new:
-                args.state.write_text(''.join(f'{name}\n' for name in noted + new))
-            unload(base, names)
-            if names:
-                print(f'[{time.strftime("%T")}] unloaded from the GPU: {", ".join(names)}')
-        else:
-            unload(base, [args.llm] if args.llm in now else [])
-            failed = load(base, [name for name in noted if name not in now])
-            args.state.unlink()
-            back = [name for name in noted if name not in failed]
-            if back:
-                print(f'[{time.strftime("%T")}] loaded again: {", ".join(back)}')
-            if failed:
-                others = [name for name in loaded(base) if name not in noted]
-                print(f'warning: could not load again: {", ".join(failed)}'
-                      + (f' (also on the GPU: {", ".join(others)})' if others else ''))
-    except (OSError, ValueError, KeyError) as error:
-        print(f'warning: {args.action} models at {base}: {error}')
+    done = llama(args, noted, save)
+    # Last, so that an auto setting finds the GPU empty again.
+    if asr:
+        setting = asr[0].removeprefix(ASR_NOTE)
+        if set_asr(setting):
+            print(f'[{time.strftime("%T")}] voice-input ASR back to {setting}')
+    if done:
+        args.state.unlink()
 
 
 if __name__ == '__main__':

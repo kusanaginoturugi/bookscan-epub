@@ -16,8 +16,12 @@ import csv
 import json
 import re
 import time
+import sys
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from bookscan.gpu import gpu_room  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 TASKS = ROOT / "work/judge-bench/tasks.tsv"
@@ -68,20 +72,21 @@ def main() -> int:
             done = {r["qid"] for r in csv.DictReader(f, delimiter="\t")}
     new = not args.out.exists()
     flip = {"A": "B", "B": "A", "N": "N"}
-    with args.out.open("a") as out:
-        if new:
-            out.write("qid\tanswer\tnote\n")
-        for t in tasks:
-            if t["qid"] in done:
-                continue
-            t0 = time.perf_counter()
-            first = ask(args.url, args.model, t, t["a"], t["b"], args.timeout)
-            second = flip.get(ask(args.url, args.model, t, t["b"], t["a"], args.timeout), "?")
-            answer = first if first == second else "S"
-            dt = time.perf_counter() - t0
-            out.write(f"{t['qid']}\t{answer}\t{first}/{second} {dt:.1f}s\n")
-            out.flush()
-            print(f"{t['qid']} {answer} ({first}/{second}) {dt:.1f}s", flush=True)
+    with gpu_room(args.out.parent / "gpu-models.tmp", args.url, args.model):
+        with args.out.open("a") as out:
+            if new:
+                out.write("qid\tanswer\tnote\n")
+            for t in tasks:
+                if t["qid"] in done:
+                    continue
+                t0 = time.perf_counter()
+                first = ask(args.url, args.model, t, t["a"], t["b"], args.timeout)
+                second = flip.get(ask(args.url, args.model, t, t["b"], t["a"], args.timeout), "?")
+                answer = first if first == second else "S"
+                dt = time.perf_counter() - t0
+                out.write(f"{t['qid']}\t{answer}\t{first}/{second} {dt:.1f}s\n")
+                out.flush()
+                print(f"{t['qid']} {answer} ({first}/{second}) {dt:.1f}s", flush=True)
     return 0
 
 

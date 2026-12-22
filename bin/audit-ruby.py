@@ -21,6 +21,7 @@ import pypdfium2
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'bin'))
+from bookscan.gpu import gpu_room  # noqa: E402
 from bookscan.text import normalize_ruby, ruby_script  # noqa: E402
 
 HUMAN_COLS = ['id', 'page', 'line_id', 'choice', 'base', 'ruby']
@@ -309,37 +310,38 @@ def main():
             groups[(b, rb)].append((idx, r))
         print(f'Auditing {len(groups)} unique (base, ruby) pairs...', flush=True)
         flagged = []
-        for (b, rb), entries in groups.items():
-            rep = entries[0][1]
-            ans = ask_audit(args.url, args.model, rep['snippet'], b, rb, rep['raw_ruby'])
-            action, new_b, new_rb = 'FLAG', '', ''
-            llm_ok = ans.upper().startswith('OK')
-            if not llm_ok:
-                if ans.upper().startswith('DROP'):
-                    action = 'DROP'
-                elif ans.upper().startswith('FIX') and '\t' in ans:
-                    parts = ans.split('\t')
-                    if len(parts) >= 3:
-                        action = 'FIX'
-                        new_b, new_rb = norm_pair(parts[1].strip(), parts[2].strip())
-                        if new_b == b and new_rb == rb:
-                            llm_ok = True
-                            action, new_b, new_rb = 'FLAG', '', ''
-            for idx, r in entries:
-                if llm_ok:
-                    per = lines_per.get((int(r['page']), int(r['line_id'])), 35.0)
-                    reason = suspicious_reason(b, int(r['y0']), int(r['y1']), per)
-                    if not reason:
-                        continue
-                    row_ans = f'RULE:{reason}'
-                else:
-                    row_ans = ans
-                flagged.append({
-                    'id': r['id'], 'page': r['page'], 'line_id': r['line_id'],
-                    'y0': r['y0'], 'y1': r['y1'], 'raw_ruby': r['raw_ruby'],
-                    'snippet': r['snippet'], 'base': b, 'ruby': rb,
-                    'action': action, 'new_base': new_b, 'new_ruby': new_rb, 'raw_ans': row_ans,
-                })
+        with gpu_room(args.audit_tsv.parent / 'gpu-models-audit.tmp', args.url, args.model):
+            for (b, rb), entries in groups.items():
+                rep = entries[0][1]
+                ans = ask_audit(args.url, args.model, rep['snippet'], b, rb, rep['raw_ruby'])
+                action, new_b, new_rb = 'FLAG', '', ''
+                llm_ok = ans.upper().startswith('OK')
+                if not llm_ok:
+                    if ans.upper().startswith('DROP'):
+                        action = 'DROP'
+                    elif ans.upper().startswith('FIX') and '\t' in ans:
+                        parts = ans.split('\t')
+                        if len(parts) >= 3:
+                            action = 'FIX'
+                            new_b, new_rb = norm_pair(parts[1].strip(), parts[2].strip())
+                            if new_b == b and new_rb == rb:
+                                llm_ok = True
+                                action, new_b, new_rb = 'FLAG', '', ''
+                for idx, r in entries:
+                    if llm_ok:
+                        per = lines_per.get((int(r['page']), int(r['line_id'])), 35.0)
+                        reason = suspicious_reason(b, int(r['y0']), int(r['y1']), per)
+                        if not reason:
+                            continue
+                        row_ans = f'RULE:{reason}'
+                    else:
+                        row_ans = ans
+                    flagged.append({
+                        'id': r['id'], 'page': r['page'], 'line_id': r['line_id'],
+                        'y0': r['y0'], 'y1': r['y1'], 'raw_ruby': r['raw_ruby'],
+                        'snippet': r['snippet'], 'base': b, 'ruby': rb,
+                        'action': action, 'new_base': new_b, 'new_ruby': new_rb, 'raw_ans': row_ans,
+                    })
         args.audit_tsv.parent.mkdir(parents=True, exist_ok=True)
         cols = ['id', 'page', 'line_id', 'y0', 'y1', 'raw_ruby', 'snippet', 'base', 'ruby',
                 'action', 'new_base', 'new_ruby', 'raw_ans']
