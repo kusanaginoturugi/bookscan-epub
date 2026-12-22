@@ -43,6 +43,19 @@ def unload(base, names):
         time.sleep(0.5)
 
 
+def load(base, names):
+    """Load the models and wait for the end of it. Return those that did not make it:
+    llama-server answers at once, and a full GPU shows only when the model's process dies."""
+    for name in names:
+        call(base, '/models/load', name)
+    end = time.monotonic() + 60
+    while True:
+        status = {m['id']: (m.get('status') or {}).get('value') for m in call(base, '/v1/models', timeout=5)['data']}
+        if 'loading' not in [status.get(name) for name in names] or time.monotonic() > end:
+            return [name for name in names if status.get(name) in (None, 'unloaded', 'loading')]
+        time.sleep(0.5)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=('free', 'restore'))
@@ -76,11 +89,15 @@ def main():
                 print(f'[{time.strftime("%T")}] unloaded from the GPU: {", ".join(names)}')
         else:
             unload(base, [args.llm] if args.llm in now else [])
-            for name in noted:
-                if name not in now:
-                    call(base, '/models/load', name)
+            failed = load(base, [name for name in noted if name not in now])
             args.state.unlink()
-            print(f'[{time.strftime("%T")}] loaded again: {", ".join(noted)}')
+            back = [name for name in noted if name not in failed]
+            if back:
+                print(f'[{time.strftime("%T")}] loaded again: {", ".join(back)}')
+            if failed:
+                others = [name for name in loaded(base) if name not in noted]
+                print(f'warning: could not load again: {", ".join(failed)}'
+                      + (f' (also on the GPU: {", ".join(others)})' if others else ''))
     except (OSError, ValueError, KeyError) as error:
         print(f'warning: {args.action} models at {base}: {error}')
 

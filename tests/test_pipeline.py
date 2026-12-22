@@ -295,6 +295,7 @@ class GpuModels(Workspace):
         super().setUp()
         self.models = models = {'always-on': 'loaded', 'small': 'loaded', 'judge': 'loaded', 'idle': 'unloaded'}
         self.calls = calls = []
+        self.too_big = too_big = set()  # their process dies while loading
 
         class Handler(http.server.BaseHTTPRequestHandler):
             def log_message(self, *args):
@@ -307,11 +308,13 @@ class GpuModels(Workspace):
 
             def do_GET(self):
                 self.answer({'data': [{'id': k, 'status': {'value': v}} for k, v in models.items()]})
+                for name in [k for k, v in models.items() if v == 'loading']:
+                    models[name] = 'unloaded' if name in too_big else 'loaded'
 
             def do_POST(self):
                 name = json.loads(self.rfile.read(int(self.headers['Content-Length'])))['model']
                 calls.append((self.path, name))
-                models[name] = 'loaded' if self.path == '/models/load' else 'unloaded'
+                models[name] = 'loading' if self.path == '/models/load' else 'unloaded'
                 self.answer({'success': True})
 
         self.server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Handler)
@@ -339,6 +342,16 @@ class GpuModels(Workspace):
         self.assertEqual(self.on(), {'judge'})
         self.run_models('restore')
         self.assertEqual(self.on(), {'always-on', 'small'})
+        self.assertFalse((self.root / 'state').exists())
+
+    def test_says_which_models_did_not_come_back(self):
+        self.run_models('free')
+        self.models['idle'] = 'loaded'  # another program's model fills the GPU meanwhile
+        self.too_big.add('always-on')
+        out = self.run_models('restore')
+        self.assertIn('loaded again: small\n', out)
+        self.assertIn('could not load again: always-on (also on the GPU: idle)', out)
+        self.assertEqual(self.on(), {'small', 'idle'})
         self.assertFalse((self.root / 'state').exists())
 
     def test_left_alone_when_asked_or_not_on_this_machine(self):
