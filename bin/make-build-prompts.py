@@ -19,6 +19,8 @@ NAMES = {
     "gemini-4-hydrogen": "Gemini 4 Hydrogen",
     "gpt-6.1-terra": "gpt-6.1-terra",
     "gpt-6-luna": "gpt-6-luna",
+    "gpt-6.2-sol": "gpt-6.2-sol",
+    "gemini-helium": "Gemini Helium",
 }
 
 
