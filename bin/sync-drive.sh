@@ -10,6 +10,9 @@
 #   that have no ocr/ or yomitoku/ here yet. Each archive has a manifest of its
 #   contents in work/searchable/.ocr-manifests/SLUG.STAGE.tsv: pull compares
 #   manifests and Drive's md5s and downloads only the archives it needs.
+#   When the machines hold different OCR generations of a book, the newer one
+#   wins: pull replaces an older local ocr/ (and the PDFs made from it), and an
+#   older remote archive waits for the next push.
 # - Work PDFs (sanitized, text layers, *.prev) are left out: the pipeline remakes
 #   them from the original PDF and ocr/.
 # - review/ only with REVIEW=1: it is thousands of images and can be rebuilt.
@@ -119,6 +122,18 @@ if [ "$WAY" = pull ] && [ -z "$DRY" ]; then
       # Install exactly the checked archives, then exclude them from the metadata
       # transfer so it cannot fetch a different generation a second time.
       rclone copy --update --stats 0 "$STAGED" work/searchable
+      # Where a newer generation came in, drop the old one's expanded files and the
+      # unsynced files made from it (PDFs, *.prev); unpack below expands the new
+      # archive and the pipeline remakes the rest. Human verdict TSVs stay.
+      while read -r name; do
+        cmp -s "$STAGED/$name" "work/searchable/$name" || continue
+        w=work/searchable/$(dirname "$name")
+        s=$(basename "$name" .tar.gz)
+        [ -d "$w/$s" ] || continue
+        echo "[$(date +%T)] replace $w/$s with the newer generation"
+        rm -rf "${w:?}/$s"
+        find "$w" \( -name '*.pdf' -o -name '*.prev' \) -type f -delete
+      done < "$TMP/wanted"
     fi
   fi
 elif [ "$WAY" = push ]; then

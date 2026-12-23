@@ -218,33 +218,10 @@ class Transformations(unittest.TestCase):
 
 
 class ArchiveChecks(Workspace):
-    def test_equal_content_different_mtime_is_valid(self):
-        self.archive('incoming/book/ocr.tar.gz')
-        self.write('local/book/ocr/page.json', 'new')
-        archives.check(self.root / 'local', self.root / 'incoming')
-
-    def test_conflict_and_extra_files_are_rejected(self):
-        self.archive('incoming/book/ocr.tar.gz')
-        self.write('local/book/ocr/page.json', 'old')
-        with self.assertRaisesRegex(ValueError, 'generation conflict'):
-            archives.check(self.root / 'local', self.root / 'incoming')
-        self.write('local/book/ocr/page.json', 'new')
-        self.write('local/book/ocr/extra.json', 'extra')
-        with self.assertRaises(ValueError):
-            archives.check(self.root / 'local', self.root / 'incoming')
-
     def test_path_traversal_is_rejected(self):
         archive = self.archive('bad.tar.gz', name='ocr/../../outside')
         with self.assertRaisesRegex(ValueError, 'unsafe'):
             archives.archive_files(archive, 'ocr')
-
-    def test_newer_local_archive_cannot_mix_with_remote_metadata(self):
-        self.archive('incoming/book/ocr.tar.gz', 'remote')
-        local = self.archive('local/book/ocr.tar.gz', 'local')
-        os.utime(local, (2_000_000_000, 2_000_000_000))
-        # No expanded directory yet: the retained archive would be unpacked.
-        with self.assertRaisesRegex(ValueError, 'generation conflict'):
-            archives.check(self.root / 'local', self.root / 'incoming')
 
 
 @unittest.skipUnless(shutil.which('rclone'), 'rclone is required for local sync integration tests')
@@ -262,15 +239,62 @@ class DriveSync(Workspace):
                               env={**os.environ, 'BOOKSCAN_DRIVE': str(self.root / 'remote'),
                                    'SYNC_PYTHON': sys.executable, 'REVIEW': ''}, capture_output=True, text=True)
 
-    def test_conflict_stops_before_metadata_is_overwritten(self):
-        self.archive('remote/work/searchable/book/ocr.tar.gz')
-        self.write('remote/work/searchable/book/lines.tsv', 'new lines')
-        self.write('local/work/searchable/book/ocr/page.json', 'old')
-        lines = self.write('local/work/searchable/book/lines.tsv', 'old lines')
+    def local_generation(self, stamp):
+        """An older or newer OCR generation of the book on this machine, with a work PDF
+        and a human verdict TSV."""
+        book = 'local/work/searchable/book'
+        self.write(f'{book}/ocr/page.json', 'local')
+        done = self.write(f'{book}/ocr.done', '')
+        lines = self.write(f'{book}/lines.tsv', 'local lines')
+        for path in (done, lines):
+            os.utime(path, (stamp, stamp))
+        pdf = self.write(f'{book}/text-layer.pdf', 'made from the local OCR')
+        human = self.write(f'{book}/judge-human.tsv', 'human verdicts')
+        return lines, pdf, human
+
+    def remote_generation(self, stamp):
+        book = 'remote/work/searchable/book'
+        self.write(f'{book}/ocr/page.json', 'remote')
+        self.write(f'{book}/ocr.done', '')
+        lines = self.write(f'{book}/lines.tsv', 'remote lines')
+        # Pack it as the other machine's push does, then move it to Drive.
+        other = self.root / 'other'
+        shutil.copytree(self.root / 'local/bin', other / 'bin')
+        shutil.copytree(self.root / book, other / 'work/searchable/book')
+        subprocess.run(['sh', str(other / 'bin/sync-drive.sh'), 'push'], check=True, capture_output=True,
+                       env={**os.environ, 'BOOKSCAN_DRIVE': str(self.root / 'remote'),
+                            'SYNC_PYTHON': sys.executable, 'REVIEW': ''})
+        shutil.rmtree(self.root / book / 'ocr')
+        for path in (self.root / book / 'ocr.tar.gz', self.root / 'remote/work/searchable/.ocr-manifests/book.ocr.tsv',
+                     lines, self.root / book / 'ocr.done'):
+            os.utime(path, (stamp, stamp))
+
+    def test_newer_remote_generation_replaces_the_local_one(self):
+        lines, pdf, human = self.local_generation(1_700_000_000)
+        self.remote_generation(1_700_000_100)
         result = self.sync('pull')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('generation conflict', result.stderr)
-        self.assertEqual(lines.read_text(), 'old lines')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('remote OCR generation is newer', result.stderr)
+        self.assertEqual((self.root / 'local/work/searchable/book/ocr/page.json').read_text(), 'remote')
+        self.assertEqual(lines.read_text(), 'remote lines')
+        self.assertFalse(pdf.exists())
+        self.assertEqual(human.read_text(), 'human verdicts')
+        self.assertEqual(self.sync('pull').returncode, 0)
+
+    def test_newer_local_generation_is_kept_and_pushed(self):
+        lines, pdf, human = self.local_generation(1_700_000_100)
+        self.remote_generation(1_700_000_000)
+        result = self.sync('pull')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('local OCR generation is newer', result.stderr)
+        self.assertEqual((self.root / 'local/work/searchable/book/ocr/page.json').read_text(), 'local')
+        self.assertEqual(lines.read_text(), 'local lines')
+        self.assertTrue(pdf.exists())
+        result = self.sync('push')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        archive = self.root / 'remote/work/searchable/book/ocr.tar.gz'
+        self.assertEqual(archives.archive_files(archive, 'ocr'),
+                         archives.archive_files(self.root / 'local/work/searchable/book/ocr.tar.gz', 'ocr'))
 
     def test_new_book_is_unpacked_and_second_pull_succeeds(self):
         self.archive('remote/work/searchable/book/ocr.tar.gz')
@@ -347,16 +371,15 @@ class DriveSync(Workspace):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertNotIn('download', result.stdout)
 
-    def test_manifest_alone_finds_a_conflict(self):
+    def test_manifest_alone_finds_another_generation(self):
         self.remote_book()
         shutil.rmtree(self.root / 'local/work/searchable')
         self.write('local/work/searchable/book/ocr/page.json', 'other')
-        lines = self.write('local/work/searchable/book/lines.tsv', 'old lines')
-        self.write('remote/work/searchable/book/lines.tsv', 'new lines')
+        done = self.write('local/work/searchable/book/ocr.done', '')
+        os.utime(done, (2_100_000_000, 2_100_000_000))  # newer: nothing to download
         result = self.sync('pull')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('generation conflict', result.stderr)
-        self.assertEqual(lines.read_text(), 'old lines')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn('local OCR generation is newer', result.stderr)
 
     def test_manifest_older_than_its_archive_is_not_trusted(self):
         archive = self.remote_book()
@@ -364,8 +387,8 @@ class DriveSync(Workspace):
         self.archive('remote/work/searchable/book/ocr.tar.gz', 'newer')
         os.utime(archive, (2_100_000_000, 2_100_000_000))
         result = self.sync('pull')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('generation conflict', result.stderr)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual((self.root / 'local/work/searchable/book/ocr/page.json').read_text(), 'newer')
 
 
 class GpuModels(Workspace):

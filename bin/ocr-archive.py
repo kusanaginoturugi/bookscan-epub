@@ -10,33 +10,34 @@ usage:
   ocr-archive.py local ROOT
       Check that each book's expanded ocr/ and yomitoku/ match the manifest of
       its archive. Write a missing or stale manifest from the archive first.
+      The newer one wins: a directory redone after its archive (STAGE.done newer)
+      is kept for the next push to pack; an older one is removed, and pull
+      unpacks the archive in its place.
   ocr-archive.py plan ROOT INCOMING LISTING OUT
       INCOMING/.ocr-manifests holds the remote manifests, LISTING is
       `rclone lsf -R --format pth` (tab-separated) of the remote archives and
       manifests. A remote manifest counts only when its mtime is its archive's.
-      Stop on a conflict; else write to OUT the archives (SLUG/STAGE.tar.gz)
-      that must be downloaded: those this machine lacks, and remote archives
-      without a valid manifest whose bytes differ from the local one.
+      Write to OUT the archives (SLUG/STAGE.tar.gz) that must be downloaded:
+      those this machine lacks, remote archives of another generation that are
+      newer than the local one (the newer generation wins; an older remote one is
+      left for the next push to replace), and remote archives without a valid
+      manifest whose bytes differ from the local one.
   ocr-archive.py verify ROOT STAGED
-      Check the downloaded archives in STAGED against their remote manifest (or,
-      without one, against this machine's files) and write their manifests to
-      STAGED/.ocr-manifests.
+      Check the downloaded archives in STAGED against their remote manifest and
+      write their manifests to STAGED/.ocr-manifests.
   ocr-archive.py manifest ARCHIVE STAGE OUT
       Write the manifest of one archive.
-  ocr-archive.py LOCAL_ROOT ARCHIVES_ROOT
-      The older full check: every archive under ARCHIVES_ROOT against LOCAL_ROOT.
 """
 import argparse
 import hashlib
 import os
+import shutil
 from pathlib import Path, PurePosixPath
 import sys
 import tarfile
 
 STAGES = ('ocr', 'yomitoku')
 MANIFESTS = '.ocr-manifests'
-CONFLICT_HELP = ('Sync stopped before copying metadata. Keep a backup of the whole book work directory; '
-                 'choose one complete generation before retrying (see docs/maintenance.md).')
 
 
 def digest(stream):
@@ -102,10 +103,6 @@ def archives(root):
             yield book.name, stage, book / f'{stage}.tar.gz'
 
 
-def conflict(what, other):
-    raise ValueError(f'OCR generation conflict: {what} differs from {other}. {CONFLICT_HELP}')
-
-
 def local(root):
     """Give every archive a manifest (with the archive's mtime); check expanded dirs against it."""
     for slug, stage, archive in archives(root):
@@ -118,7 +115,11 @@ def local(root):
             continue
         directory = archive.parent / stage
         if directory.exists() and directory_files(directory) != read_manifest(manifest):
-            conflict(directory, archive if archive.exists() else manifest)
+            done = archive.parent / f'{stage}.done'
+            if done.exists() and done.stat().st_mtime > manifest.stat().st_mtime:
+                continue  # redone here after the archive: the next push packs it
+            print(f'{directory} is older than {archive.name}: replacing it with the archive', file=sys.stderr)
+            shutil.rmtree(directory)
 
 
 def file_md5(path):
@@ -126,8 +127,16 @@ def file_md5(path):
         return hashlib.file_digest(stream, 'md5').hexdigest()
 
 
+def local_time(root, slug, stage):
+    """When this machine's generation was made: its archive, or a later OCR run (STAGE.done)."""
+    paths = (root / slug / f'{stage}.tar.gz', root / slug / f'{stage}.done')
+    return max((p.stat().st_mtime for p in paths if p.exists()), default=0)
+
+
 def plan(root, incoming, listing):
-    """Return the remote archives to download, deciding from manifests and md5s only."""
+    """Return the remote archives to download, deciding from manifests and md5s only.
+
+    Where the two machines hold different OCR generations, the newer one wins."""
     remote, times = {}, {}
     for line in listing.read_text(encoding='utf-8').splitlines():
         name, mtime, md5 = line.split('\t')
@@ -140,24 +149,34 @@ def plan(root, incoming, listing):
         slug, file = PurePosixPath(name).parts
         stage = file.removesuffix('.tar.gz')
         archive = root / slug / file
+        directory = root / slug / stage
         theirs = manifest_path(incoming, slug, stage)
         # A manifest pushed with its archive has the archive's mtime. A different one
         # means the archive was replaced without it (an older sync-drive.sh): ignore it.
         if theirs.exists() and times.get(f'{MANIFESTS}/{theirs.name}') != times[name]:
             theirs.unlink()
-        if theirs.exists():
-            expected = read_manifest(theirs)
-            mine = manifest_path(root, slug, stage)
-            if archive.exists():  # local() has already given it a manifest
-                if read_manifest(mine) != expected:
-                    conflict(archive, f'the remote {name}')
-                continue
-            directory = root / slug / stage
-            if directory.exists() and directory_files(directory) != expected:
-                conflict(directory, f'the remote {name}')
+        if not theirs.exists():
+            # No manifest yet: download it if its bytes differ; installing it is left
+            # to rclone --update, so it replaces only an older local archive.
+            if not archive.exists() or file_md5(archive) != remote[name]:
+                wanted.append(name)
+            continue
+        expected = read_manifest(theirs)
+        if archive.exists():  # local() has already given it a manifest
+            same = read_manifest(manifest_path(root, slug, stage)) == expected
+        elif directory.exists():
+            same = directory_files(directory) == expected
+        else:
+            wanted.append(name)  # this machine has no OCR for the book yet
+            continue
+        if same:
+            continue
+        if theirs.stat().st_mtime > local_time(root, slug, stage):
+            print(f'{slug}/{file}: the remote OCR generation is newer; taking it', file=sys.stderr)
             wanted.append(name)
-        elif not archive.exists() or file_md5(archive) != remote[name]:
-            wanted.append(name)  # no manifest yet: compare its contents after the download
+        else:
+            print(f'{slug}/{file}: the local OCR generation is newer; the next push replaces the remote one',
+                  file=sys.stderr)
     return wanted
 
 
@@ -169,33 +188,10 @@ def verify(root, staged):
         slug = archive.parent.name
         files = archive_files(archive, stage)
         theirs = manifest_path(staged, slug, stage)
-        if theirs.exists():
-            if read_manifest(theirs) != files:
-                raise ValueError(f'remote archive {slug}/{archive.name} does not match its manifest; '
-                                 'push it again from the machine that made it.')
-        else:
-            check_archive(root, staged, archive, stage, files)
+        if theirs.exists() and read_manifest(theirs) != files:
+            raise ValueError(f'remote archive {slug}/{archive.name} does not match its manifest; '
+                             'push it again from the machine that made it.')
         write_manifest(files, theirs, archive.stat().st_mtime)
-
-
-def check_archive(local_root, archives_root, archive, stage, expected):
-    local_archive = local_root / archive.relative_to(archives_root)
-    # Even a newer local archive must agree: --update may keep it while
-    # accepting newer TSVs from the other machine's different generation.
-    if local_archive.exists() and local_archive != archive:
-        if archive_files(local_archive, stage) != expected:
-            raise ValueError(f'OCR generation conflict: {local_archive} differs from {archive}; '
-                             'choose a complete generation before syncing (docs/maintenance.md).')
-    directory = local_archive.parent / stage
-    if directory.exists() and directory_files(directory) != expected:
-        conflict(directory, archive)
-
-
-def check(local_root, archives_root):
-    for archive in sorted(archives_root.glob('*/*.tar.gz')):
-        stage = archive.name.removesuffix('.tar.gz')
-        if stage in STAGES:
-            check_archive(local_root, archives_root, archive, stage, archive_files(archive, stage))
 
 
 def main():
@@ -211,8 +207,6 @@ def main():
         elif args[:1] == ['manifest'] and len(args) == 4:
             archive = Path(args[1])
             write_manifest(archive_files(archive, args[2]), Path(args[3]), archive.stat().st_mtime)
-        elif len(args) == 2 and not args[0] in ('local', 'plan', 'verify', 'manifest'):
-            check(Path(args[0]), Path(args[1]))
         else:
             argparse.ArgumentParser(usage=__doc__).error('wrong arguments')
     except (ValueError, OSError, tarfile.TarError) as error:
