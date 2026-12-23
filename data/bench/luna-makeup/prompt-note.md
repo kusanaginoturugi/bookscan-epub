@@ -5,3 +5,10 @@
 - 長い処理は、終わるまで戻らない前景のコマンドとして実行する（例：`bin/build-searchable-book.sh ... > log 2>&1; echo exit=$?`）。「監視します」と書いて応答を終えると、その時点でセッションが終わり、処理も止まる。最後の報告を書き終えるまで、応答を終えない。
 - 大きなファイルは丸ごと出力せず、`rg` や `sed -n` で必要な部分だけ読む。DATA_ROOT にあるのは今回の作業用の空のディレクトリだけで、ほかの版はない。
 - コマンドの出力に「truncated output」と出たら、省略された部分は読めていない。範囲を狭めて読み直す。空のコマンドは実行しない。時刻は `date` の値をそのまま使ってよい。
+- DATA_ROOT の中の input/・vendor/・.venv-ndl はリポジトリ本体へのシンボリックリンクで、これはベンチの正しい形（読むだけの共有物）。隔離が足りないと判断しない。
+- 下読みは省いてよい。次のコマンドから始めれば足りる（リポジトリ直下で実行。DATA_ROOT は冒頭の値）。
+  1. `export DATA_ROOT=…; mkdir -p "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki"`
+  2. GPU計測をバックグラウンドで始める（nvidia-smi を5秒ごとに gpu-power.csv へ）
+  3. `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh 0101-20150604103514920_check.pdf rentai-wakusei-pizan-no-kiki > "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki/searchable.log" 2>&1; echo exit=$?`（30分前後かかる。終わるまで待つ）
+  4. `bin/build-epub.sh 0101-20150604103514920_check.pdf rentai-wakusei-pizan-no-kiki > "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki/epub.log" 2>&1; echo exit=$?`
+  5. 誤認識の確認と修正、EPUBCheck、計測の集計と報告。
