@@ -1,3 +1,3 @@
-# Luna medium の追試（2026-12-23）。pizan-models の order 9 が2回とも開始前に降りたため、prompt-note.md の説明を足して回す。本戦とは別枠で記録する。priority は空
+# Luna medium の追試（2026-12-23）。pizan-models の order 9 が2回とも開始前に降りたため、prompt-note.md の説明を足して回す。本戦とは別枠で記録する。priority は空。1回目（17:05）は OCR を起動してすぐ応答を終えたので、前景で待つ旨を足して再実行
 order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_score	note	priority
 1	2	13400F	codex	gpt-6-luna	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
