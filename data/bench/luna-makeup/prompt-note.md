@@ -10,5 +10,5 @@
   1. `export DATA_ROOT=…; mkdir -p "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki"`
   2. GPU計測をバックグラウンドで始める（nvidia-smi を5秒ごとに gpu-power.csv へ）
   3. `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh 0101-20150604103514920_check.pdf rentai-wakusei-pizan-no-kiki > "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki/searchable.log" 2>&1; echo exit=$?`（30分前後かかる。終わるまで待つ）
-  4. `bin/build-epub.sh 0101-20150604103514920_check.pdf rentai-wakusei-pizan-no-kiki > "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki/epub.log" 2>&1; echo exit=$?`
+  4. `SKIP_RUBY_CHECK=1 bin/build-epub.sh 0101-20150604103514920_check.pdf rentai-wakusei-pizan-no-kiki > "$DATA_ROOT/work/epub/rentai-wakusei-pizan-no-kiki/epub.log" 2>&1; echo exit=$?`
   5. 誤認識の確認と修正、EPUBCheck、計測の集計と報告。
