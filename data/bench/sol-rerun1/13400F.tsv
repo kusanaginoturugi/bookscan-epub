@@ -1,0 +1,4 @@
+# Sol low/medium の再実行 1回目（2026-12-23）。pizan-models と同じ条件で、同じ行をもう一度回して結果のばらつきを見る。priority は空
+order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_score	note	priority
+1	2	13400F	codex	gpt-6.2-sol	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+2	2	13400F	codex	gpt-6.2-sol	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
