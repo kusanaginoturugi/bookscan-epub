@@ -166,6 +166,127 @@ def extract_cover(pdf_path, out_jpg):
     doc.close()
 
 
+def _merge_line_group(parts):
+    base = dict(parts[0])
+    base['text'] = ''.join(p['text'] for p in parts)
+    base['raw_text'] = ''.join(p['raw_text'] for p in parts)
+    base['x0'] = min(p['x0'] for p in parts)
+    base['y0'] = min(p['y0'] for p in parts)
+    base['x1'] = max(p['x1'] for p in parts)
+    base['y1'] = max(p['y1'] for p in parts)
+    base['w'] = base['x1'] - base['x0']
+    base['h'] = base['y1'] - base['y0']
+    return base
+
+
+def _sort_column_y(col):
+    if len(col) <= 1:
+        return col
+    bands = []
+    for l in sorted(col, key=lambda item: (item['y0'], -item['x0'])):
+        for b in bands:
+            by0 = min(x['y0'] for x in b)
+            by1 = max(x['y1'] for x in b)
+            ov = min(by1, l['y1']) - max(by0, l['y0'])
+            if ov > 0.3 * min(max(by1 - by0, 1), max(l['h'], 1)):
+                b.append(l)
+                break
+        else:
+            bands.append([l])
+    out = []
+    for b in sorted(bands, key=lambda band: min(x['y0'] for x in band)):
+        out.extend(sorted(b, key=lambda x: -x['x0']))
+    return out
+
+
+def _merge_warichu_in_column(col):
+    col = _sort_column_y(col)
+    out = []
+    i = 0
+    while i < len(col):
+        cur = col[i]
+        t_cur = shown(cur['text']).rstrip()
+        if t_cur.endswith(('(', '（')):
+            matched = False
+            for j in range(i + 2, min(i + 4, len(col))):
+                subs = col[i + 1:j]
+                tail = col[j]
+                if (all(s['w'] <= 35 for s in subs)
+                        and shown(tail['text']).lstrip().startswith((')', '）'))
+                        and tail['y0'] - cur['y1'] <= 200):
+                    out.append(_merge_line_group([cur, *subs, tail]))
+                    i = j + 1
+                    matched = True
+                    break
+            if matched:
+                continue
+        if i == 0 and cur['w'] <= 35:
+            matched = False
+            for j in range(1, min(3, len(col))):
+                subs = col[0:j]
+                tail = col[j]
+                if (all(s['w'] <= 35 for s in subs)
+                        and shown(tail['text']).lstrip().startswith((')', '）'))
+                        and tail['y0'] - max(s['y1'] for s in subs) <= 50):
+                    out.append(_merge_line_group([*subs, tail]))
+                    i = j + 1
+                    matched = True
+                    break
+            if matched:
+                continue
+        out.append(cur)
+        i += 1
+    return out
+
+
+def order_and_merge_lines(ls, titles=None):
+    """Group vertical lines sharing a column, merge 2-line warichu, and sort right-to-left."""
+    active = [l for l in ls if l['text'].strip()]
+    cols = []
+    # Seed columns with main vertical lines first so thin warichu sub-lines and short
+    # square boxes (like a lone '）' or 1-char sub-line) attach to their parent column.
+    ordered_seed = sorted(active, key=lambda l: (0 if (l['vertical'] and l['w'] > 35) else 1, -l['x0']))
+    for l in ordered_seed:
+        if not l['vertical'] and not (l['w'] <= 65 and l['h'] <= 65):
+            cols.append([l])
+            continue
+        best = None
+        for c in cols:
+            if not c[0]['vertical']:
+                continue
+            cx0 = min(x['x0'] for x in c)
+            cx1 = max(x['x1'] for x in c)
+            ov = min(cx1, l['x1']) - max(cx0, l['x0'])
+            need = (0.4 if l['vertical'] else 0.7) * min(max(cx1 - cx0, 1), max(l['w'], 1))
+            if ov >= need:
+                best = c
+                break
+        if best is not None:
+            best.append(l)
+        else:
+            cols.append([l])
+
+    merged = []
+    for c in sorted(cols, key=lambda col: -max(x['x0'] for x in col)):
+        if c[0]['vertical']:
+            merged.extend(_merge_warichu_in_column(c))
+        else:
+            merged.extend(c)
+
+    if not titles:
+        return merged
+    out = []
+    for l in merged:
+        m = re.match(r'^(.+?)[　\s]+([^\s　]{1,8}訳)$', l['text'].strip())
+        if m and matches_toc(m.group(1), titles):
+            h_line = dict(l, text=m.group(1), raw_text=m.group(1))
+            t_line = dict(l, text=m.group(2), raw_text=m.group(2), y0=l['y1'] - 200)
+            out.extend([h_line, t_line])
+            continue
+        out.append(l)
+    return out
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('work_dir', type=Path, help='work/searchable/SLUG directory')
@@ -408,8 +529,7 @@ def main():
                            'numeric': False})
         if not ls and not figures:
             continue
-        # Sort right-to-left (x0 descending) so horizontal chapter numbers sit in reading order
-        ls_sorted = sorted(ls, key=lambda l: -l['x0'])
+        ls_sorted = order_and_merge_lines(ls, titles)
         # Estimate page-level non-indented top baseline (20th percentile of long vertical lines)
         v_tops = sorted(l['y0'] for l in ls_sorted if l['vertical'] and l['h'] > 600)
         page_y0 = v_tops[max(0, len(v_tops) // 5)] if v_tops else med_y0
@@ -436,8 +556,10 @@ def main():
                 continue
             # A scene-break ornament (⚜ read as 11, 14, ◆◆, **): one small mark alone
             # in its column, well inside the text block.
-            if (l['w'] <= 50 and l['h'] <= 50 and len(shown(l['text'])) <= 2
-                    and l['y0'] > page_y0 + 250 and l['y1'] < page_y1 - 250
+            # A column of asterisks or dots set as the ornament counts even at the top of a page.
+            marks = re.fullmatch(r'[*＊・◆◇]{2,10}', shown(l['text']).strip()) and l['w'] <= 50
+            if (((l['w'] <= 50 and l['h'] <= 50 and len(shown(l['text'])) <= 2
+                    and l['y0'] > page_y0 + 250 and l['y1'] < page_y1 - 250) or marks)
                     and not any(o is not l and o['x0'] < l['x1'] and o['x1'] > l['x0'] for o in ls_sorted)):
                 stream.append({'type': 'blank', 'page': p})
                 continue
@@ -448,8 +570,11 @@ def main():
                 stream.append({'type': 'heading', 'page': p, 'text': part, 'numeric': False, 'part': True})
                 continue
             heading = is_chapter_heading(l, med_y0, med_dx, dx_before, dx_after, i == 0, i == len(ls_sorted) - 1, alone=len(ls_sorted) == 1)
-            chapter = (not heading and titles and (i <= 1 or len(ls_sorted) <= 4) and len(shown(l['text'])) <= 40
-                       and matches_toc(l['text'], titles))
+            # A section title set inside the page: short, indented, alone between blank columns.
+            isolated = (l['vertical'] and l['y0'] >= page_y0 + 60 and len(shown(l['text'])) <= 25
+                        and dx_before >= 1.7 * med_dx and dx_after >= 1.7 * med_dx)
+            chapter = (not heading and titles and (i <= 1 or len(ls_sorted) <= 4 or isolated)
+                       and len(shown(l['text'])) <= 40 and matches_toc(l['text'], titles))
             heading = heading or chapter
             if heading and args.no_numeric_headings and re.fullmatch(r'[0-9０-９]+', l['text']):
                 heading = False
