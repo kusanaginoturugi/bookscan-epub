@@ -74,6 +74,11 @@ def main():
             "通常の work/ に同じ本の別の版があっても、それは比較用なので見ずに進める。\n\n"
             + template.replace("work/epub/", f"{root}/work/epub/")
         )
+        # A bench may add its own words to every prompt (data/bench/NAME/prompt-note.md).
+        note = Path(path).parent / "prompt-note.md"
+        if note.exists():
+            head, sep, rest = template.partition("\n\n")
+            template = head + "\n" + note.read_text(encoding="utf-8").strip() + sep + rest
     else:
         out.mkdir(exist_ok=True)
         assignments = rows(ROOT / "data/build-assignments.tsv")

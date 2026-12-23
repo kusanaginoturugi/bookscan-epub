@@ -5,14 +5,14 @@ order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_sco
 3	2	13400F	claude	claude-haiku-5-5	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 08:55:27 - 2026-12-23 09:21:23	
 4	2	13400F	agy	gemini-4-hydrogen	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 09:42:28 - 2026-12-23 10:01:25	
 4b	2	13400F	agy	gemini-helium	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 10:01:26 - 2026-12-23 10:20:09	
-5	2	13400F	codex	gpt-6.1-terra	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	running		batch 2026-12-23 10:20:09	
-6	2	13400F	codex	gpt-6.2-sol	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-7	2	13400F	claude	claude-haiku-5-5	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-8	2	13400F	agy	gemini-4-hydrogen	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-9	2	13400F	codex	gpt-6-luna	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-9b	2	13400F	agy	gemini-helium	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-10	2	13400F	codex	gpt-6.1-terra	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-11	2	13400F	codex	gpt-6.2-sol	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-12	2	13400F	claude	claude-haiku-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-13	2	13400F	agy	gemini-4-hydrogen	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
-13b	2	13400F	agy	gemini-helium	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	todo			
+5	2	13400F	codex	gpt-6.1-terra	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 10:20:09 - 2026-12-23 10:50:07	
+6	2	13400F	codex	gpt-6.2-sol	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 10:50:07 - 2026-12-23 11:14:00	
+7	2	13400F	claude	claude-haiku-5-5	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 11:14:00 - 2026-12-23 11:41:40	
+8	2	13400F	agy	gemini-4-hydrogen	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 11:41:40 - 2026-12-23 12:11:59	
+9	2	13400F	codex	gpt-6-luna	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	stopped		batch failure (exit 0): 検索可能PDF生成前に停止。既存のbin/build-searchable-book.shとbin/build-epub.shがスクリプト位置基準のリポジトリdata/台帳を参照し、DATA_ROOT内だけで完結できないため。	
+9b	2	13400F	agy	gemini-helium	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 12:12:32 - 2026-12-23 12:32:28	
+10	2	13400F	codex	gpt-6.1-terra	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 12:32:28 - 2026-12-23 12:52:06	
+11	2	13400F	codex	gpt-6.2-sol	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 12:52:06 - 2026-12-23 13:19:59	
+12	2	13400F	claude	claude-haiku-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 13:19:59 - 2026-12-23 13:50:18	
+13	2	13400F	agy	gemini-4-hydrogen	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 13:50:18 - 2026-12-23 14:23:12	
+13b	2	13400F	agy	gemini-helium	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 14:23:12 - 2026-12-23 14:44:01	
