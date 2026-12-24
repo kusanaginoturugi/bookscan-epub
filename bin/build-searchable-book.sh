@@ -260,6 +260,14 @@ if [ -z "${SKIP_STOCKMARK:-}" ] && [ -z "$GLOSSARY" ]; then
   STOCK_ARGS="--stockmark-dir $WORK/stockmark"
 fi
 
+# The margin re-read skips a clause now and then: put back what another engine also read there.
+if [ "$USE_YOMITOKU" = on ]; then
+  echo "[$(date +%T)] restore dropped text"
+  "$PY" "$BIN/restore-dropped-text.py" "$WORK" > "$WORK/restore.log" ||
+    fail "restoring dropped text failed; see $WORK/restore.log"
+  grep '^restored lines' "$WORK/restore.log"
+fi
+
 # Back-matter catalogs are left out of both reviews (detected, plus WORK/skip-pages.txt).
 SKIP_ARGS=--skip-catalog
 [ ! -e "$WORK/skip-pages.txt" ] || SKIP_ARGS="$SKIP_ARGS --skip-pages $(tr -d ' \n' < "$WORK/skip-pages.txt")"

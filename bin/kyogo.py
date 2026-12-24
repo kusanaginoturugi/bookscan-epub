@@ -32,12 +32,18 @@ def check(args):
     rows = read_tsv(args.lines, required=('page', 'line_id', 'vertical', 'box', 'final'), optional=False)
     found = align(source.plain, rows, parse_pages(args.pages) if args.pages else None)
     items = classify(found, source.plain, sample=args.sample, readers=load_readers(args.lines.parent))
+    notes = texts.misprints(source)
+    noted = [i for i in items if i.input != i.ocr and i.kind not in ('split', 'context', 'sample')
+             and texts.is_noted(source, notes, i.start, i.end, i.ocr)]
+    items = [i for i in items if i not in noted]
     human = (args.human or args.output / 'kyogo-human.tsv').resolve()
     review.write(args.output, args.title or f'校合：{args.text.stem}', human, args.pdf, source, found, items,
                  read_tsv(human, quoting=csv.QUOTE_NONE), again=args.again)
     counts = Counter(i.kind for i in items)
     print(f'{len(source.plain)} characters, {len(items)} places: '
           + ', '.join(f'{review.NAMES[k]} {n}' for k, n in counts.items()))
+    if noted:
+        print(f'{len(noted)} places left out: the text already notes the misprint of the book')
     print(f'review: {(args.output / "index.html").resolve()} -> save as {human}')
 
 

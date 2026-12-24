@@ -36,6 +36,8 @@ def margin_text(original, row, column, min_height):
     and not a runaway repetition the saved OCR text does not have."""
     if not row or int(row['height']) < min_height:
         return original
+    if row.get('restored'):     # bin/restore-dropped-text.py put back what the re-read had skipped
+        return row['restored']
     text = row[column]
     if _RUNAWAY.search(text) and not _RUNAWAY.search(original):
         return original

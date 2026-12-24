@@ -97,6 +97,23 @@ def load(path):
     return Source(raw, encoding, text, plain, spans)
 
 
+def misprints(source):
+    """[(start, end, what the book prints)] of the words with a note ［＃「…」は底本では「…」］."""
+    found = []
+    for note in re.finditer(r"［＃「([^」]*)」は底本では「([^」]*)」］", source.text):
+        end = bisect_right([span[0] for span in source.spans], note.start())
+        start = end - len(note[1])
+        if start >= 0 and source.plain[start:end] == note[1]:
+            found.append((start, end, note[2]))
+    return found
+
+
+def is_noted(source, notes, start, end, printed):
+    """Whether reading printed at start:end is just the misprint that a note already gives."""
+    return any(a <= start and end <= b and source.plain[a:start] + printed + source.plain[end:b] == book
+               for a, b, book in notes)
+
+
 def _context(source, left, right):
     spans = source.spans
     start = left

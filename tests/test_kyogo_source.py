@@ -4,7 +4,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "bin"))
-from bookscan.kyogo.source import Edit, apply, history, load
+from bookscan.kyogo.source import Edit, apply, history, load, is_noted, misprints
 
 
 class Manuscript(unittest.TestCase):
@@ -118,6 +118,15 @@ class Manuscript(unittest.TestCase):
         for char in ("①", "髙", "﨑"):
             with self.assertRaisesRegex(ValueError, "外字注記が要る"):
                 apply(source, [Edit(0, 1, "晴", char)])
+
+    def test_noted_misprints(self):
+        source = self.read("彼女のすべて［＃「すべて」は底本では「すべで」］を足音がして［＃「足音がして」は底本では「足音がて」］、")
+        notes = misprints(source)
+        self.assertEqual(notes, [(3, 6, "すべで"), (7, 12, "足音がて")])
+        self.assertTrue(is_noted(source, notes, 5, 6, "で"))
+        self.assertTrue(is_noted(source, notes, 10, 11, ""))
+        self.assertFalse(is_noted(source, notes, 5, 6, "と"))
+        self.assertFalse(is_noted(source, notes, 6, 7, "お"))
 
     def test_replacement_with_note(self):
         source = self.read("絞附の羽織", "cp932")
