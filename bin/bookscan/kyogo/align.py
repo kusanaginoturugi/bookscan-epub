@@ -35,8 +35,12 @@ class Alignment:
     lines: dict = field(default_factory=dict)   # (page, line_id) -> row
 
 
+REPEAT = str.maketrans('〳〵', '／＼')
+
+
 def bare(text):
-    return re.sub(r'\s', '', text or '')
+    """Text without spaces, with the vertical repeat mark written the Aozora way (／＼, not 〳〵)."""
+    return re.sub(r'\s', '', text or '').translate(REPEAT)
 
 
 def body_lines(rows, pages=None):

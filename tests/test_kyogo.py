@@ -92,6 +92,10 @@ class Classify(unittest.TestCase):
         lines = rows([t.replace('祖父', '\ufa45說').replace('。', '?') for t in TEXT])
         self.assertEqual(kinds(plain, lines), [])
 
+    def test_the_two_ways_to_write_the_vertical_repeat_mark_are_no_difference(self):
+        plain = TEXT[0] + 'いよ／＼と' + ''.join(TEXT[1:])
+        self.assertEqual(kinds(plain, rows([TEXT[0] + 'いよ〳〵と', *TEXT[1:]])), [])
+
     def test_another_engine_with_the_input_reading_moves_a_place_to_the_end(self):
         lines = rows([t.replace('子供', '子洪') for t in TEXT])
         self.assertEqual(kinds(''.join(TEXT), lines, readers={3: TEXT[3]}), [('backed', '供', '洪')])
