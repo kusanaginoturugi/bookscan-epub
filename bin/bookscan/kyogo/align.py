@@ -56,6 +56,37 @@ def body_lines(rows, pages=None):
             and not (seen[bare(r['final'])] >= 3 and len(bare(r['final'])) <= 20)]
 
 
+def _bottom(rows):
+    """Where the body ends on most pages, or None when there are too few lines to tell."""
+    boxes = [(r['page'], *(float(v) for v in r['box'].split(',')[1::2])) for r in rows]
+    if not boxes:
+        return None
+    full = sorted(y1 - y0 for _, y0, y1 in boxes)[int(len(boxes) * 0.9)]
+    pages = {}
+    for page, y0, y1 in boxes:
+        if y1 - y0 > 0.8 * full:
+            pages.setdefault(page, []).append(y1)
+    ends = [statistics.median(v) for v in pages.values() if len(v) >= 4]
+    return statistics.median(ends) if len(ends) >= 3 else None
+
+
+def without_page_number(row, bottom):
+    """The line's text without a page number read as its last characters.
+
+    Only up to 3 characters go, and only when the OCR left a gap before them and
+    they stand a full character below the body: a line may end lower for good
+    reasons. Should a real character go, it shows up as missing from the OCR."""
+    text = row['final'].rstrip()
+    found = re.search(r'\s+(\S{1,3})$', text)
+    if bottom is None or not found:
+        return bare(text)
+    y0, y1 = (float(v) for v in row['box'].split(',')[1::2])
+    per = (y1 - y0) / len(bare(text))
+    if y1 - (len(found.group(1)) - 0.5) * per > bottom + per:
+        return bare(text[:found.start()])
+    return bare(text)
+
+
 def _anchors(a, b):
     """Matching blocks (i, j, size), increasing on both sides, from n-grams unique in both."""
     def unique(text):
@@ -98,9 +129,10 @@ def _anchors(a, b):
 
 def align(plain, rows, pages=None):
     lines = body_lines(rows, pages)
+    bottom = _bottom(lines)
     chars, refs = [], []
     for row in lines:
-        for k, ch in enumerate(bare(row['final'])):
+        for k, ch in enumerate(without_page_number(row, bottom)):
             chars.append(ch)
             refs.append((int(row['page']), int(row['line_id']), k))
     ocr = ''.join(chars)

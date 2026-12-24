@@ -146,6 +146,7 @@ def _split(alignment, plain, taken):
     first = {}
     for j, (page, line, k) in enumerate(alignment.refs):
         first.setdefault((page, line), j - k)
+    kept = Counter(ref[:2] for ref in alignment.refs)   # a page number may have been cut off the end
     out = []
     for key, row in alignment.lines.items():
         final = bare(row['final'])
@@ -155,7 +156,7 @@ def _split(alignment, plain, taken):
             if not other or other == final:
                 continue
             for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, final, other, autojunk=False).get_opcodes():
-                if op == 'equal' or a1 == a2 or _is_mark(final[a1:a2]):
+                if op == 'equal' or a1 == a2 or a2 > kept[key] or _is_mark(final[a1:a2]):
                     continue
                 spots.setdefault((a1, a2), other[b1:b2])
         for (a1, a2), read in spots.items():

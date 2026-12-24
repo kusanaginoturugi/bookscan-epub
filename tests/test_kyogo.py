@@ -49,6 +49,23 @@ class Align(unittest.TestCase):
         lines.append({**rows(['一二三'])[0], 'line_id': '10'})
         self.assertEqual(align(''.join(TEXT), lines).hunks, [])
 
+    def test_a_page_number_under_a_line_is_not_text(self):
+        pages = [[c * 2 + t[2:] for t in TEXT] for c in '甲乙丙丁']
+        lines = [r for n, p in enumerate(pages) for r in rows(p, page=n + 1)]
+        plain = ''.join(r['final'] for r in lines)
+        last = lines[2 * len(TEXT) - 1]   # the last line of a page in the middle
+        last['final'] += ' 硝'
+        last['box'] = last['box'].replace(',900', ',990')
+        self.assertEqual(align(plain, lines).hunks, [])
+        # An earlier stage that read the number otherwise says nothing about the next line.
+        last['raw'] += '燈'
+        self.assertEqual(kinds(plain, lines), [])
+        # The same reading inside the body, or with no gap before it, stays.
+        last['box'] = last['box'].replace(',990', ',900')
+        self.assertEqual([h.ocr for h in align(plain, lines).hunks], ['硝'])
+        last['final'], last['box'] = last['final'].replace(' ', ''), last['box'].replace(',900', ',990')
+        self.assertEqual([h.ocr for h in align(plain, lines).hunks], ['硝'])
+
     def test_a_dropped_line_is_one_hunk(self):
         plain = ''.join(TEXT[:2] + TEXT[3:])
         self.assertEqual([(h.input, h.ocr) for h in align(plain, rows(TEXT)).hunks], [('', TEXT[2])])
