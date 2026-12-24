@@ -1,4 +1,49 @@
-# 作業メモ
+# 作業メモ（生成AI向けガイド）
+
+このリポジトリは、生成AIを経由して操作・開発する前提の書籍スキャン処理パイプライン（検索可能PDF・ePub 3）および青空文庫校合ツール（`kyogo`）を含む。まずここを読んで全体像と制約を把握してから動くこと。
+
+## 全体の入口と主要コマンド
+
+用途ごとに入口が3つある。詳細手順は対応するドキュメントを参照する。
+
+| 用途 | 主なコマンド | 主な出力先 | 詳細ドキュメント |
+|---|---|---|---|
+| 1. 検索可能PDF | `NDLOCR_DEVICE=cuda bin/build-searchable-book.sh <SOURCE_PDF> <SLUG>` | `output/searchable/`、`work/searchable/<SLUG>/lines.tsv`、`review/` | `README.md`、`docs/usage.md` |
+| 2. ePub 3 | `bin/build-epub.sh <SOURCE_PDF> <SLUG> [引数]` | `output/epub/`、`work/epub/<SLUG>/` | `docs/usage.md`、`docs/epub-plan.md` |
+| 3. 青空文庫の校合（`kyogo`） | `bin/kyogo.py check ...` / `bin/kyogo.py apply ...` | `review/<SLUG>-kyogo/`、校正済みテキスト・作業履歴 | `docs/kyogo.md` |
+
+- 書籍一覧とメタデータ: `data/bookscan-catalog.tsv`（`source`・`title`・`author`・`translator`）、ePub 引数の既定値: `data/epub-books.tsv`。
+- 作成済み成果物の把握: `artifacts.md`。保守・キャッシュ・環境再現の詳細: `docs/maintenance.md`。
+
+## クローン直後の前提と環境確認
+
+Git に入っているのはコード・設定・本文を含まない一部の判定 TSV のみ。`vendor/`・`.venv-ndl/`・`input/`・`work/`・`output/`・`review/` は Git 管理外なので、クローンしただけではそのまま動かない。
+
+- **最初に環境を診断する**:
+  - `.venv-ndl/bin/python bin/check-env.py --cuda`（CPU 環境なら `--cuda` を外す）
+  - `make check`（単体テスト・`sh -n`・`shellcheck`・Python 構文チェック。テスト専用環境なら `requirements/test.txt` を使う）
+- **Python 実行環境**: 本番スクリプトはシステムの `python3` ではなく `.venv-ndl/bin/python` を使う。YomiToku は `vendor/.venv-yomitoku/bin/yomitoku`。CUDA 再現用の固定スナップショットは `requirements/cuda.lock`（既存 venv に上書きせず新規 venv で使う）。
+- **外部ツール・サーバーの前提**:
+  - **ローカル LLM**: OpenAI 互換サーバー（既定 `http://127.0.0.1:8080/v1`、`LLM_URL`・`LLM_MODEL` で変更可）が必要。未起動のまま走らせると判断モデル段などで止まる（飛ばすときは `SKIP_JUDGE=1`）。
+  - **Stockmark-OCR**: Docker + `vllm/vllm-openai:v0.26.0` を `bin/stockmark-server.sh` が自動起動・停止する（飛ばすときは `SKIP_STOCKMARK=1`）。
+  - **GPU**: 使う場合は `NDLOCR_DEVICE=cuda`（1冊の途中で CPU / CUDA は切り替え不可）。
+  - **ePub のルビ検算**: `bin/build-epub.sh` は新しい本で `bin/check-ruby.sh`（`agy` と `claude` のログインが必要）を自動実行する（飛ばすときは `SKIP_RUBY_CHECK=1`、ルビ段ごと飛ばすなら `SKIP_RUBY=1`）。
+  - **AozoraEpub3**: `vendor/AozoraEpub3/AozoraEpub3.jar` と Java 21 以上（`JAVA` で指定可）。
+
+## 絶対に守ること
+
+- **著作物を含むファイルを Git に入れない**: `input/`・`output/`・`review/`・`work/` 内の OCR 全文や本文入り TSV は `.gitignore` で除外している。`git add -f` や `.gitignore` の緩和を勝手にしない。本文や画像の受け渡しは `bin/sync-drive.sh`（`gdrive:bookscan-epub/`）のみ。
+- **原本が変わったら新しい `SLUG` を使う**: `work/searchable/<SLUG>/source.sha256` で原本の一致を検証している。別原本や別 OCR 世代を同じ `SLUG` に上書きしない。
+- **人手判定・個別補正を壊さない**: `*-human.tsv` や `work/searchable/<SLUG>/` の補正ファイル（`overrides.tsv`・`char-map.tsv`・`headings.tsv`・`figures.tsv` 等）は人の判断が最優先。AI が人の判定を勝手に捏造・削除しない（特に `kyogo` は「判定は必ず人が行い、OCR の読みで自動書き換えしない」方針）。
+- **複数マシンから同時更新しない**: `bin/sync-drive.sh` はファイル単位の `rclone copy --update` なので、片方で `push` を終えてから別マシンで `pull` する。
+
+## パイプライン運用と変更時の確認
+
+- 検索可能PDFの各段のキャッシュ状態・再実行理由は `.venv-ndl/bin/python bin/pipeline-state.py status --work work/searchable/<SLUG>` / `explain <stage> --work ...` で確認できる。
+- `bin/` や `bin/bookscan/` を変更したら必ず `make check` を通す。
+- テストを1つだけ走らせるときは `.venv-ndl/bin/python -m unittest discover -s tests -p test_kyogo.py` のようにする（`-m unittest tests.test_modules` では `tests/` の補助モジュールが見つからない）。
+- 検索可能PDFの処理に新しいコード依存を追加したら、`bin/bookscan/pipeline.py` の `stages()` も更新する（更新しないとキャッシュが無効化されない）。
+- `README.md` や `docs/*.md` の HTML 版を更新するときは `bin/build-docs-html.sh` を使う（`pandoc`・`mmdc` が必要）。
 
 ## 作業の始めと終わり
 
@@ -16,11 +61,7 @@
   - Claude Code: `Sonnet`（メイン）→ `Opus`
   - Antigravity（`agy`）: メインのモデル → `pro`
 
-## roborev
+## roborev（自動レビューは停止中）
 
-- このリポジトリは `roborev`（コミットごとの自動コードレビュー）を有効化済み。設定は `.roborev.toml`、git フック（`post-commit` / `pre-push`）も導入済み。
-- 主なコマンド: `roborev doctor`（状態確認）、`roborev job list`（レビュー一覧）、`roborev job show --job <id>`（指摘確認）、`roborev review HEAD`（手動レビュー投入）、`roborev ui`（Web UI）。
-- `work/**`・`eval/**`・`data/*.tsv`・`*.html` は `.roborev.toml` の `exclude_patterns` でレビュー差分から外している。
-- クロスレビュー: `.git/hooks/post-commit` は、Claude のコミット（`Co-Authored-By: Claude` 付き）を `roborev review HEAD --agent gemini` でレビューさせ、それ以外（agy のコミット）は通常の `roborev post-commit`（`review_agent = 'claude-code'`）に回す。フックは git の管理外なので、元は `~/src/agy-pair/hooks/roborev-post-commit` に置き、`install -m 755 ~/src/agy-pair/hooks/roborev-post-commit .git/hooks/post-commit` で入れる。`roborev init` で入れ直すと標準のフックに戻るので、そのあとは入れ直す。
-- 一時的な変更（2026-12-04、ユーザーの判断）: Gemini（agy）の利用枠が 2026-12-08 ごろまで尽きているので、このリポジトリの `.git/hooks/post-commit` は Claude のコミットを `--agent claude-code` でレビューさせている（自分のコミットを自分でレビューする形）。枠が戻ったら `--agent gemini` に戻すか、`~/src/agy-pair/hooks/roborev-post-commit` から入れ直す。
-- 修正の担当: claude と agy を agy-pair で並べているときは、コミットした側が自分のコミットのレビューを直す（Claude は roborev のエージェントフック、agy は `AGY_PAIR=1` のときの `~/.gemini/config/hooks/roborev-auto-fix.sh` が、それぞれ自分のコミット分だけを知らせる）。相手の分に手を出すときは `agy-send` / `claude-send` で先に知らせる。
+- 2026-12-13 にユーザーの判断で、コミットごとの `roborev` の自動レビューと CI の確認をやめた。git フックは roborev を呼ばない。コミットや push のあとにレビューや CI の結果を確かめなくてよい。
+- 頼まれたときだけ `roborev review HEAD` で手動で走らせる（結果は `roborev job show --job <id>`）。設定は `.roborev.toml` に残してある。

@@ -84,7 +84,7 @@ for phase in $phases; do
     set_status "$order" running "batch $(date '+%F %T')"
     start=$(date '+%F %T'); log "start $order $model $effort $slug"
     BATCH=1 setsid timeout --kill-after=5m "$timeout" bin/run-build-prompt.sh "$order" < /dev/null > "$run_dir/$order.log" 2>&1 &
-    agent=$! stalled= tick=0
+    agent=$! stalled='' tick=0
     while kill -0 "$agent" 2>/dev/null; do
       sleep 1; tick=$((tick + 1))
       if [ $((tick % 60)) = 0 ] && kill -0 "$agent" 2>/dev/null &&
