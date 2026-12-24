@@ -34,7 +34,7 @@ def check(args):
     items = classify(found, source.plain, sample=args.sample, readers=load_readers(args.lines.parent))
     human = (args.human or args.output / 'kyogo-human.tsv').resolve()
     review.write(args.output, args.title or f'校合：{args.text.stem}', human, args.pdf, source, found, items,
-                 read_tsv(human, quoting=csv.QUOTE_NONE))
+                 read_tsv(human, quoting=csv.QUOTE_NONE), again=args.again)
     counts = Counter(i.kind for i in items)
     print(f'{len(source.plain)} characters, {len(items)} places: '
           + ', '.join(f'{review.NAMES[k]} {n}' for k, n in counts.items()))
@@ -75,6 +75,8 @@ def main():
     p.add_argument('--pages', help="pages of the book to use, e.g. '12-40'")
     p.add_argument('--sample', type=int, default=20, help='lines without differences to show as well (default 20)')
     p.add_argument('--human', type=Path, help='where the page saves the verdicts (default OUT/kyogo-human.tsv)')
+    p.add_argument('--again', type=int, nargs='*', default=(), metavar='START',
+                   help='places to look at once more, by the start column of the verdicts')
     p.add_argument('--title')
     p.set_defaults(run=check)
     p = commands.add_parser('apply')

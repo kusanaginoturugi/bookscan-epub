@@ -2,7 +2,7 @@
 <html lang="ja"><meta charset="utf-8"><title>{{title}}</title>
 <style>
 body{font:15px sans-serif;margin:1.5em;color:#222;background:#fff;padding-bottom:6em}
-section{display:flex;gap:10px;align-items:flex-start;border-top:2px solid #999;padding:.8em 0}
+section{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;border-top:2px solid #999;padding:.8em 0}
 .head{width:9em;flex:none} .lines{display:flex;flex-direction:row-reverse;gap:4px;flex:none;margin-top:23px} .lines img,figure img{border:1px solid #bbb;display:block;align-self:flex-start}
 figure{margin:0;flex:none} figcaption{font-size:12px;color:#555;text-align:center}
 .cand{font:{{font}}px/1.25 "Noto Serif CJK JP","Noto Serif JP",serif;padding:0 6px;background:#fff;
@@ -12,6 +12,9 @@ figure{margin:0;flex:none} figcaption{font-size:12px;color:#555;text-align:cente
 .cand:hover{border-color:#36c} .on{border-color:#1a7f37;background:#e6f4ea}
 .diff{color:#c00;background:#fde2e2} .chg{background:#dbe9ff}
 .more{display:flex;flex-direction:column;gap:.5em} .more input{font-size:{{font}}px;width:20em}
+details{flex-basis:100%} summary{cursor:pointer;color:#36c} .wide{display:flex;gap:16px;align-items:flex-start;margin-top:.5em}
+.passage{writing-mode:vertical-rl;height:860px;box-sizing:border-box;font:20px/1.7 "Noto Serif CJK JP","Noto Serif JP",serif;border:1px solid #bbb;padding:8px} .passage mark{background:#fde2e2;color:#c00}
+body.few section:not(.again),body.few h2{display:none}
 section.done .head{color:#1a7f37} section.held .head{color:#b45309}
 #out{position:fixed;left:0;right:0;bottom:0;background:#f4f4f4;padding:.6em 1.5em;border-top:2px solid #999}
 </style>
@@ -20,6 +23,7 @@ section.done .head{color:#1a7f37} section.held .head{color:#b45309}
 <p>{{count}}か所。左の画像が底本で、赤い印のあたりを見る（長い行は右から左へ折り返す）。<b>底本と同じ読みをクリック</b>すると次へ進む。底本を見ても決められないときは「保留」。
 底本そのものの誤植は、「書く」で注記まで入れる（例：<code>紋附だとか［＃「紋附だとか」は底本では「絞附だとか」］</code>）。</p>
 <p>ここに出ない見落としもある。底本との通し読みの代わりにはならない。キー：1 入力、2 OCR、0 保留、n 次、p 前。</p>
+<p><label><input type="checkbox" id="few"> <b>見直すものだけ表示</b>（<span id="fewcount"></span>か所：保留、まだ答えていない所、もう一度見てほしい所）</label></p>
 {{sections}}
 <div id="out"><b id="progress"></b>　<button id="next">次の未確認へ ↓</button>
 <button id="savecmd">保存コマンドをコピー</button> <button id="copy">TSVだけコピー</button> <span id="status">保存先：{{human}}</span></div>
@@ -49,6 +53,13 @@ function tsv() {
   });
   return rows.join('\n') + '\n';
 }
+// Fixed when the page opens, so a place does not vanish the moment it is answered.
+const again = ITEMS.map((it, n) => it.again || (get(n) ? get(n).choice === 'hold' : !it.id.startsWith('sample')));
+again.forEach((a, n) => { if (a) { $('s' + n).classList.add('again'); $('s' + n).querySelector('details').open = true; } });
+$('fewcount').textContent = again.filter(Boolean).length;
+$('few').checked = ITEMS.some((it, n) => get(n)) && again.some(Boolean);
+const few = () => document.body.classList.toggle('few', $('few').checked);
+$('few').addEventListener('change', few); few();
 function render() {
   let done = 0, held = 0;
   ITEMS.forEach((it, n) => {
@@ -69,7 +80,7 @@ function render() {
 let current = 0;
 function next(from, dir = 1) {
   for (let i = from + dir; i >= 0 && i < ITEMS.length; i += dir)
-    if (!get(i)) { $('s' + i).scrollIntoView({block: 'start'}); return i; }
+    if ($('few').checked ? again[i] && (dir < 0 || !get(i) || get(i).choice === 'hold' || ITEMS[i].again) : !get(i)) { $('s' + i).scrollIntoView({block: 'start'}); return i; }
   return from;
 }
 function choose(n, choice) {

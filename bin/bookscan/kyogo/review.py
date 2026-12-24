@@ -13,6 +13,8 @@ FONT = 22
 AROUND = 10     # characters shown before and after the place in question
 COLUMN = 21     # characters in one column, for the image and the text alike
 PAD = 0.3       # of a character, above and below each piece of the image
+CONTEXT = 130   # characters of the text shown on either side when the reader asks for more
+WIDE = 6        # printed lines shown on either side of the page image then
 RED = (217, 48, 37)
 HUMAN = ('id', 'start', 'end', 'before', 'after', 'choice')
 NAMES = {'text': '字の違い', 'shape': '濁点・小書き・似た字', 'lost': '対応不明', 'form': '新字と旧字',
@@ -81,6 +83,38 @@ def _images(item, alignment, pages, folder, n):
     return out, f'{n}-around.jpg' if around else None
 
 
+def _wide(item, alignment, pages, folder, n):
+    """The page around the place, large enough to read whole sentences."""
+    page, line, _ = item.refs[0]
+    boxes = {k: [float(v) for v in r['box'].split(',')] for k, r in alignment.lines.items() if k[0] == page}
+    row = alignment.lines[page, line]
+    x0, y0, x1, y1 = boxes[page, line]
+    per, image = (y1 - y0) / max(len(bare(row['final'])), 1), pages(page)
+    pitch = 1.7 * per
+    left, right = int(max(0, x0 - WIDE * pitch)), int(min(image.width, x1 + WIDE * pitch))
+    top = int(max(0, min(b[1] for b in boxes.values()) - 2 * per))
+    crop = image.crop((left, top, right, int(min(image.height, max(b[3] for b in boxes.values()) + 2 * per)))).convert('RGB')
+    draw = ImageDraw.Draw(crop)
+    for p, l, at in item.refs:
+        if p != page or item.kind == 'sample':
+            continue
+        a0, b0, _, b1 = boxes[p, l]
+        size = (b1 - b0) / max(len(bare(alignment.lines[p, l]['final'])), 1)
+        draw.rectangle((a0 - left - 9, b0 + at * size - top, a0 - left - 3, b0 + (at + 1) * size - top), fill=RED)
+    scale = 860 / crop.height
+    crop.resize((max(1, int(crop.width * scale)), 860)).save(folder / f'{n}-wide.jpg', quality=85)
+
+
+def _passage(source, a, b):
+    """source.plain[a:b] with the line breaks of the text, as HTML."""
+    out = []
+    for i in range(max(a, 0), min(b, len(source.plain))):
+        if i > max(a, 0) and '\n' in source.text[source.spans[i - 1][1]:source.spans[i][0]]:
+            out.append('<br>')
+        out.append(html.escape(source.plain[i]))
+    return ''.join(out)
+
+
 def _own_line(source, item):
     """Whether the input has these characters on a line of their own, such as a ○ between scenes."""
     if not item.input:
@@ -90,8 +124,9 @@ def _own_line(source, item):
     return line.strip() == item.input
 
 
-def write(output, title, human, pdf, source, alignment, items, saved=()):
-    """saved: rows of an earlier kyogo-human.tsv, shown as answered where place and input are the same."""
+def write(output, title, human, pdf, source, alignment, items, saved=(), again=()):
+    """saved: rows of an earlier kyogo-human.tsv, shown as answered where place and input are the same.
+    again: starts of places to put before the person once more, with those on hold or unanswered."""
     plain, folder = source.plain, output / 'img'
     folder.mkdir(parents=True, exist_ok=True)
     for stale in folder.glob('*-*.jpg'):
@@ -108,6 +143,7 @@ def write(output, title, human, pdf, source, alignment, items, saved=()):
     drawn = {}
     for n, item in sorted(enumerate(items), key=lambda p: p[1].refs[0]):   # one render per page
         drawn[n] = _images(item, alignment, pages, folder, n)
+        _wide(item, alignment, pages, folder, n)
     document.close()
 
     earlier = {(r['start'], r['end'], r['before']): r for r in saved}
@@ -155,9 +191,16 @@ def write(output, title, human, pdf, source, alignment, items, saved=()):
             f'<button class="cand" data-n="{n}" data-c="keep"><small>入力</small>{reading(item.input, "chg")}</button>{other}'
             f'<div class="more"><button class="write" data-n="{n}">どれも違う（書く）</button>'
             f'<input class="custom" id="c{n}" value="{html.escape(item.input, quote=True)}" hidden>'
-            f'<button class="hold" data-n="{n}">保留</button></div></section>')
+            f'<button class="hold" data-n="{n}">保留</button></div>'
+            f'<details><summary>前後を見る</summary><div class="wide">'
+            f'<figure><img loading="lazy" src="img/{n}-wide.jpg" alt="前後の紙面"><figcaption>底本</figcaption></figure>'
+            f'<figure><div class="passage">{_passage(source, item.start - CONTEXT, item.start)}'
+            f'<mark>{_passage(source, item.start, item.end) or "＿"}</mark>'
+            f'{_passage(source, item.end, item.end + CONTEXT)}</div><figcaption>入力</figcaption></figure>'
+            f'</div></details></section>')
         data.append({'id': item_id(item), 'input': item.input, 'ocr': item.ocr,
                      'at': [[item.start, item.end], *item.same],
+                     'again': item.start in again,
                      'saved': old and {'choice': old['choice'], 'text': old['after']}})
     # The texts are other people's: keep "</script>" in them from ending the script.
     blob = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c')
