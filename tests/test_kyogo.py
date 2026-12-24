@@ -70,6 +70,21 @@ class Classify(unittest.TestCase):
         found = classify(align(plain, rows(old)), plain)
         self.assertEqual([(i.kind, i.input, i.ocr, len(i.same)) for i in found], [('form', '会', '會', 2)])
 
+    def test_code_points_of_one_printed_character_are_no_difference(self):
+        plain = ''.join(TEXT).replace('祖父', '海説').replace('。', '？')
+        lines = rows([t.replace('祖父', '\ufa45說').replace('。', '?') for t in TEXT])
+        self.assertEqual(kinds(plain, lines), [])
+
+    def test_another_engine_with_the_input_reading_moves_a_place_to_the_end(self):
+        lines = rows([t.replace('子供', '子洪') for t in TEXT])
+        self.assertEqual(kinds(''.join(TEXT), lines, readers={3: TEXT[3]}), [('backed', '供', '洪')])
+
+    def test_engines_do_not_vouch_for_a_new_form(self):
+        old = [t.replace('話', '會').replace('村', '國') for t in TEXT]
+        plain = ''.join(old).replace('會を聞', '会を聞')
+        found = kinds(plain, rows(old), readers={3: plain})
+        self.assertEqual(found, [('form', '会', '會')])
+
     def test_agreement_after_a_split_reading_is_shown(self):
         lines = rows(TEXT, l3={'raw': TEXT[3].replace('太', '大')})
         self.assertEqual(kinds(''.join(TEXT), lines), [('split', '太', '大')])

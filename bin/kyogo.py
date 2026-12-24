@@ -4,7 +4,8 @@
   check  TEXT lines.tsv BOOK.pdf OUT   write the review page OUT/index.html
   apply  TEXT HUMAN.tsv OUT            write the corrected text and the work record
 
-lines.tsv comes from bin/build-searchable-book.sh (work/searchable/SLUG/lines.tsv).
+lines.tsv comes from bin/build-searchable-book.sh (work/searchable/SLUG/lines.tsv);
+yomitoku/ and stockmark/ beside it are used when they are there.
 Nothing is corrected without a person's verdict, and nothing is sent anywhere.
 Run it after reading the text against the book, not instead: a mistake that the
 input and the OCR share is only shown when something else gives it away.
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bookscan.kyogo import source as texts
 from bookscan.kyogo.align import align
 from bookscan.kyogo.classify import classify
+from bookscan.kyogo.readers import load_readers
 from bookscan.tables import read_tsv
 from bookscan.text import parse_pages
 
@@ -29,7 +31,7 @@ def check(args):
     source = texts.load(args.text)
     rows = read_tsv(args.lines, required=('page', 'line_id', 'vertical', 'box', 'final'), optional=False)
     found = align(source.plain, rows, parse_pages(args.pages) if args.pages else None)
-    items = classify(found, source.plain, sample=args.sample)
+    items = classify(found, source.plain, sample=args.sample, readers=load_readers(args.lines.parent))
     human = (args.human or args.output / 'kyogo-human.tsv').resolve()
     review.write(args.output, args.title or f'校合：{args.text.stem}', human, args.pdf, source.plain, found, items)
     counts = Counter(i.kind for i in items)

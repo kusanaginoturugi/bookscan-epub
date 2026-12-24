@@ -13,7 +13,8 @@ FONT = 22
 AROUND = 12     # characters shown before and after the place in question
 HUMAN = ('id', 'start', 'end', 'before', 'after', 'choice')
 NAMES = {'text': '字の違い', 'shape': '濁点・小書き・似た字', 'lost': '対応不明', 'form': '新字と旧字',
-         'mark': '句読点・記号', 'split': '一致（OCR の途中で割れた）', 'context': '一致（形の似た字）', 'sample': '一致（抜き取り）'}
+         'mark': '句読点・記号', 'split': '一致（OCR の途中で割れた）', 'context': '一致（形の似た字）', 'sample': '一致（抜き取り）',
+         'backed': 'たぶん OCR の誤読'}
 
 
 def item_id(item):

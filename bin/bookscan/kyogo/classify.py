@@ -3,10 +3,14 @@
 Kinds: text (wrong, missing or extra characters), shape (voicing marks, small
 kana, look-alike characters), form (old and new forms of a kanji), mark
 (punctuation), lost (a stretch that could not be matched up). Places where both
-sides agree but may share a mistake come last: split (the OCR stages read them
-differently), context (a look-alike character in odd company), sample.
+sides agree but may share a mistake come next: split (the OCR stages read them
+differently), context (a look-alike character in odd company), sample. Last comes
+backed: another OCR engine reads what the input has, so the OCR is likely wrong.
+
+Two code points for one printed character are no difference: compatibility forms,
+and forms JIS X 0208 cannot write, which Aozora texts replace with the usual one.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import difflib
 import random
 import re
@@ -25,6 +29,8 @@ NEW = ('亜悪圧囲為医壱稲飲隠営栄衛駅円艶塩奥応欧殴穏仮価
 assert len(OLD) == len(NEW)
 _FORMS = {frozenset(p) for p in zip(OLD, NEW)} | {frozenset((n, o)) for n, o in OLD_FORMS.items()}
 
+_NEW_OF = dict(zip(OLD, NEW)) | {o: n for n, o in OLD_FORMS.items()}
+
 SMALL = str.maketrans('ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎ', 'アイウエオツヤユヨワカケあいうえおつやゆよわ')
 ALIKE = ('へヘ', 'べベ', 'ぺペ', 'ロ口', 'ニ二', 'エ工', 'カ力', 'ハ八', 'ト卜', 'タ夕', 'リり', 'セ七', 'オ才', 'ー一―',
          '大太犬', '末未', '士土', '己已巳', '人入', '日曰', '王玉', '干千于', '間問聞', '持待特', '侯候', '微徴', '綱網',
@@ -35,7 +41,9 @@ _ALIKE = {frozenset((a, b)) for group in ALIKE for a in group for b in group if 
 CONTEXT = re.compile(r'(?<=[ァ-ヺー])[へべぺ口二工力八卜夕七才一](?=[ァ-ヺー])'
                      r'|(?<![ァ-ヺー・])[ヘベペロニエカハトタリセオー](?![ァ-ヺー・])'
                      r'|鳴呼|意昧|興昧|趣昧|曖味|喝釆|弁護土|紳土|埋由|料埋|気侯|王候|間題|束縛束|遺憾憾')
-MARKS = {'text': 0, 'shape': 1, 'lost': 2, 'form': 3, 'mark': 4, 'split': 5, 'context': 6, 'sample': 7}
+# Printed forms outside JIS X 0208, and the characters Aozora texts have for them.
+UNIFIED = str.maketrans('說戾靑硏賴歲郞强步淸增橫黃卽旣敎淚錄綠虛鄕', '説戻青研頼歳郎強歩清増横黄即既教涙録緑虚郷')
+MARKS = {'text': 0, 'shape': 1, 'lost': 2, 'form': 3, 'mark': 4, 'split': 5, 'context': 6, 'sample': 7, 'backed': 8}
 
 
 @dataclass(frozen=True)
@@ -48,6 +56,25 @@ class Item:
     refs: tuple
     same: tuple = ()     # (start, end) of the other places of a form pair shown once
     note: str = ''
+
+
+def fold(text):
+    """The text with one code point per printed character; the length does not change."""
+    out = []
+    for ch in text.translate(UNIFIED):
+        plain = unicodedata.normalize('NFKC', ch)
+        out.append(plain if len(plain) == 1 else ch)
+    return ''.join(out)
+
+
+def _backed(item, plain, readers, old_text):
+    """Whether the OCR is likely wrong: another engine has the input's reading,
+    neighbours included, or an old form of an old-form text came out as the new one.
+    All engines lean to new forms, so their support for a new form says nothing."""
+    if item.kind == 'form':
+        return old_text and all(a == b or a in _NEW_OF for a, b in zip(item.input, item.ocr))
+    around = fold(plain[max(0, item.start - 3):item.end + 3])
+    return len(around) >= 5 and any(around in readers.get(page, '') for page in {r[0] for r in item.refs})
 
 
 def _is_mark(text):
@@ -73,14 +100,15 @@ def kind(hunk):
     return 'text'
 
 
-def _forms(items):
-    """One item per old/new pair that recurs: a text that keeps to new forms differs everywhere."""
+def _forms(items, plain):
+    """One item per old/new pair that recurs in a text that never uses the form the OCR
+    read: a new-form text of an old-form book. Elsewhere each place is its own mistake."""
     groups = {}
     for item in items:
         groups.setdefault((item.input, item.ocr), []).append(item)
     out = []
     for (a, b), found in groups.items():
-        if len(found) < 3:
+        if len(found) < 3 or fold(b) in fold(plain):
             out.extend(found)
             continue
         head = found[0]
@@ -117,11 +145,19 @@ def _split(alignment, plain, taken):
     return out
 
 
-def classify(alignment, plain, sample=0, seed=1):
-    items = [Item(kind(h), h.start, h.end, h.input, h.ocr, h.refs) for h in alignment.hunks]
-    items = [i for i in items if i.kind != 'form'] + _forms([i for i in items if i.kind == 'form'])
+def classify(alignment, plain, sample=0, seed=1, readers=None):
+    """readers: {page: what another engine read on it, folded, without spaces}"""
+    readers = readers or {}
+    old_text = sum(c in _NEW_OF for c in plain) > sum(c in NEW for c in plain)
+    items = [Item(kind(h), h.start, h.end, h.input, h.ocr, h.refs) for h in alignment.hunks
+             if fold(h.input) != fold(h.ocr)]
+    backed = [replace(i, kind='backed', note='OCR は新字に寄る' if i.kind == 'form' else 'ほかの OCR は入力と同じ読み') for i in items
+              if i.kind != 'lost' and _backed(i, plain, readers, old_text)]
+    gone = {(i.start, i.end) for i in backed}
+    items = [i for i in items if (i.start, i.end) not in gone]
+    items = [i for i in items if i.kind != 'form'] + _forms([i for i in items if i.kind == 'form'], plain)
     taken = {p for h in alignment.hunks for p in range(h.start, max(h.end, h.start + 1))}
-    checks = _split(alignment, plain, taken)
+    checks = [i for i in _split(alignment, plain, taken) if fold(i.input) != fold(i.ocr) and not _backed(i, plain, readers, old_text)]
     taken |= {p for i in checks for p in range(i.start, i.end)}
     for match in CONTEXT.finditer(plain):
         span = range(*match.span())
@@ -142,4 +178,4 @@ def classify(alignment, plain, sample=0, seed=1):
             text = plain[at[0]:at[-1] + 1]
             checks.append(Item('sample', at[0], at[-1] + 1, text, text,
                                tuple((*key, k) for k in range(len(at))), note='一致した行の抜き取り'))
-    return sorted(items + checks, key=lambda i: (MARKS[i.kind], i.start))
+    return sorted(items + checks + backed, key=lambda i: (MARKS[i.kind], i.start))

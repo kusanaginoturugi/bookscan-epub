@@ -70,7 +70,7 @@ def main():
             angles = {int(row['page']): float(row['angle_deg'])
                       for row in csv.DictReader(handle, delimiter='\t')}
     glossary = load_glossary(args.glossary) if args.glossary else []
-    if args.fix_variants and not glossary:
+    if args.fix_variants and args.glossary is None:
         parser.error('--fix-variants needs --glossary')
     variants = Counter()
 
