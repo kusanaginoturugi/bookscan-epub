@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ja"><meta charset="utf-8"><title>{{title}}</title>
+<style>
+body{font:15px sans-serif;margin:1.5em;color:#222;background:#fff;padding-bottom:6em}
+section{display:flex;gap:10px;align-items:flex-start;border-top:2px solid #999;padding:.8em 0}
+.head{width:9em;flex:none} img.line{border:1px solid #bbb;flex:none}
+.cand{font:{{font}}px/1 "Noto Serif CJK JP","Noto Serif JP",serif;padding:4px 6px;background:#fff;
+  border:2px solid #ccc;border-radius:6px;cursor:pointer;flex:none}
+.cand small{display:block;font:12px sans-serif;margin-bottom:4px} .v{writing-mode:vertical-rl;text-align:start}
+.cand:hover{border-color:#36c} .on{border-color:#1a7f37;background:#e6f4ea}
+.diff{color:#c00;background:#fde2e2} .chg{background:#dbe9ff}
+.more{display:flex;flex-direction:column;gap:.5em} .more input{font-size:{{font}}px;width:20em}
+section.done .head{color:#1a7f37} section.held .head{color:#b45309}
+#out{position:fixed;left:0;right:0;bottom:0;background:#f4f4f4;padding:.6em 1.5em;border-top:2px solid #999}
+</style>
+<p><a href="{{toc}}">← 目次</a></p>
+<h1>{{title}}</h1>
+<p>{{count}}か所。左の画像が底本で、赤い印のあたりを見る。<b>底本と同じ読みをクリック</b>すると次へ進む。底本を見ても決められないときは「保留」。
+底本そのものの誤植は、「書く」で注記まで入れる（例：<code>紋附だとか［＃「紋附だとか」は底本では「絞附だとか」］</code>）。</p>
+<p>ここに出ない見落としもある。底本との通し読みの代わりにはならない。キー：1 入力、2 OCR、0 保留、n 次、p 前。</p>
+{{sections}}
+<div id="out"><b id="progress"></b>　<button id="next">次の未確認へ ↓</button>
+<button id="savecmd">保存コマンドをコピー</button> <button id="copy">TSVだけコピー</button> <span id="status">保存先：{{human}}</span></div>
+<script>
+const ITEMS = {{items}};
+const SAVE_PATH = {{save_path}};
+const KEY = 'kyogo:' + location.pathname;
+let state = {};
+try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+// Answers are kept by place and reading, so a rebuilt page never shows them against another item.
+const key = n => ITEMS[n].id + '|' + ITEMS[n].input + '|' + ITEMS[n].ocr;
+const get = n => state[key(n)];
+const $ = id => document.getElementById(id);
+function put(n, choice, text) {
+  state[key(n)] = {choice, text};
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  render();
+}
+function tsv() {
+  const rows = ['id\tstart\tend\tbefore\tafter\tchoice'];
+  ITEMS.forEach((it, n) => {
+    const s = get(n);
+    if (!s) return;
+    const after = s.choice === 'ocr' ? it.ocr : s.choice === 'custom' ? s.text : it.input;
+    it.at.forEach(([a, b]) => rows.push([it.id, a, b, it.input, after, s.choice].join('\t')));
+  });
+  return rows.join('\n') + '\n';
+}
+function render() {
+  let done = 0, held = 0;
+  ITEMS.forEach((it, n) => {
+    const s = get(n), sec = $('s' + n), input = $('c' + n);
+    sec.querySelectorAll('.cand').forEach(b => b.classList.toggle('on', !!s && s.choice === b.dataset.c));
+    sec.querySelector('.write').classList.toggle('on', !!s && s.choice === 'custom');
+    sec.querySelector('.hold').classList.toggle('on', !!s && s.choice === 'hold');
+    input.hidden = !(s && s.choice === 'custom');
+    if (s && s.choice === 'custom' && document.activeElement !== input) input.value = s.text;
+    sec.classList.toggle('done', !!s && s.choice !== 'hold');
+    sec.classList.toggle('held', !!s && s.choice === 'hold');
+    $('st' + n).textContent = !s ? '' : s.choice === 'hold' ? '保留' : '済み';
+    if (s) done++;
+    if (s && s.choice === 'hold') held++;
+  });
+  $('progress').textContent = `${done} / ${ITEMS.length} か所（保留 ${held}）`;
+}
+let current = 0;
+function next(from, dir = 1) {
+  for (let i = from + dir; i >= 0 && i < ITEMS.length; i += dir)
+    if (!get(i)) { $('s' + i).scrollIntoView({block: 'start'}); return i; }
+  return from;
+}
+function choose(n, choice) {
+  if (!ITEMS[n] || (choice === 'ocr' && !$('s' + n).querySelector('[data-c=ocr]'))) return;
+  put(n, choice, ''); current = next(n);
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || b.dataset.n === undefined) return;
+  const n = +b.dataset.n; current = n;
+  if (b.classList.contains('cand')) choose(n, b.dataset.c);
+  else if (b.classList.contains('hold')) choose(n, 'hold');
+  else { put(n, 'custom', $('c' + n).value); $('c' + n).focus(); }
+});
+document.querySelectorAll('.custom').forEach(input => {
+  const n = +input.id.slice(1);
+  input.addEventListener('input', () => put(n, 'custom', input.value));
+  input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { input.blur(); current = next(n); } });
+});
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.key === '1') choose(current, 'keep');
+  if (e.key === '2') choose(current, 'ocr');
+  if (e.key === '0') choose(current, 'hold');
+  if (e.key === 'n') current = next(current);
+  if (e.key === 'p') current = next(current, -1);
+});
+$('next').addEventListener('click', () => { current = next(current); });
+$('savecmd').addEventListener('click', async () => {
+  const b64 = btoa(Array.from(new TextEncoder().encode(tsv()), c => String.fromCharCode(c)).join(''));
+  await navigator.clipboard.writeText("echo '" + b64 + "' | base64 -d > " + SAVE_PATH);
+  $('status').textContent = '保存コマンドをコピーした。端末に貼って実行';
+});
+$('copy').addEventListener('click', async () => {
+  await navigator.clipboard.writeText(tsv());
+  $('status').textContent = 'TSVをコピーした';
+});
+render();
+</script>
