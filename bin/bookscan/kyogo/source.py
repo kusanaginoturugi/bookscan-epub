@@ -114,11 +114,30 @@ def _context(source, left, right):
     return source.plain[start:left], source.plain[right:end]
 
 
+def _kuten(text):
+    """Plane, row and cell of the characters that need a gaiji note, for writing it."""
+    found = []
+    for char in text:
+        try:
+            char.encode("shift_jis")
+        except UnicodeEncodeError:
+            try:
+                code = char.encode("euc_jis_2004")
+            except UnicodeEncodeError:
+                found.append(f"{char} U+{ord(char):04X}")
+                continue
+            if len(code) >= 2:
+                plane = 2 if code[0] == 0x8f else 1
+                level = 4 if plane == 2 else 3
+                found.append(f"{char} 第{level}水準{plane}-{code[-2] - 160}-{code[-1] - 160}")
+    return "、".join(found)
+
+
 def _encoding_error(after, encoding):
     try:
         encoded = after.encode(encoding)
     except UnicodeEncodeError:
-        return f"{encoding}で書けない字があるため外字注記が要る"
+        return f"{encoding}で書けない字があるため外字注記が要る（{_kuten(after)}）"
     if encoding == "cp932":
         for char in after:
             lead = char.encode(encoding)[0]

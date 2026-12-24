@@ -33,7 +33,8 @@ def check(args):
     found = align(source.plain, rows, parse_pages(args.pages) if args.pages else None)
     items = classify(found, source.plain, sample=args.sample, readers=load_readers(args.lines.parent))
     human = (args.human or args.output / 'kyogo-human.tsv').resolve()
-    review.write(args.output, args.title or f'校合：{args.text.stem}', human, args.pdf, source.plain, found, items)
+    review.write(args.output, args.title or f'校合：{args.text.stem}', human, args.pdf, source.plain, found, items,
+                 read_tsv(human, quoting=csv.QUOTE_NONE))
     counts = Counter(i.kind for i in items)
     print(f'{len(source.plain)} characters, {len(items)} places: '
           + ', '.join(f'{review.NAMES[k]} {n}' for k, n in counts.items()))

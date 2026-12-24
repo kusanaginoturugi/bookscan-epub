@@ -62,6 +62,11 @@ class Manuscript(unittest.TestCase):
         with self.assertRaises(ValueError):
             apply(source, [Edit(0, 1, "朝", "𠮷")])
 
+    def test_gaiji_error_names_the_code(self):
+        source = self.read("立派な躯", "cp932")
+        with self.assertRaisesRegex(ValueError, "軀 第3水準1-92-42"):
+            apply(source, [Edit(3, 4, "躯", "軀")])
+
     def test_insert_delete(self):
         source = self.read("赤い花")
         self.assertEqual(apply(source, [Edit(0, 1, "赤", ""), Edit(2, 2, "", "小")]),

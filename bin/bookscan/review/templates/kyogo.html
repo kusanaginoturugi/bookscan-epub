@@ -3,10 +3,12 @@
 <style>
 body{font:15px sans-serif;margin:1.5em;color:#222;background:#fff;padding-bottom:6em}
 section{display:flex;gap:10px;align-items:flex-start;border-top:2px solid #999;padding:.8em 0}
-.head{width:9em;flex:none} img.line{border:1px solid #bbb;flex:none}
-.cand{font:{{font}}px/1 "Noto Serif CJK JP","Noto Serif JP",serif;padding:4px 6px;background:#fff;
+.head{width:9em;flex:none} .lines{display:flex;flex-direction:row-reverse;gap:4px;flex:none;margin-top:23px} .lines img,figure img{border:1px solid #bbb;display:block;align-self:flex-start}
+figure{margin:0;flex:none} figcaption{font-size:12px;color:#555;text-align:center}
+.cand{font:{{font}}px/1.25 "Noto Serif CJK JP","Noto Serif JP",serif;padding:0 6px;background:#fff;
   border:2px solid #ccc;border-radius:6px;cursor:pointer;flex:none}
-.cand small{display:block;font:12px sans-serif;margin-bottom:4px} .v{writing-mode:vertical-rl;text-align:start}
+.cand small{display:block;font:12px sans-serif;height:21px;line-height:21px} .v{display:block;box-sizing:border-box;writing-mode:vertical-rl;text-align:start;line-break:anywhere;word-break:break-all}
+.none{font:bold 12px sans-serif;writing-mode:horizontal-tb;display:inline-block;padding:1px 2px}
 .cand:hover{border-color:#36c} .on{border-color:#1a7f37;background:#e6f4ea}
 .diff{color:#c00;background:#fde2e2} .chg{background:#dbe9ff}
 .more{display:flex;flex-direction:column;gap:.5em} .more input{font-size:{{font}}px;width:20em}
@@ -15,7 +17,7 @@ section.done .head{color:#1a7f37} section.held .head{color:#b45309}
 </style>
 <p><a href="{{toc}}">← 目次</a></p>
 <h1>{{title}}</h1>
-<p>{{count}}か所。左の画像が底本で、赤い印のあたりを見る。<b>底本と同じ読みをクリック</b>すると次へ進む。底本を見ても決められないときは「保留」。
+<p>{{count}}か所。左の画像が底本で、赤い印のあたりを見る（長い行は右から左へ折り返す）。<b>底本と同じ読みをクリック</b>すると次へ進む。底本を見ても決められないときは「保留」。
 底本そのものの誤植は、「書く」で注記まで入れる（例：<code>紋附だとか［＃「紋附だとか」は底本では「絞附だとか」］</code>）。</p>
 <p>ここに出ない見落としもある。底本との通し読みの代わりにはならない。キー：1 入力、2 OCR、0 保留、n 次、p 前。</p>
 {{sections}}
@@ -29,7 +31,8 @@ let state = {};
 try { state = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
 // Answers are kept by place and reading, so a rebuilt page never shows them against another item.
 const key = n => ITEMS[n].id + '|' + ITEMS[n].input + '|' + ITEMS[n].ocr;
-const get = n => state[key(n)];
+// An answer in the browser wins over the saved file; the file fills in the rest.
+const get = n => state[key(n)] || ITEMS[n].saved;
 const $ = id => document.getElementById(id);
 function put(n, choice, text) {
   state[key(n)] = {choice, text};

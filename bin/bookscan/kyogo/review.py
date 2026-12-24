@@ -10,7 +10,10 @@ from ..review.common import ReviewPage, template, toc_link
 from .align import bare
 
 FONT = 22
-AROUND = 12     # characters shown before and after the place in question
+AROUND = 10     # characters shown before and after the place in question
+COLUMN = 21     # characters in one column, for the image and the text alike
+PAD = 0.3       # of a character, above and below each piece of the image
+RED = (217, 48, 37)
 HUMAN = ('id', 'start', 'end', 'before', 'after', 'choice')
 NAMES = {'text': '字の違い', 'shape': '濁点・小書き・似た字', 'lost': '対応不明', 'form': '新字と旧字',
          'mark': '句読点・記号', 'split': '一致（OCR の途中で割れた）', 'context': '一致（形の似た字）', 'sample': '一致（抜き取り）',
@@ -21,37 +24,69 @@ def item_id(item):
     return f'{item.kind}:{item.start}-{item.end}'
 
 
-def _images(item, alignment, pages, folder, n):
-    """Cut the line around the characters, with a mark beside them; one image per line."""
+def _window(item, alignment):
+    """[(page, line, first, last + 1, marked positions)]: the part of each printed line to show."""
     spots = {}
     for page, line, k in item.refs:
         spots.setdefault((page, line), []).append(k)
-    names = []
-    for m, ((page, line), at) in enumerate(list(spots.items())[:4]):
+    out = []
+    for (page, line), at in list(spots.items())[:4]:
+        length = len(bare(alignment.lines[page, line]['final']))
+        if item.kind == 'sample':
+            out.append((page, line, 0, length, []))
+        else:
+            out.append((page, line, max(0, min(at) - AROUND), min(length, max(at) + 1 + AROUND), at))
+    return out
+
+
+def _images(item, alignment, pages, folder, n):
+    """Cut the printed lines into pieces of at most COLUMN characters, each as tall as
+    the same characters set beside them; and the lines around when one side has nothing."""
+    pieces = []
+    for page, line, lo, hi, at in _window(item, alignment):
         row = alignment.lines[page, line]
         x0, y0, x1, y1 = (float(v) for v in row['box'].split(','))
-        length = max(len(bare(row['final'])), 1)
-        per = (y1 - y0) / length
+        per = (y1 - y0) / max(len(bare(row['final'])), 1)
         image = pages(page)
-        top = max(0, y0 + (min(at) - AROUND) * per)
-        bottom = min(image.height, y0 + (max(at) + 1 + AROUND) * per)
-        left, right = max(0, x0 - 14), min(image.width, x1 + 10)
-        crop = image.crop((int(left), int(max(top, y0 - per)), int(right), int(min(bottom, y1 + per)))).convert('RGB')
-        offset = int(max(top, y0 - per))
-        draw = ImageDraw.Draw(crop)
-        draw.rectangle((0, y0 + min(at) * per - offset, 5, y0 + (max(at) + 1) * per - offset), fill=(217, 48, 37))
-        scale = FONT / per
-        name = f'{n}-{m}.jpg'
-        crop.resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale)))).save(folder / name, quality=88)
-        names.append((name, page, line))
-    return names
+        for a in range(lo, hi, COLUMN):
+            b = min(a + COLUMN, hi)
+            top, bottom = int(max(0, y0 + (a - PAD) * per)), int(min(image.height, y0 + (b + PAD) * per))
+            crop = image.crop((int(max(0, x0 - 14)), top, int(min(image.width, x1 + 10)), bottom)).convert('RGB')
+            here = [k for k in at if a <= k < b]
+            if here:
+                ImageDraw.Draw(crop).rectangle((0, y0 + min(here) * per - top, 5, y0 + (max(here) + 1) * per - top), fill=RED)
+            scale = FONT / per
+            pieces.append((crop.resize((max(1, int(crop.width * scale)), max(1, int(crop.height * scale)))), page, line))
+    around = None
+    if not item.input or not item.ocr:
+        page, line, at = item.refs[0]
+        row = alignment.lines[page, line]
+        x0, y0, x1, y1 = (float(v) for v in row['box'].split(','))
+        per, wide = (y1 - y0) / max(len(bare(row['final'])), 1), x1 - x0
+        image = pages(page)
+        ys = [float(v) for (p, _), r in alignment.lines.items() if p == page for v in r['box'].split(',')[1::2]]
+        left, top = int(max(0, x0 - 4.5 * wide)), int(max(0, min(ys) - 2 * per))
+        around = image.crop((left, top, int(min(image.width, x1 + 2.5 * wide)),
+                             int(min(image.height, max(ys) + 2 * per)))).convert('RGB')
+        ImageDraw.Draw(around).rectangle((x0 - left - 12, y0 + at * per - top, x0 - left - 6,
+                                          y0 + (at + 1) * per - top), fill=RED)
+        scale = 640 / around.height
+        around = around.resize((max(1, int(around.width * scale)), 640))
+    out = []
+    for m, (crop, page, line) in enumerate(pieces):
+        crop.save(folder / f'{n}-{m}.jpg', quality=88)
+        out.append((f'{n}-{m}.jpg', crop.height, page, line))
+    if around:
+        around.save(folder / f'{n}-around.jpg', quality=85)
+    return out, f'{n}-around.jpg' if around else None
 
 
-def write(output, title, human, pdf, plain, alignment, items):
+def write(output, title, human, pdf, plain, alignment, items, saved=()):
+    """saved: rows of an earlier kyogo-human.tsv, shown as answered where place and input are the same."""
     folder = output / 'img'
     folder.mkdir(parents=True, exist_ok=True)
-    for old in folder.glob('*-*.jpg'):
-        old.unlink()
+    for stale in folder.glob('*-*.jpg'):
+        stale.unlink()
     document = pypdfium2.PdfDocument(str(pdf))
     cache = {}
 
@@ -66,22 +101,41 @@ def write(output, title, human, pdf, plain, alignment, items):
         drawn[n] = _images(item, alignment, pages, folder, n)
     document.close()
 
+    earlier = {(r['start'], r['end'], r['before']): r for r in saved}
     data, sections, heading = [], [], None
     for n, item in enumerate(items):
         if item.kind != heading:
             heading = item.kind
             count = sum(i.kind == heading for i in items)
             sections.append(f'<h2>{NAMES[heading]}（{count}）</h2>')
-        before = html.escape(plain[max(0, item.start - AROUND):item.start])
-        after = html.escape(plain[item.end:item.end + AROUND])
+        window = _window(item, alignment)
+        pieces, around = drawn[n]
+        # The same characters before and after as on the image, so the columns run in step.
+        lead = min(window[0][4]) - window[0][2] if window[0][4] else 0
+        trail = window[-1][3] - max(window[-1][4]) - 1 if window[-1][4] else 0
+        if not item.ocr and item.kind != 'sample':   # the marks are on the neighbours of the empty place
+            lead, trail = lead + 1, trail + (len(item.refs) > 1)
+        before = html.escape(plain[max(0, item.start - lead):item.start])
+        after = html.escape(plain[item.end:item.end + trail])
+        height = max(h for _, h, _, _ in pieces)
 
         def reading(text, cls):
-            return f'<span class="v">{before}<span class="{cls}">{html.escape(text) or "＿"}</span>{after}</span>'
+            shown = html.escape(text) or '<b class="none">なし</b>'
+            return (f'<span class="v" style="height:{height}px;padding-top:{PAD * FONT:.0f}px">'
+                    f'{before}<span class="{cls}">{shown}</span>{after}</span>')
         agree = item.kind in ('split', 'context', 'sample')
-        images = ''.join(f'<img class="line" src="img/{name}" alt="原本 {page}ページ 行{line}">' for name, page, line in drawn[n])
+        images = '<div class="lines">' + ''.join(
+            f'<img src="img/{name}" alt="原本 {page}ページ 行{line}">' for name, _, page, line in pieces) + '</div>'
+        if around:
+            images += f'<figure><img src="img/{around}" alt="周りの紙面"><figcaption>周りの紙面</figcaption></figure>'
+        old = earlier.get((str(item.start), str(item.end), item.input))
         other = ('' if agree else
                  f'<button class="cand" data-n="{n}" data-c="ocr"><small>OCR</small>{reading(item.ocr, "diff")}</button>')
         note = f'<br>{html.escape(item.note)}' if item.note else ''
+        if not item.input:
+            note += '<br><b>入力にない字</b>を OCR が読んだ。底本にあれば OCR を、なければ入力を選ぶ'
+        elif not item.ocr:
+            note += '<br>入力にある字を <b>OCR が読めなかった</b>。底本にあれば入力を、なければ OCR を選ぶ'
         if item.kind == 'split':
             note += f'：{html.escape(item.ocr)}'
         sections.append(
@@ -92,7 +146,8 @@ def write(output, title, human, pdf, plain, alignment, items):
             f'<input class="custom" id="c{n}" value="{html.escape(item.input, quote=True)}" hidden>'
             f'<button class="hold" data-n="{n}">保留</button></div></section>')
         data.append({'id': item_id(item), 'input': item.input, 'ocr': item.ocr,
-                     'at': [[item.start, item.end], *item.same]})
+                     'at': [[item.start, item.end], *item.same],
+                     'saved': old and {'choice': old['choice'], 'text': old['after']}})
     # The texts are other people's: keep "</script>" in them from ending the script.
     blob = json.dumps(data, ensure_ascii=False).replace('<', '\\u003c')
     page = template('kyogo')

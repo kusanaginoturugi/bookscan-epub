@@ -79,6 +79,13 @@ class Classify(unittest.TestCase):
         lines = rows([t.replace('子供', '子洪') for t in TEXT])
         self.assertEqual(kinds(''.join(TEXT), lines, readers={3: TEXT[3]}), [('backed', '供', '洪')])
 
+    def test_a_name_of_the_text_outweighs_one_odd_reading(self):
+        text = TEXT + ['與田が来て與田と話し與田を送つた。', 'その夜も與田は村に泊つたといふ事だ']
+        lines = rows(text[:-1] + [text[-1].replace('與', '奥')])
+        self.assertEqual(kinds(''.join(text), lines), [('backed', '與', '奥')])
+        # The same odd form typed into the input stays in front.
+        self.assertEqual(kinds(''.join(text[:-1]) + text[-1].replace('與', '奥'), rows(text)), [('text', '奥', '與')])
+
     def test_engines_do_not_vouch_for_a_new_form(self):
         old = [t.replace('話', '會').replace('村', '國') for t in TEXT]
         plain = ''.join(old).replace('會を聞', '会を聞')

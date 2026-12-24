@@ -5,11 +5,13 @@ kana, look-alike characters), form (old and new forms of a kanji), mark
 (punctuation), lost (a stretch that could not be matched up). Places where both
 sides agree but may share a mistake come next: split (the OCR stages read them
 differently), context (a look-alike character in odd company), sample. Last comes
-backed: another OCR engine reads what the input has, so the OCR is likely wrong.
+backed: the OCR is likely wrong, because another engine reads what the input has or
+the input has a word (a name, mostly) that both sides agree on elsewhere.
 
 Two code points for one printed character are no difference: compatibility forms,
 and forms JIS X 0208 cannot write, which Aozora texts replace with the usual one.
 """
+from collections import Counter
 from dataclasses import dataclass, replace
 import difflib
 import random
@@ -75,6 +77,27 @@ def _backed(item, plain, readers, old_text):
         return old_text and all(a == b or a in _NEW_OF for a, b in zip(item.input, item.ocr))
     around = fold(plain[max(0, item.start - 3):item.end + 3])
     return len(around) >= 5 and any(around in readers.get(page, '') for page in {r[0] for r in item.refs})
+
+
+WORD = re.compile(r'[々㐀-鿿豈-﫿]{2,}|[ァ-ヺー]{3,}')
+
+
+def _own_words(alignment, plain):
+    """Words of the text itself that the OCR read the same way 3 times or more: its names, mostly."""
+    agreed = Counter(m.group() for m in WORD.finditer(plain)
+                     if None not in alignment.where[m.start():m.end()])
+    return {word for word, n in agreed.items() if n >= 3}
+
+
+def _own_word(item, plain, words):
+    """Whether the input has one of those words here and the OCR reading is nowhere else in the text."""
+    if not item.input or len(item.input) != len(item.ocr) or item.kind == 'form':
+        return False
+    for m in WORD.finditer(plain, max(0, item.start - 12), item.end + 12):
+        if m.start() <= item.start and item.end <= m.end() and m.group() in words:
+            read = m.group()[:item.start - m.start()] + item.ocr + m.group()[item.end - m.start():]
+            return read not in plain
+    return False
 
 
 def _is_mark(text):
@@ -153,11 +176,16 @@ def classify(alignment, plain, sample=0, seed=1, readers=None):
              if fold(h.input) != fold(h.ocr)]
     backed = [replace(i, kind='backed', note='OCR は新字に寄る' if i.kind == 'form' else 'ほかの OCR は入力と同じ読み') for i in items
               if i.kind != 'lost' and _backed(i, plain, readers, old_text)]
+    words = _own_words(alignment, plain)
+    gone = {(i.start, i.end) for i in backed}
+    backed += [replace(i, kind='backed', note='この作品に何度も出る語') for i in items
+               if (i.start, i.end) not in gone and _own_word(i, plain, words)]
     gone = {(i.start, i.end) for i in backed}
     items = [i for i in items if (i.start, i.end) not in gone]
     items = [i for i in items if i.kind != 'form'] + _forms([i for i in items if i.kind == 'form'], plain)
     taken = {p for h in alignment.hunks for p in range(h.start, max(h.end, h.start + 1))}
-    checks = [i for i in _split(alignment, plain, taken) if fold(i.input) != fold(i.ocr) and not _backed(i, plain, readers, old_text)]
+    checks = [i for i in _split(alignment, plain, taken) if fold(i.input) != fold(i.ocr)
+              and not _backed(i, plain, readers, old_text) and not _own_word(i, plain, words)]
     taken |= {p for i in checks for p in range(i.start, i.end)}
     for match in CONTEXT.finditer(plain):
         span = range(*match.span())
