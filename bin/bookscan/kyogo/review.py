@@ -81,9 +81,18 @@ def _images(item, alignment, pages, folder, n):
     return out, f'{n}-around.jpg' if around else None
 
 
-def write(output, title, human, pdf, plain, alignment, items, saved=()):
+def _own_line(source, item):
+    """Whether the input has these characters on a line of their own, such as a ○ between scenes."""
+    if not item.input:
+        return False
+    a, b = source.spans[item.start][0], source.spans[item.end - 1][1]
+    line = source.text[source.text.rfind('\n', 0, a) + 1:(source.text + '\n').index('\n', b)]
+    return line.strip() == item.input
+
+
+def write(output, title, human, pdf, source, alignment, items, saved=()):
     """saved: rows of an earlier kyogo-human.tsv, shown as answered where place and input are the same."""
-    folder = output / 'img'
+    plain, folder = source.plain, output / 'img'
     folder.mkdir(parents=True, exist_ok=True)
     for stale in folder.glob('*-*.jpg'):
         stale.unlink()
@@ -136,6 +145,8 @@ def write(output, title, human, pdf, plain, alignment, items, saved=()):
             note += '<br><b>入力にない字</b>を OCR が読んだ。底本にあれば OCR を、なければ入力を選ぶ'
         elif not item.ocr:
             note += '<br>入力にある字を <b>OCR が読めなかった</b>。底本にあれば入力を、なければ OCR を選ぶ'
+        if _own_line(source, item):
+            note += '<br>入力では<b>独立した行</b>（ここでは空行と字下げを省いて表示）'
         if item.kind == 'split':
             note += f'：{html.escape(item.ocr)}'
         sections.append(
