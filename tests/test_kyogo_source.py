@@ -119,6 +119,12 @@ class Manuscript(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "外字注記が要る"):
                 apply(source, [Edit(0, 1, "晴", char)])
 
+    def test_inserted_closing_mark_joins_the_character_before(self):
+        for text, after in (("胸にみちた　彼女は", "胸にみちた。彼女は"), ("胸にみちた彼女は", "胸にみちた。彼女は"),
+                            ("胸にみちた\r\n　彼女は", "胸にみちた。\r\n　彼女は")):
+            self.assertEqual(apply(self.read(text), [Edit(5, 5, "", "。")]), after.encode())
+        self.assertEqual(apply(self.read("朝\n　夜"), [Edit(1, 1, "", "昼")]), "朝\n　昼夜".encode())
+
     def test_noted_misprints(self):
         source = self.read("彼女のすべて［＃「すべて」は底本では「すべで」］を足音がして［＃「足音がして」は底本では「足音がて」］、")
         notes = misprints(source)

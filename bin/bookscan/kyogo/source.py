@@ -187,6 +187,13 @@ def _checked(source, edits):
 
         begin = spans[left][0] if left < len(spans) else spans[-1][1] if spans else 0
         finish = begin if left == right else spans[right-1][1]
+        if left == right and 0 < left <= len(spans):
+            gap = source.text[spans[left-1][1]:begin] if left < len(spans) else ""
+            if re.match(r"[、。，．！？」』）]", edit.after):
+                # A closing mark belongs to the character before it, and spaces
+                # on the same line stood in its place.
+                begin = spans[left-1][1]
+                finish = begin + len(gap) if re.fullmatch(r"[ \u3000]*", gap) else begin
         if left == right:
             if not spans or left in protected or left - 1 in protected:
                 reasons.append("注記の対象または本文のない位置への挿入")
