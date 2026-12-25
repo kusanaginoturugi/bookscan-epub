@@ -12,13 +12,14 @@ usage: bin/study/ocr-sample-pages.py work/ocr-engine-check
 import argparse
 import csv
 import json
+import os
 import random
 from pathlib import Path
 
 from pypdf import PdfReader, PdfWriter
 
 ROOT = Path(__file__).resolve().parents[2]
-PDF = ROOT.parent / 'bookscan/pdf'
+PDF = Path(os.environ.get('BOOKSCAN_PDF_DIR', ROOT / 'input/bookscan-downloads'))
 BOOKS = {
     'tiger': dict(pdf=ROOT / 'output/trial/tiger-sanitized.pdf',
                   saved=ROOT / 'work/trial/tiger-full', stem='tiger-sanitized',

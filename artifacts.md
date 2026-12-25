@@ -321,7 +321,7 @@ OCRのページ別JSON・TXT・XMLは `work/trial/infinity-upper-ocr/` に保存
 | 座標検証 | [補正後画像＋補正前OCRの文字層](work/deskew-study/transformed-ocr.pdf)・[青字での位置確認用PDF](work/deskew-study/transformed-visible.pdf)・[検索位置の画像](work/deskew-study/search-hit-35.jpg) | 文字層を画像と同じ角度だけ回転 |
 | 中間データ | [原本ページ抜粋](work/deskew-study/original.pdf)・[再保存のみ](work/deskew-study/reencoded.pdf)・[補正後ページ抜粋](work/deskew-study/rotated.pdf)・[対応表](work/deskew-study/pages.tsv) | 35、160、179、192、209、210ページ |
 
-比較の再実行には `../bookscan/vendor/.venv-ndlocr/bin/python bin/deskew-study.py --score` を使う。
+比較の再実行には `.venv-ndl/bin/python bin/deskew-study.py --score` を使う。
 
 ## 虎よ、虎よ！
 

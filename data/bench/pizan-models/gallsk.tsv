@@ -1,0 +1,18 @@
+# 13400F.tsv と同じ16通りを gallsk（RTX 3060 12GB）で回し、マシンの差を見る（2026-12-23）。priority は空：通常の版を置き換えない。同じアカウントの利用枠を食い合わないよう、13400F と違うエージェントの行を1本ずつ選んで回すため、phase には order と同じ値を入れてある
+order	phase	machine	agent	model	effort	title	slug	source	pages	status	report_score	note	priority
+1	1	gallsk	codex	gpt-6.1-terra	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 13:22:03 - 2026-12-23 13:54:06	
+2	2	gallsk	codex	gpt-6.2-sol	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 13:54:07 - 2026-12-23 14:34:31	
+3	3	gallsk	claude	claude-haiku-5-5	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 11:46:39 - 2026-12-23 12:45:46	
+4	4	gallsk	agy	gemini-4-hydrogen	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 10:39:48 - 2026-12-23 11:10:49	
+4b	4b	gallsk	agy	gemini-helium	low	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 11:10:49 - 2026-12-23 11:46:35	
+5	5	gallsk	codex	gpt-6.1-terra	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 15:19:55 - 2026-12-23 16:26:17	
+6	6	gallsk	codex	gpt-6.2-sol	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 14:39:38 - 2026-12-23 15:19:55	
+7	7	gallsk	claude	claude-haiku-5-5	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 17:16:27 - 2026-12-23 18:07:13	
+8	8	gallsk	agy	gemini-4-hydrogen	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 12:45:47 - 2026-12-23 13:22:02	
+9b	9b	gallsk	agy	gemini-helium	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 16:42:52 - 2026-12-23 17:16:17	
+10	10	gallsk	codex	gpt-6.1-terra	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 18:07:23 - 2026-12-23 18:38:48	
+11	11	gallsk	codex	gpt-6.2-sol	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 18:38:49 - 2026-12-23 19:20:31	
+12	12	gallsk	claude	claude-haiku-5-5	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 20:07:59 - 2026-12-23 21:00:27	
+13	13	gallsk	agy	gemini-4-hydrogen	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 19:20:31 - 2026-12-23 20:07:59	
+13b	13b	gallsk	agy	gemini-helium	high	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	done		batch 2026-12-23 21:00:44 - 2026-12-23 21:33:35	
+9	9	gallsk	codex	gpt-6-luna	medium	連帯惑星ピザンの危機	rentai-wakusei-pizan-no-kiki	0101-20150604103514920_check.pdf	260	stopped		batch no-result (exit 0): agent exited without build-result.txt	

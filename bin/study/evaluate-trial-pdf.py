@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Create a reproducible OCR review sample and score image-verified text.
 
-Run with ../bookscan/vendor/.venv-ndlocr/bin/python. Gold TSV columns are
+Run with .venv-ndl/bin/python. Gold TSV columns are
 page, line_id, expected. Keep book text in work/ rather than in Git.
 """
 

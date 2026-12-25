@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Prepare and inspect a small before/after deskew OCR experiment.
 
-Run with ../bookscan/vendor/.venv-ndlocr/bin/python. Generated material stays
+Run with .venv-ndl/bin/python. Generated material stays
 under work/deskew-study and is not committed.
 """
 
@@ -12,6 +12,7 @@ import importlib.util
 import io
 import json
 import math
+import os
 import statistics
 import sys
 import unicodedata
@@ -26,7 +27,7 @@ from reportlab.pdfgen import canvas
 
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT.parent / 'bookscan/pdf/0101-20150604103726242_check.pdf'
+SOURCE = Path(os.environ.get('BOOKSCAN_PDF_DIR', ROOT / 'input/bookscan-downloads')) / '0101-20150604103726242_check.pdf'
 PAGES = (35, 160, 179, 192, 209, 210)
 
 
@@ -96,7 +97,7 @@ def reencode_control(output):
 
 def embed(output, visible=False):
     """Rotate original OCR glyph positions with the page image."""
-    sys.path.insert(0, str((ROOT.parent / 'bookscan/vendor/ndlocr-lite/src').resolve()))
+    sys.path.insert(0, os.environ.get('NDLOCR_SRC', str(ROOT / 'vendor/ndlocr-lite/src')))
     from ocr import _draw_text_layer_line
     pdfmetrics.registerFont(UnicodeCIDFont('HeiseiKakuGo-W5', isVertical=False))
     pdfmetrics.registerFont(UnicodeCIDFont('HeiseiMin-W3', isVertical=True))
