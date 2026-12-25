@@ -59,7 +59,7 @@ term	occurrences	variants	verified	note
 ペース	3	ベース(1):auto	yes	
 ペンキ	1	ベンキ(1):auto	yes	
 ブリーン	1	プリーン(1):auto	yes	
-ベンチ	2	ペンチ(1):llm	yes	
+ベンチ	2	ペンチ(1):auto	yes	
 ロバーツ	31	ロパーツ(1):auto	yes	
 プッツリ	0	ブッツリ(1):llm	yes	
 キャプテン	6	キャブテン(6):auto	yes	
