@@ -210,6 +210,60 @@ def book_word_choice(lines, index, start, end, ndl, yomi, word_counts):
     return None, ''
 
 
+KANJI = '[一-鿿々]'
+HONORIFIC = ('(?:さん|さま|様|氏|君|くん|ちゃん|先生|夫人|博士|教授|少佐|大佐|中佐|大尉|中尉|少尉|軍曹|刑事|警部|社長|部長|課長|老人|嬢)')
+NAME_LEAST, NAME_TITLED, NAME_RARE, NAME_RATIO = 8, 3, 3, 5
+
+
+def book_names(lines):
+    """{name: times} for the two- and three-kanji names of the book: written
+    NAME_TITLED times or more with an honorific (與田さん), NAME_LEAST in all."""
+    texts = [re.sub(r'\s', '', line['text']) for line in lines]
+    titled = Counter(m[1] for t in texts for m in re.finditer(f'(?<!{KANJI})({KANJI}{{2,3}}?){HONORIFIC}', t))
+    counts = {name: sum(t.count(name) for t in texts) for name, n in titled.items() if n >= NAME_TITLED}
+    return {name: n for name, n in counts.items() if n >= NAME_LEAST}
+
+
+def name_hunks(line, readings, names, lines):
+    """[(start, end, from, to, name, reason)] where a rare word before an
+    honorific is one kanji away from a name of the book and an engine read that
+    name at this very place: 奥田さん among twenty 與田さん. Counting any other
+    word does not work: the rarer of two real words (墓地/基地) is as often right."""
+    text, out = line['text'], []
+    for m in re.finditer(f'(?<!{KANJI})({KANJI}{{2,3}}?)(?={HONORIFIC})', text):
+        word = m[1]
+        if word in names:
+            continue
+        for name, times in names.items():
+            if len(name) != len(word) or sum(a != b for a, b in zip(word, name)) != 1:
+                continue
+            rare = sum(other['text'].count(word) for other in lines)
+            if rare > NAME_RARE or times < NAME_RATIO * rare:
+                continue
+            k = next(i for i in range(len(name)) if name[i] != word[i])
+            start = m.start(1) + k
+            seen = [h for reading in readings if reading for h in hunks(text, reading, 9) or []]
+            if any(h[0] == start and h[1] == start + 1 and h[3] == name[k] for h in seen):
+                out.append((start, start + 1, word[k], name[k], name, f'{name}は本の中に{times}回、{word}は{rare}回'))
+                break
+    return out
+
+
+def keeps_name(text, start, end, to, names, lines):
+    """The reason to keep a name of the book standing at text[start:end], when
+    the other reading makes it a rare word one kanji away (與田先生→奥田先生)."""
+    if end - start != 1 or not re.fullmatch(KANJI, to):
+        return ''
+    for m in re.finditer(f'(?<!{KANJI})({KANJI}{{2,3}}?)(?={HONORIFIC})', text):
+        if m[1] in names and m.start(1) <= start < m.end(1):
+            k = start - m.start(1)
+            word = m[1][:k] + to + m[1][k + 1:]
+            rare = sum(other['text'].count(word) for other in lines)
+            if word not in names and rare <= NAME_RARE and names[m[1]] >= NAME_RATIO * rare:
+                return f'{m[1]}は本の中に{names[m[1]]}回、{word}は{rare}回'
+    return ''
+
+
 PARTNERS = {'〈': '〉', '《': '》', '「': '」', '『': '』', '（': '）', '(': ')', '【': '】', '〔': '〕'}
 
 
@@ -704,6 +758,7 @@ def main():
 
     line_hunks = []
     diacritic_candidates = []
+    names, name_reasons = book_names(lines), {}
     for index, line in enumerate(lines):
         words = [text for box, text in yomitoku.get(line['page'], []) if iou(line['box'], box) > 0.5]
         if len(words) != 1:
@@ -723,6 +778,10 @@ def main():
                     overlaps = any(s < fe and fs < e for fs, fe, _, _, _ in found)
                     if not overlaps and len(f) == 1 and len(t) == 1 and c not in ('quote', 'bracket', 'dash', 'ndl-old-form'):
                         found.append((s, e, f, t, 'margin-outlier'))
+        # A misread name of the book: replaces whatever hunk is at the place.
+        for start, end, frm, to, name, reason in name_hunks(line, [line['raw']] + words, names, lines) if names else []:
+            found = sorted([h for h in found if h[1] <= start or h[0] >= end] + [(start, end, frm, to, 'book-name')])
+            name_reasons[(index, start)] = reason
         if found:
             line_hunks.append((index, line, found))
             text = line['text']
@@ -797,6 +856,15 @@ def main():
                                   second='vlm-tcy', decision='yomitoku', model='vlm:tcy-marker',
                                   prompt='', date=today, index=index, start=start, end=end,
                                   reason='行頭の縦中横箇条書き記号をVLMで読み直した'))
+                continue
+            keep = names and category != 'book-name' and keeps_name(text, start, end, to, names, lines)
+            if category == 'book-name' or keep:
+                items.append(dict(id=hunk_id, page=line['page'], line_id=line['line_id'], left=left,
+                                  ndl=frm, yomitoku=to, right=right, line=text, first='rule-name',
+                                  second='rule-name', decision='ndl' if keep else 'yomitoku', model='rule:book-name',
+                                  prompt='', date=today, index=index, start=start, end=end,
+                                  reason=keep or name_reasons[(index, start)]))
+                counts['book-name'] += bool(keep)
                 continue
             if (frm, to) == ('一', '「') and not text[:start].strip() and line['raw'].lstrip().startswith('「'):
                 # The margin re-read turned the line's opening 「 into 一 and

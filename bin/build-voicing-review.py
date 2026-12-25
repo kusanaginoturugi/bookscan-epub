@@ -453,6 +453,19 @@ def hiragana_span(text, k):
     return start, end
 
 
+def twins(text, k):
+    """The places that hold text[k] again in a word that repeats two or three
+    kana (ばちばち, ばたりばたり), whatever their marks."""
+    out = []
+    for size in (2, 3):
+        for start in (k - size, k):
+            unit, again = text[max(start, 0):start + size], text[start + size:start + 2 * size]
+            if (start >= 0 and len(again) == size and HIRAGANA.fullmatch(unit[0]) and base(unit) == base(again)
+                    and unit[1:] == again[1:]):
+                out.append(start + size if start == k else start)
+    return out
+
+
 def stockmark_fixes(lines, places, pdf, device, llm):
     """({place: (spelling, source)}, notes) for the hiragana places Stockmark-OCR
     reads with the other mark (stockmark_places). The kana with two characters
@@ -461,7 +474,8 @@ def stockmark_fixes(lines, places, pdf, device, llm):
     STRONG or more for NDL keeps it, and a weaker one goes to the LLM as a pair
     place does (llm_place, 'stockmark-llm'). A place still open whose twin in a
     repeated word (ばらばら, ぺんぺん: the same kana two or three characters
-    away) was fixed by image to the same mark follows it ('stockmark-twin').
+    away) was fixed by image to the same mark follows it ('stockmark-twin'), and
+    so does one nothing settles whose twin (twins) ends up with that mark.
     Fixes of one word, or closer than the four characters of context a
     correction carries, are joined into one place. A place nothing settles keeps
     NDL's read and is noted."""
@@ -479,7 +493,7 @@ def stockmark_fixes(lines, places, pdf, device, llm):
             crop = word_crop(image, lines[index], lo, hi)
             margins[(index, k)] = voicing_margins(models, crop, text[lo:hi]).get(k - lo) if crop.size else None
     document.close()
-    open_places = []
+    open_places, undecided = [], []
     for (index, k), to in sorted(places.items()):
         m = margins[(index, k)]
         if m is not None and m <= -STRONG:
@@ -505,7 +519,15 @@ def stockmark_fixes(lines, places, pdf, device, llm):
             if answer == other:
                 decided[(index, k)] = (to, 'stockmark-llm')
                 continue
-        notes.append(f'{lines[index]["page"]}:{lines[index]["line_id"]} {word}→{other} (margin {m})')
+        undecided.append((index, k, to, f'{lines[index]["page"]}:{lines[index]["line_id"]} {word}→{other} (margin {m})'))
+    # Half a repeated word (ぱちばち) is worse than either reading: a place
+    # nothing settled follows a twin that now carries the mark Stockmark-OCR read.
+    for index, k, to, note in undecided:
+        text = lines[index]['text']
+        if any(decided.get((index, twin), (text[twin],))[0] == to for twin in twins(text, k)):
+            decided[(index, k)] = (to, 'stockmark-twin')
+        else:
+            notes.append(note)
     # One place per word: spans that overlap in a line are joined.
     fixes = {}
     by_line = defaultdict(list)

@@ -63,6 +63,8 @@ def render(view, *, items, human, lines, counts, model):
             llm = '聞いていない（形が同じ文字。前後の文字と、本の中に出てくる語で決めた）'
         elif item['first'] == 'rule-word':
             llm = f'聞いていない（本の中の語で決めた: {esc(item.get("reason", ""))}）'
+        elif item['first'] == 'rule-name':
+            llm = f'聞いていない（本の中の人名で決めた: {esc(item.get("reason", ""))}）'
         elif item['first'] == 'rule-start':
             llm = '聞いていない（行頭の「を余白つき再認識が一にした。余白なしのNDLとYomiTokuは「）'
         elif item['first'] == 'rule-crop':
@@ -82,6 +84,9 @@ def render(view, *, items, human, lines, counts, model):
         elif item['first'] == 'rule-word':
             chosen = item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl']
             now, why = chosen, f'{"YomiToku" if item["decision"] == "yomitoku" else "NDL"}の読み。本の中の語の規則'
+        elif item['first'] == 'rule-name':
+            chosen = item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl']
+            now, why = chosen, '本の中の人名の規則'
         elif item['first'] == 'rule-shape':
             chosen = item['yomitoku'] if item['decision'] == 'yomitoku' else item['ndl']
             now, why = chosen, f'{"YomiToku" if item["decision"] == "yomitoku" else "NDL"}の読み。形が同じ文字の規則'
